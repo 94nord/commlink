@@ -29,3 +29,15 @@ Homestead.json
 Homestead.yaml
 npm-debug.log
 yarn-error.log
+
+# Laravel Boost regenerates these from composer.lock on `make boost`, the same
+# way vendor/ and node_modules/ above are derived rather than authored. The
+# root .mcp.json is hand-written (it runs boost:mcp inside app-dev, since
+# DB_HOST=db only resolves on the Compose network) and IS committed, as is
+# .ai/rules — those are this project's own conventions, not generated output.
+/server/.mcp.json
+/server/CLAUDE.md
+/server/boost.json
+/server/.claude
+/.claude/skills
+/.claude/settings.local.json
