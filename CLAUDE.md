@@ -22,6 +22,11 @@ booking tool"); the docs describing that product have been removed.
 - `app/` — Expo (SDK 57) + React Native + expo-router + TanStack Query.
   **Shell only**: login, secure token storage, and one placeholder screen
   behind the auth gate. No inbox screens and no push notifications yet.
+- Laravel Boost (dev, in `server/`): skills in `.claude/skills/` (generated
+  and committed — don't edit, refresh with `make boost`); its CLAUDE.md
+  guidelines are off. The MCP server runs inside the dev stack
+  (`.mcp.json` → `docker compose exec -T app-dev php artisan boost:mcp`),
+  since `DB_HOST=db` only resolves there — so it needs `make dev`.
 
 No Inertia: `server/` and `web/` are fully decoupled, talking only over the
 JSON API + Sanctum SPA cookie auth. Object storage is S3-compatible
@@ -49,12 +54,14 @@ building on `dev`/`test` as normal.
 | `make stop`    | dev stack down                                           |
 | `make build`   | web/ production build                                    |
 | `make unit`    | PHPUnit on SQLite in-memory — fast, no containers       |
-| `make test`    | full E2E cycle: test stack (Docker-built) → Playwright → down |
-| `make test-ui` | Playwright UI mode, leaves the test stack running       |
+| `make test`    | full E2E cycle: stop dev → build + start test stack → Playwright → teardown → start dev |
+| `make test-ui` | Playwright UI mode, leaves the test stack running (end with `make test-down`) |
+| `make test-down` | tear down the test stack and start dev again          |
 | `make app-install` | app/ npm dependencies                               |
 | `make app-dev` | Expo dev server for app/ (on the host, not in Docker)   |
-| `make app-test` | app/ E2E: test stack → seed → build → Maestro → down (iOS Simulator, on the host) |
+| `make app-test` | app/ E2E: stop dev → test API → seed → build → Maestro → teardown → start dev (iOS Simulator, on the host) |
 | `make devtools` | Dev inbound simulator UI at :5174 (host, needs `make dev`) |
+| `make boost`   | Refresh Laravel Boost skills into `.claude/skills` (needs `make dev`) |
 
 Artisan inside the dev stack: `docker compose exec app-dev php artisan …`
 
@@ -79,7 +86,11 @@ calls the API cross-origin via CORS + Sanctum stateful-domain cookies —
 test/prod, `web/Dockerfile` builds a static bundle served by its own nginx
 (`web`/`web-test`), separate from the API's nginx (`api`/`api-test`).
 
-Dev and test stacks run concurrently. The test stack fresh-migrates an empty
+**Dev and test stacks never run at the same time.** `make test`,
+`make test-ui` and `make app-test` stop dev first; `make test` and
+`make app-test` start dev again when they finish. After `make test-ui`, run
+`make test-down` (tears down test, starts dev). Never start the test stack
+another way. The test stack fresh-migrates an empty
 database on every boot (`server/docker/entrypoint-test.sh`); prod caches
 config/routes/views (`server/docker/entrypoint-prod.sh`).
 
