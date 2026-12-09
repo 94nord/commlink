@@ -7,6 +7,7 @@ use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\Module;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Sms\OutboundSms;
 use App\Inbox\Sms\Transport\SmsTransport;
 use App\Models\Conversation;
 use App\Models\Corporation;
@@ -18,29 +19,28 @@ use App\Models\Thread;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
-use Twilio\Security\RequestValidator;
 
 /**
  * Being switched on for a module, and what happens at every edge when a firm
- * is not: sending, composing, receiving, and what the inbox is told to show.
+ * is not: sending, composing, and what the inbox is told to show.
+ *
+ * Receiving is missing from that list on purpose. The inbound swallow — a
+ * text to a switched-off firm accepted and dropped, so the provider does not
+ * retry and the customer learns nothing — lives in the inbound webhook, and
+ * there is no webhook between slice 1 and slice 3 of docs/sinch-plan.md. Its
+ * coverage comes back with SinchSmsWebhookController.
  */
 class ModuleTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const WEBHOOK_URL = 'http://localhost/api/webhooks/twilio/sms';
-
-    private const TOKEN = 'twilio-test-auth-token';
-
     protected function setUp(): void
     {
         parent::setUp();
 
-        config(['services.twilio.token' => self::TOKEN]);
-
         $this->app->instance(SmsTransport::class, new class implements SmsTransport
         {
-            public function send(string $from, string $to, string $body): ?string
+            public function send(OutboundSms $sms): ?string
             {
                 return 'SMfake';
             }
@@ -144,21 +144,6 @@ class ModuleTest extends TestCase
             ->assertStatus(422);
 
         $this->assertSame(0, Message::where('direction', MessageDirection::Outbound)->count());
-    }
-
-    public function test_an_inbound_text_to_a_switched_off_firm_is_swallowed()
-    {
-        $corporation = Corporation::factory()->withPhone('+4533221100')->create();
-
-        $this->postToWebhook($corporation, '+4520123456', 'Hallo?')
-            // The same empty TwiML a delivered text gets: anything else makes
-            // Twilio retry, and the customer must not learn anything is wrong.
-            ->assertOk()
-            ->assertSee('<Response/>', false);
-
-        $this->assertSame(0, Message::count());
-        $this->assertSame(0, Conversation::count());
-        $this->assertSame(0, $corporation->identities()->count());
     }
 
     public function test_switching_back_on_resumes_sending_with_history_intact()
@@ -342,22 +327,5 @@ class ModuleTest extends TestCase
         $conversation->touchLastMessage($message);
 
         return $thread;
-    }
-
-    private function postToWebhook(Corporation $corporation, string $from, string $body)
-    {
-        $payload = [
-            'MessageSid' => 'SM1234567890',
-            'AccountSid' => 'AC1234567890',
-            'From' => $from,
-            'To' => $corporation->primaryAddress(AddressType::Phone)->value,
-            'Body' => $body,
-        ];
-
-        // A genuinely signed request: the swallow has to happen after the
-        // signature passes, not because it failed.
-        return $this->post(self::WEBHOOK_URL, $payload, [
-            'X-Twilio-Signature' => (new RequestValidator(self::TOKEN))->computeSignature(self::WEBHOOK_URL, $payload),
-        ]);
     }
 }

@@ -23,20 +23,13 @@ return [
     |
     | transport: how texts leave the building. "log" writes them to the log
     | and invents a plausible provider id, so development and the test suite
-    | need no Twilio account and text nobody's real phone. Production sets
-    | "twilio" and supplies credentials in config/services.php.
-    |
-    | webhook_url: the public URL Twilio calls, used only when checking the
-    | request signature. Twilio signs the URL it dialled; behind a
-    | TLS-terminating proxy PHP reconstructs a different one (plain http, an
-    | internal host) and every webhook would be rejected. Leave this empty
-    | when the app sees its own real URL — set it otherwise.
+    | need no provider account and text nobody's real phone. It is currently
+    | the only one: no SMS provider is wired up yet.
     |
     */
 
     'sms' => [
         'transport' => env('SMS_TRANSPORT', 'log'),
-        'webhook_url' => env('INBOX_SMS_WEBHOOK_URL'),
     ],
 
     /*

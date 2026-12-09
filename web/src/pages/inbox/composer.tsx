@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input';
 import { Toggle } from '@/components/ui/toggle';
 import { cn } from '@/lib/utils';
 import Placeholder from '@tiptap/extension-placeholder';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, type Content } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Bold, Italic, Link as LinkIcon, List, ListOrdered, Underline as UnderlineIcon } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -39,6 +39,13 @@ const Composer = forwardRef<
         autoFocus?: boolean;
         /** Nothing is loaded to reply to yet — not the same as read-only. */
         disabled?: boolean;
+        /**
+         * Starting content, for editing something that already exists. Read
+         * once at mount — like `autoFocus`, TipTap only applies this at
+         * construction, so a caller that needs it to change later should
+         * remount with a new `key` rather than expect a live update.
+         */
+        content?: Content;
         onSubmit: () => void;
         onEmptyChange: (empty: boolean) => void;
         /**
@@ -48,7 +55,7 @@ const Composer = forwardRef<
          */
         subject?: { value: string; placeholder: string; label: string; onChange: (value: string) => void };
     }
->(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, onSubmit, onEmptyChange, subject }, ref) => {
+>(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, onSubmit, onEmptyChange, subject }, ref) => {
     const { t } = useTranslation('inbox');
 
     // StarterKit reads `undefined` as "on with defaults" and `false` as
@@ -80,6 +87,7 @@ const Composer = forwardRef<
             }),
             Placeholder.configure({ placeholder }),
         ],
+        content,
         editable: !disabled,
         autofocus: autoFocus ?? false,
         // TipTap 3 stopped re-rendering on every transaction for

@@ -70,7 +70,12 @@ const SelectContent = React.forwardRef<
             <SelectPrimitive.Viewport
                 className={cn(
                     'p-1',
-                    position === 'popper' && 'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]',
+                    // Height pinned to the trigger would make the open list a
+                    // sliver as tall as the button that opened it. It bounds
+                    // itself instead and scrolls (Radix sets `overflow: auto`
+                    // on this element inline, and the scroll buttons above and
+                    // below drive it).
+                    position === 'popper' && 'max-h-96 w-full min-w-[var(--radix-select-trigger-width)]',
                 )}
             >
                 {children}

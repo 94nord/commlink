@@ -1,0 +1,13 @@
+appId: com.anonymous.commlink
+---
+# Logging out is only meaningful from a logged-in state. Reuse the login flow
+# rather than restating its steps, so a change to the login screen lands in
+# one place instead of three.
+- runFlow: login-success.yaml
+
+- tapOn:
+    id: 'logout-button'
+
+# Back at the login screen means the token was revoked server-side and cleared
+# from SecureStore: the (app) layout redirects whenever there is no user.
+- assertVisible: 'Log in'

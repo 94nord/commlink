@@ -3,19 +3,37 @@ import { useAuth } from '@/auth/AuthContext';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import { getEcho } from '@/lib/echo';
 import { cn } from '@/lib/utils';
 import ConversationPane from '@/pages/inbox/conversation';
 import NewConversationPane from '@/pages/inbox/new-conversation';
-import { formatTimestamp, POLL_MS, type ConversationSummary } from '@/pages/inbox/shared';
+import { formatExact, formatTimestamp, formatWaitingAge, POLL_MS, type ConversationSummary } from '@/pages/inbox/shared';
 import StartConversationDialog from '@/pages/inbox/start-conversation-dialog';
 import { type BreadcrumbItem } from '@/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+
+/**
+ * Which slice of the queue is on screen.
+ *
+ * Two independent facts, not three states: `awaiting` and `open` are both
+ * open conversations, narrowed by whether anybody has answered them, while
+ * `archived` is the other side of a decision somebody made. Keeping them in
+ * one control is a convenience for the reader, not a claim that status and
+ * awaiting are the same axis.
+ */
+type QueueTab = 'awaiting' | 'open' | 'archived';
+
+const QUEUE_QUERY: Record<QueueTab, string> = {
+    awaiting: '?awaiting=us',
+    open: '',
+    archived: '?status=archived',
+};
 
 /**
  * The shared inbox: the firm's queue on the left, the open conversation on
@@ -43,15 +61,18 @@ export default function InboxIndex() {
     useEffect(() => {
         if (!user) return;
 
+        // Null when the build has no Reverb key — see getEcho. The poll
+        // above is what keeps the panes moving in that case.
+        const socket = getEcho();
+        if (!socket) return;
+
         const channelName = `corporation.${user.corporation_id}.inbox`;
-        getEcho()
-            .private(channelName)
-            .listen('.inbox.updated', () => {
-                queryClient.invalidateQueries({ queryKey: ['conversations'] });
-            });
+        socket.private(channelName).listen('.inbox.updated', () => {
+            queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        });
 
         return () => {
-            getEcho().leave(channelName);
+            socket.leave(channelName);
         };
     }, [user, queryClient]);
 
@@ -60,10 +81,29 @@ export default function InboxIndex() {
     const selectedId = !isDraft && params.id ? Number(params.id) : null;
     const showsThread = isDraft || selectedId !== null;
 
+    // Three views of the same queue, and the default is the one the firm is
+    // actually judged on: who is waiting for an answer. "Åbne" is everything
+    // still live, answered or not; a conversation drops out of "Afventer os"
+    // the moment somebody replies to it, which is the point.
+    const [tab, setTab] = useState<QueueTab>('awaiting');
+
     const { data, isLoading } = useQuery({
-        queryKey: ['conversations'],
-        queryFn: () => api.get<{ conversations: ConversationSummary[]; availableAddressTypes: string[] }>('/api/conversations'),
+        // Each tab caches separately, and the socket below invalidates the
+        // shared prefix, so a message arriving refreshes all three.
+        queryKey: ['conversations', tab],
+        queryFn: () =>
+            api.get<{ conversations: ConversationSummary[]; availableAddressTypes: string[] }>(`/api/conversations${QUEUE_QUERY[tab]}`),
         refetchInterval: POLL_MS,
+    });
+
+    // The dialog asks "does this customer already have a conversation", which
+    // is a question about all of them — not about whichever slice is on
+    // screen. Same key as the Åbne tab, so React Query serves one request
+    // there rather than two, and no interval because the socket already
+    // invalidates the whole `conversations` prefix.
+    const { data: openData } = useQuery({
+        queryKey: ['conversations', 'open'],
+        queryFn: () => api.get<{ conversations: ConversationSummary[] }>('/api/conversations'),
     });
 
     const conversations = data?.conversations ?? [];
@@ -90,7 +130,7 @@ export default function InboxIndex() {
                     <div className="flex items-center justify-between gap-2 border-b p-4">
                         <h1 className="text-xl font-semibold">{t('heading')}</h1>
                         <StartConversationDialog
-                            conversations={conversations}
+                            conversations={openData?.conversations ?? conversations}
                             availableAddressTypes={availableAddressTypes}
                             onExisting={(id) => navigate(`/inbox/${id}`)}
                             onDraft={({ address, customerId, label }) => {
@@ -101,6 +141,18 @@ export default function InboxIndex() {
                             }}
                         />
                     </div>
+
+                    <Tabs value={tab} onValueChange={(value) => setTab(value as QueueTab)}>
+                        <TabsList variant="underline">
+                            {(['awaiting', 'open', 'archived'] as const).map((value) => (
+                                // flex-1 is this column's business, not the
+                                // variant's: three tabs sharing a 320px rail.
+                                <TabsTrigger key={value} value={value} className="flex-1 px-2">
+                                    {t(`tab_${value}`)}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
 
                     {conversations.length > 0 && (
                         <div className="border-b p-2">
@@ -117,7 +169,10 @@ export default function InboxIndex() {
                         {isLoading ? (
                             <ConversationListSkeleton />
                         ) : conversations.length === 0 ? (
-                            <p className="p-4 text-sm text-neutral-600 dark:text-neutral-400">{t('empty_queue')}</p>
+                            // An empty "Afventer os" is the good outcome, and
+                            // an empty archive is nothing at all — so the three
+                            // say different things rather than sharing one line.
+                            <p className="p-4 text-sm text-neutral-600 dark:text-neutral-400">{t(`empty_${tab}`)}</p>
                         ) : filtered.length === 0 ? (
                             <p className="p-4 text-sm text-neutral-600 dark:text-neutral-400">{t('no_search_matches', { query: search.trim() })}</p>
                         ) : (
@@ -127,6 +182,10 @@ export default function InboxIndex() {
                                     // last poll said — otherwise the badge lingers for
                                     // a beat after you click into it.
                                     const unread = conversation.unreadCount > 0 && conversation.id !== selectedId;
+                                    // Only in the queue that is sorted by it —
+                                    // elsewhere the row keeps its ordinary
+                                    // last-activity time.
+                                    const waitingAge = tab === 'awaiting' ? formatWaitingAge(conversation.awaitingSince) : null;
                                     // An attachment-only message has an empty
                                     // body — without this the row would show
                                     // nothing at all where the last message
@@ -157,10 +216,19 @@ export default function InboxIndex() {
                                                     <span
                                                         className={cn(
                                                             'shrink-0 text-xs',
-                                                            unread ? 'text-neutral-700 dark:text-neutral-300' : 'text-neutral-500',
+                                                            waitingAge
+                                                                ? 'font-medium text-amber-700 dark:text-amber-500'
+                                                                : unread
+                                                                  ? 'text-neutral-700 dark:text-neutral-300'
+                                                                  : 'text-neutral-500',
                                                         )}
+                                                        // The queue is sorted by how long each has
+                                                        // waited, so that is the number the row
+                                                        // shows — a last-activity time here would
+                                                        // be a different figure in the same place.
+                                                        title={waitingAge ? formatExact(conversation.awaitingSince!) : undefined}
                                                     >
-                                                        {formatTimestamp(conversation.lastMessageAt)}
+                                                        {waitingAge ?? formatTimestamp(conversation.lastMessageAt)}
                                                     </span>
                                                 </div>
                                                 <div className="mt-0.5 flex items-center gap-2">

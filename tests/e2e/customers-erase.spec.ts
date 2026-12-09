@@ -24,7 +24,7 @@ test('erasing a customer scrubs their PII', async ({ page }) => {
     await expect(page.getByText('+4520123456')).not.toBeVisible();
 });
 
-test('removing a phone number asks first', async ({ page }) => {
+test('removing an address asks first', async ({ page }) => {
     await page.goto('/customers');
     await page.getByRole('button', { name: 'New customer' }).click();
     await page.getByLabel('Name').fill('Number Owner');
@@ -34,14 +34,38 @@ test('removing a phone number asks first', async ({ page }) => {
     await page.getByRole('link', { name: /Number Owner/ }).click();
     await expect(page.getByText('+4531234567')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Remove' }).click();
+    // Every chip carries its own value in its label — a bare "Remove" would
+    // be ambiguous the moment a mailbox sits beside the number.
+    await page.getByRole('button', { name: 'Remove +4531234567' }).click();
 
     // Nothing was ever sent on it, so it just goes — and the dialog says so.
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Remove +4531234567?' })).toBeVisible();
     await expect(dialog.getByText('simply removed')).toBeVisible();
 
-    await dialog.getByRole('button', { name: 'Remove number' }).click();
+    await dialog.getByRole('button', { name: 'Remove address' }).click();
 
-    await expect(page.getByText('No numbers yet')).toBeVisible();
+    await expect(page.getByText('No phone number or email yet')).toBeVisible();
+});
+
+test('an email can be added to a customer and taken off again', async ({ page }) => {
+    await page.goto('/customers');
+    await page.getByRole('button', { name: 'New customer' }).click();
+    await page.getByLabel('Name').fill('Mailbox Owner');
+    await page.getByRole('button', { name: 'Create customer' }).click();
+
+    await page.getByRole('link', { name: /Mailbox Owner/ }).click();
+    await expect(page.getByText('No phone number or email yet')).toBeVisible();
+
+    // One field for both kinds — what you type says which it is.
+    await page.getByRole('button', { name: 'Add address' }).click();
+    await page.getByLabel('Phone number or email').fill('post@kunde.test');
+    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+
+    await expect(page.getByText('post@kunde.test')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remove post@kunde.test' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove address' }).click();
+
+    await expect(page.getByText('No phone number or email yet')).toBeVisible();
 });

@@ -4,6 +4,12 @@ import { receiveEmail, receiveSms, setModule } from './fixtures';
 // The suite shares one database, so each test uses its own sender address.
 const thread = (page: Page) => page.getByRole('region', { name: 'Conversation' });
 
+// The thread picker and its open list. The list is scoped rather than
+// queried bare, because the composer's own "Regarding" select is a native
+// <select> carrying these very same subjects as <option>s.
+const threadPicker = (page: Page) => page.getByRole('combobox', { name: 'Conversations on this address' });
+const threadList = (page: Page) => page.getByRole('listbox', { name: 'Conversations on this address' });
+
 // The seeded firm is an SMS firm — other specs assert on exactly that — so
 // this file switches email on for its own run and back off afterwards.
 test.beforeAll(async ({ request }) => {
@@ -29,17 +35,18 @@ test('an email arrives, opens a named exchange, and can be answered', async ({ p
     await expect(thread(page).getByText('Min radiator drypper')).toBeVisible();
     await expect(thread(page).getByText('<p>')).toBeHidden();
 
-    // No exchange is open, so the reply would start a new one — which needs
-    // a name before it can go anywhere.
-    await expect(page.getByLabel('Regarding')).toHaveValue('new');
-    await page.getByRole('textbox', { name: 'Reply' }).fill('Vi kommer tirsdag');
-    await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+    // The mail that arrived is the exchange to answer, so the reply already
+    // points at it — "new" is only offered when there is nothing to reply to.
+    await expect(page.getByLabel('Regarding').locator('option:checked')).toHaveText(/Utæt radiator/);
 
-    // Answering the mail that arrived means opening it first.
-    await page
-        .getByRole('group', { name: 'Conversations on this address' })
-        .getByRole('button', { name: /Utæt radiator/ })
-        .click();
+    await page.getByRole('textbox', { name: 'Reply' }).fill('Vi kommer tirsdag');
+
+    // Continuing an exchange needs no new name, so Send is already open.
+    await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled();
+
+    // Opening the thread itself pins the reply to it, selector and all.
+    await threadPicker(page).click();
+    await threadList(page).getByRole('option', { name: /Utæt radiator/ }).click();
     await expect(page.getByLabel('Regarding')).toBeDisabled();
 
     await page.getByRole('button', { name: 'Send' }).click();
@@ -61,13 +68,13 @@ test('a reply on the chain lands in the same exchange, an unrelated email starts
     await page.getByRole('link', { name: /bo@kunde\.test/ }).click();
     await page.waitForURL(/\/inbox\/\d+/);
 
-    // One address, so the thread row shows both exchanges by subject.
-    const threadRow = page.getByRole('group', { name: 'Conversations on this address' });
-    await expect(threadRow.getByRole('button', { name: /Nyt bad/ })).toBeVisible();
-    await expect(threadRow.getByRole('button', { name: /Faktura/ })).toBeVisible();
+    // One address, so the picker lists both exchanges by subject.
+    await threadPicker(page).click();
+    await expect(threadList(page).getByRole('option', { name: /Nyt bad/ })).toBeVisible();
+    await expect(threadList(page).getByRole('option', { name: /Faktura/ })).toBeVisible();
 
     // The chained reply joined the first exchange rather than starting one.
-    await threadRow.getByRole('button', { name: /Nyt bad/ }).click();
+    await threadList(page).getByRole('option', { name: /Nyt bad/ }).click();
     await expect(thread(page).getByText('Hvad koster det?')).toBeVisible();
     await expect(thread(page).getByText('Og hvornår?')).toBeVisible();
     await expect(thread(page).getByText('Jeg mangler den')).toBeHidden();
@@ -84,8 +91,10 @@ test('a new exchange can be started, and needs a subject first', async ({ page, 
     await page.getByRole('link', { name: /carl@kunde\.test/ }).click();
     await page.waitForURL(/\/inbox\/\d+/);
 
-    // No thread is open, so the selector already sits on "new" and the
-    // subject field is part of the message being written.
+    // A reply would continue the mail that arrived, so starting a separate
+    // exchange is something the selector has to be told; the subject field
+    // is then part of the message being written.
+    await page.getByLabel('Regarding').selectOption('new');
     await expect(page.getByLabel('Regarding')).toHaveValue('new');
 
     // Send stays shut until the new exchange has a name.
@@ -98,9 +107,9 @@ test('a new exchange can be started, and needs a subject first', async ({ page, 
     await expect(thread(page).getByText('Vi har en ledig tid')).toBeVisible();
 
     // It really is a separate exchange, not an addition to the old one.
-    const threadRow = page.getByRole('group', { name: 'Conversations on this address' });
-    await expect(threadRow.getByRole('button', { name: /Ny aftale/ })).toBeVisible();
-    await expect(threadRow.getByRole('button', { name: /Tilbud/ })).toBeVisible();
+    await threadPicker(page).click();
+    await expect(threadList(page).getByRole('option', { name: /Ny aftale/ })).toBeVisible();
+    await expect(threadList(page).getByRole('option', { name: /Tilbud/ })).toBeVisible();
 });
 
 test('an SMS conversation gets no thread row, no toolbar and no subject field', async ({ page, request }) => {
@@ -113,7 +122,7 @@ test('an SMS conversation gets no thread row, no toolbar and no subject field', 
 
     // A number is one unbroken exchange and carries no markup, so none of
     // the email machinery has anything to offer.
-    await expect(page.getByRole('group', { name: 'Conversations on this address' })).toBeHidden();
+    await expect(threadPicker(page)).toBeHidden();
     await expect(page.getByLabel('Regarding')).toBeHidden();
     await expect(page.getByLabel('Subject', { exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Bold' })).toBeHidden();
@@ -129,17 +138,18 @@ test('switching between exchanges keeps the pane on screen', async ({ page, requ
     await page.getByRole('link', { name: /dorte@kunde\.test/ }).click();
     await page.waitForURL(/\/inbox\/\d+/);
 
-    const threadRow = page.getByRole('group', { name: 'Conversations on this address' });
     const heading = page.getByRole('heading', { name: /dorte@kunde\.test/ });
 
     // The header must never blank while the timeline is being refetched —
     // it used to, because narrowing the view changed the query key and
     // handed back an empty cache entry.
-    await threadRow.getByRole('button', { name: /Alfa/ }).click();
+    await threadPicker(page).click();
+    await threadList(page).getByRole('option', { name: /Alfa/ }).click();
     await expect(heading).toBeVisible();
     await expect(thread(page).getByText('Kroppen i alfa')).toBeVisible();
 
-    await threadRow.getByRole('button', { name: /Beta/ }).click();
+    await threadPicker(page).click();
+    await threadList(page).getByRole('option', { name: /Beta/ }).click();
     await expect(heading).toBeVisible();
     await expect(thread(page).getByText('Kroppen i beta')).toBeVisible();
 });

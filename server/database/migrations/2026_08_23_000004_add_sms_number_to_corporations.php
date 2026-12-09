@@ -11,7 +11,7 @@ return new class extends Migration
      * to the firm by the number they were sent to — so this has to be unique
      * across the installation, and a firm without one cannot send yet.
      *
-     * Numbers are bought in the Twilio console and attached with
+     * Numbers are bought in the provider's console and attached with
      * `php artisan app:attach-sms-number`; nothing here provisions them.
      */
     public function up(): void

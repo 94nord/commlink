@@ -57,6 +57,7 @@ export default function Login() {
                     <ThemedView style={styles.field}>
                         <ThemedText type="smallBold">Email address</ThemedText>
                         <TextInput
+                            testID="login-email"
                             value={email}
                             onChangeText={setEmail}
                             autoCapitalize="none"
@@ -73,6 +74,7 @@ export default function Login() {
                     <ThemedView style={styles.field}>
                         <ThemedText type="smallBold">Password</ThemedText>
                         <TextInput
+                            testID="login-password"
                             value={password}
                             onChangeText={setPassword}
                             secureTextEntry
@@ -88,6 +90,7 @@ export default function Login() {
                     </ThemedView>
 
                     <Pressable
+                        testID="login-submit"
                         onPress={submit}
                         disabled={processing}
                         accessibilityRole="button"

@@ -7,25 +7,23 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationMessageController;
+use App\Http\Controllers\ConversationNoteController;
 use App\Http\Controllers\CorporationController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerEmailController;
 use App\Http\Controllers\CustomerPhoneController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\PhotoUploadController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\StaffController;
-use App\Http\Controllers\TwilioWebhookController;
 use App\Http\Controllers\UploadLinkController;
-use App\Http\Middleware\VerifyTwilioSignature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Twilio calls this one, so it carries no session and no Sanctum guard —
-// the request signature is what authenticates it, and the number the text
-// was sent to is what identifies the firm.
-Route::post('webhooks/twilio/sms', TwilioWebhookController::class)
-    ->middleware(VerifyTwilioSignature::class)
-    ->name('webhooks.twilio.sms');
+// There is no inbound SMS webhook right now: Twilio is gone and the Sinch
+// one arrives in slice 3 of docs/sinch-plan.md. Until then a text can only
+// be simulated, through `_test/inbound-sms` or `_dev/inbound-sms`, both of
+// which run the real adapter and the real ingest.
 
 // The customer's photo upload page. No account, no session behind it — the
 // token in the URL is the whole authority, which is why it is narrow (one
@@ -61,6 +59,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('customers/{customer}/phones/{phone}', [CustomerPhoneController::class, 'destroy'])
         ->whereNumber(['customer', 'phone'])
         ->name('customers.phones.destroy');
+    Route::post('customers/{customer}/emails', [CustomerEmailController::class, 'store'])
+        ->whereNumber('customer')
+        ->name('customers.emails.store');
+    Route::delete('customers/{customer}/emails/{email}', [CustomerEmailController::class, 'destroy'])
+        ->whereNumber(['customer', 'email'])
+        ->name('customers.emails.destroy');
 
     // The shared inbox. Visible to everyone in the firm, so no admin gate.
     Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');
@@ -69,10 +73,22 @@ Route::middleware('auth:sanctum')->group(function () {
     // "resolve" is never mistaken for an id.
     Route::get('conversations/resolve', [ConversationController::class, 'resolve'])->name('conversations.resolve');
     Route::get('conversations/{conversation}', [ConversationController::class, 'show'])->whereNumber('conversation')->name('conversations.show');
+    Route::patch('conversations/{conversation}', [ConversationController::class, 'update'])->whereNumber('conversation')->name('conversations.update');
     Route::post('conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])
         ->whereNumber('conversation')
         ->name('conversations.messages.store');
     Route::post('conversations/{conversation}/link', [ConversationController::class, 'link'])->whereNumber('conversation')->name('conversations.link');
+    // Staff-only annotations — never sent to the customer, so no channel
+    // adapter, no thread. See ConversationNoteController.
+    Route::post('conversations/{conversation}/notes', [ConversationNoteController::class, 'store'])
+        ->whereNumber('conversation')
+        ->name('conversations.notes.store');
+    Route::patch('conversations/{conversation}/notes/{note}', [ConversationNoteController::class, 'update'])
+        ->whereNumber(['conversation', 'note'])
+        ->name('conversations.notes.update');
+    Route::delete('conversations/{conversation}/notes/{note}', [ConversationNoteController::class, 'destroy'])
+        ->whereNumber(['conversation', 'note'])
+        ->name('conversations.notes.destroy');
     Route::get('conversations/{conversation}/upload-link', [UploadLinkController::class, 'show'])
         ->whereNumber('conversation')
         ->name('conversations.upload-link.show');

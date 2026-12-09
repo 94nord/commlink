@@ -17,8 +17,12 @@ use Illuminate\Validation\ValidationException;
  * operation either way — move the addresses, keep the history, retire the
  * record nobody needs.
  *
- * Messages are not touched. They hang off threads, which hang off the
- * addresses being moved, so the whole history follows on its own.
+ * Messages that travelled are not touched. They hang off threads, which hang
+ * off the addresses being moved, so that history follows on its own. The
+ * exception is a message that arrived by no channel — an upload-link
+ * handover — which hangs off the conversation rather than an address, and so
+ * has to be carried across by hand when one conversation retires into
+ * another.
  */
 class MergeCustomers
 {
@@ -59,6 +63,14 @@ class MergeCustomers
                 if ($sourceConversation->status === ConversationStatus::Open) {
                     $targetConversation->update(['status' => ConversationStatus::Open]);
                 }
+
+                // Nothing reaches these through an address, so retiring
+                // the conversation they name would strand them: still
+                // there, on a record nobody opens again. Moved before the
+                // delete so the recompute below can see them.
+                $sourceConversation->messages()->update([
+                    'conversation_id' => $targetConversation->getKey(),
+                ]);
 
                 $sourceConversation->delete();
                 $targetConversation->refresh()->recomputeLastMessage();

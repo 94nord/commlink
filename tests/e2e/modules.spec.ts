@@ -51,6 +51,10 @@ test.describe('a firm switched off for SMS', () => {
         await page.getByRole('link', { name: /\+4540333444/ }).click();
         await page.waitForURL(/\/inbox\/\d+/);
 
+        // The composer is disabled until the conversation itself has
+        // arrived, so the history is what says the pane is ready.
+        await expect(page.getByRole('region', { name: 'Conversation' }).getByText('Er I der?')).toBeVisible();
+
         await page.getByLabel('Reply').fill('Ja, vi kommer i morgen');
         await page.getByRole('button', { name: 'Send' }).click();
 

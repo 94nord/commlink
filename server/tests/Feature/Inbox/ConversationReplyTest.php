@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\MessageDirection;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Sms\OutboundSms;
 use App\Inbox\Sms\Transport\SmsTransport;
 use App\Models\Conversation;
 use App\Models\Corporation;
@@ -39,9 +40,9 @@ class ConversationReplyTest extends TestCase
             /** @var list<array{0: string, 1: string, 2: string}> */
             public array $sent = [];
 
-            public function send(string $from, string $to, string $body): ?string
+            public function send(OutboundSms $sms): ?string
             {
-                $this->sent[] = [$from, $to, $body];
+                $this->sent[] = [$sms->from, $sms->to, $sms->body];
 
                 return 'SMfake';
             }

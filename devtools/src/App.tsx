@@ -14,7 +14,7 @@ interface OutboundMessage {
     from: string | null;
     to: string | null;
     body: string;
-    messageSid: string | null;
+    providerId: string | null;
     sentAt: string;
 }
 
@@ -39,6 +39,11 @@ function SimulateInbound() {
     const [from, setFrom] = useState('');
     const [subject, setSubject] = useState('');
     const [body, setBody] = useState('');
+    const [media, setMedia] = useState<File[]>([]);
+    // Bumped after a send so the native file picker forgets the files the
+    // state has already dropped. A `<input type="file">` cannot be cleared
+    // by rendering, only by being replaced.
+    const [pickerKey, setPickerKey] = useState(0);
     const [status, setStatus] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
 
@@ -57,31 +62,55 @@ function SimulateInbound() {
 
     const address = addresses.find((item) => item.id === addressId) ?? null;
     const isEmail = address?.addressType === 'email';
+    // Pictures go to a phone number, so they follow the address type rather
+    // than a channel of their own: an MMS is a text with media on it.
+    const attached = isEmail ? [] : media;
+    const canSend = address !== null && from.trim() !== '' && (body.trim() !== '' || attached.length > 0);
 
     async function send() {
-        if (!address || from.trim() === '' || body.trim() === '') return;
+        if (!address || !canSend) return;
 
         setSending(true);
         setStatus(null);
 
         try {
+            // Multipart only when there is a file to carry — a plain text
+            // stays the JSON post it has always been.
+            let payload: BodyInit;
+            const headers: HeadersInit = {};
+
+            if (attached.length > 0) {
+                const form = new FormData();
+                form.set('to', address.value);
+                form.set('from', from);
+                form.set('body', body);
+                attached.forEach((file) => form.append('media[]', file));
+                payload = form;
+            } else {
+                headers['Content-Type'] = 'application/json';
+                payload = JSON.stringify(
+                    isEmail ? { to: address.value, from, subject: subject || null, text: body } : { to: address.value, from, body },
+                );
+            }
+
             const response = await fetch(`${API_URL}/_dev/${isEmail ? 'inbound-email' : 'inbound-sms'}`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(
-                    isEmail ? { to: address.value, from, subject: subject || null, text: body } : { to: address.value, from, body },
-                ),
+                headers,
+                body: payload,
             });
 
             if (!response.ok) {
-                const payload = await response.json().catch(() => null);
-                throw new Error(payload?.message ?? `${response.status} ${response.statusText}`);
+                const problem = await response.json().catch(() => null);
+                throw new Error(problem?.message ?? `${response.status} ${response.statusText}`);
             }
 
             setStatus('Sent.');
-            // Only the body — the sender and subject usually stay the same
-            // across a few fake messages from "the same customer".
+            // Only the body and the pictures — the sender and subject
+            // usually stay the same across a few fake messages from "the
+            // same customer".
             setBody('');
+            setMedia([]);
+            setPickerKey((current) => current + 1);
         } catch (error) {
             setStatus(error instanceof Error ? error.message : 'Something went wrong.');
         } finally {
@@ -127,7 +156,24 @@ function SimulateInbound() {
                 <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} />
             </label>
 
-            <button type="button" disabled={sending || !address || from.trim() === '' || body.trim() === ''} onClick={send}>
+            {!isEmail && (
+                <label>
+                    Pictures (MMS)
+                    <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        key={pickerKey}
+                        onChange={(e) => setMedia(Array.from(e.target.files ?? []))}
+                    />
+                    <span className="subtitle">
+                        Attached like an inbound MMS and fetched back by the ingest — the path a Danish number
+                        can't exercise. Up to 10 images, 10 MB each.
+                    </span>
+                </label>
+            )}
+
+            <button type="button" disabled={sending || !canSend} onClick={send}>
                 {sending ? 'Sending…' : 'Send'}
             </button>
 
@@ -184,7 +230,7 @@ function OutboundViewer() {
                             <th>From</th>
                             <th>To</th>
                             <th>Body</th>
-                            <th>SID</th>
+                            <th>Provider id</th>
                             <th>Sent</th>
                         </tr>
                     </thead>
@@ -194,7 +240,7 @@ function OutboundViewer() {
                                 <td>{message.from}</td>
                                 <td>{message.to}</td>
                                 <td>{message.body}</td>
-                                <td className="mono">{message.messageSid}</td>
+                                <td className="mono">{message.providerId}</td>
                                 <td>{new Date(message.sentAt).toLocaleString()}</td>
                             </tr>
                         ))}

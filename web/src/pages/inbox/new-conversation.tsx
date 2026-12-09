@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import type { ConversationSummary } from '@/pages/inbox/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { FormEventHandler, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -63,7 +63,7 @@ export default function NewConversationPane() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <header className="flex items-center gap-3 border-b p-4">
+            <header className="flex items-center gap-3 border-b px-4 py-3">
                 <Button variant="ghost" size="icon" className="md:hidden" asChild>
                     <Link to="/inbox">
                         <ArrowLeft className="h-4 w-4" />
@@ -71,9 +71,11 @@ export default function NewConversationPane() {
                     </Link>
                 </Button>
 
-                <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                     <h2 className="truncate font-semibold">{label}</h2>
-                    <p className="truncate text-sm text-neutral-600 dark:text-neutral-400">{address}</p>
+                    {/* `label` already falls back to the address, so saying it
+                        again is saying the same thing twice. */}
+                    {address && address !== label && <span className="truncate text-sm text-neutral-600 dark:text-neutral-400">{address}</span>}
                 </div>
             </header>
 
@@ -93,7 +95,10 @@ export default function NewConversationPane() {
                 />
                 <InputError message={errors.body?.[0] ?? errors.address?.[0] ?? errors.customerId?.[0]} className="mt-2" />
                 <div className="mt-2 flex justify-end">
-                    <Button disabled={send.isPending || isEmpty}>{t('send')}</Button>
+                    <Button disabled={send.isPending || isEmpty}>
+                        {send.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                        {t('send')}
+                    </Button>
                 </div>
             </form>
         </div>

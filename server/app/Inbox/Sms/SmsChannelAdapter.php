@@ -13,10 +13,15 @@ use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /**
- * SMS, via Twilio Programmable Messaging. Every SMS-shaped assumption in the
- * system is meant to be in this file: Twilio's field names, phone numbers as
- * addresses, and the fact that a number is a single unbroken conversation
- * with no threads inside it.
+ * SMS. Every SMS-shaped assumption in the system is meant to be in this file:
+ * phone numbers as addresses, and the fact that a number is a single unbroken
+ * conversation with no threads inside it.
+ *
+ * What is deliberately *not* here is any one provider's vocabulary. The
+ * payload `receive()` takes is a flat, neutral shape, and translating a
+ * provider's own field names into it is the webhook controller's job and
+ * nobody else's — which is what makes swapping providers a one-controller
+ * change rather than an adapter rewrite.
  */
 class SmsChannelAdapter implements ChannelAdapter
 {
@@ -37,8 +42,8 @@ class SmsChannelAdapter implements ChannelAdapter
         return new ChannelCapabilities(
             // A number is one conversation. There is nothing to thread by.
             threadsByKey: false,
-            // What Twilio accepts in a single send, across concatenated
-            // segments.
+            // What a provider will accept in a single send, across
+            // concatenated segments.
             maxBodyLength: 1600,
             // Inbound only: a picture texted to the firm is kept and shown.
             // Sending one back is not wired up.
@@ -55,52 +60,65 @@ class SmsChannelAdapter implements ChannelAdapter
     }
 
     /**
-     * @param  array<string, mixed>  $payload  Twilio's inbound webhook fields
+     * @param  array<string, mixed>  $payload  the neutral inbound shape:
+     *                                         from, to, body, sent_at,
+     *                                         provider_id, media[]
      */
     public function receive(array $payload): CanonicalInbound
     {
         return new CanonicalInbound(
-            address: $this->normalizeAddress((string) ($payload['From'] ?? '')),
-            body: (string) ($payload['Body'] ?? ''),
-            // Twilio's inbound webhook fires on receipt and carries no
-            // send timestamp, so arrival is the best truth available.
-            sentAt: CarbonImmutable::now(),
+            address: $this->normalizeAddress((string) ($payload['from'] ?? '')),
+            body: (string) ($payload['body'] ?? ''),
+            // Not every provider reports when the handset sent it — some
+            // only say when they themselves received it — so arrival stands
+            // in whenever the real send time is missing.
+            sentAt: isset($payload['sent_at'])
+                ? CarbonImmutable::parse((string) $payload['sent_at'])
+                : CarbonImmutable::now(),
             threadKey: null,
             channelData: array_filter([
-                'from' => $payload['From'] ?? null,
-                'to' => $payload['To'] ?? null,
-                'message_sid' => $payload['MessageSid'] ?? null,
+                'from' => $payload['from'] ?? null,
+                'to' => $payload['to'] ?? null,
+                'provider_id' => $payload['provider_id'] ?? null,
             ], fn ($value) => $value !== null),
-            attachments: $this->media($payload),
+            attachments: $this->pictures($payload['media'] ?? []),
         );
     }
 
     /**
-     * Twilio numbers an MMS's parts: NumMedia says how many, and each one is
-     * a MediaUrl{i}/MediaContentType{i} pair. Only pictures are kept —
-     * a vCard or an audio clip arrives the same way but has nowhere to go
-     * yet, and a message with nothing but one of those still lands as text.
+     * Only pictures are kept. A vCard or an audio clip can arrive the same
+     * way but has nowhere to go yet, and a message carrying nothing except
+     * one of those still lands as text.
      *
-     * @param  array<string, mixed>  $payload
+     * How a provider numbers or nests its media is its own business and is
+     * unpacked before it gets here; what arrives is a plain list.
+     *
      * @return list<array{url: string, contentType: string}>
      */
-    private function media(array $payload): array
+    private function pictures(mixed $media): array
     {
-        $count = (int) ($payload['NumMedia'] ?? 0);
-        $media = [];
+        if (! is_array($media)) {
+            return [];
+        }
 
-        for ($i = 0; $i < $count; $i++) {
-            $url = $payload["MediaUrl{$i}"] ?? null;
-            $contentType = $payload["MediaContentType{$i}"] ?? null;
+        $pictures = [];
 
-            if ($url === null || $contentType === null || ! str_starts_with($contentType, 'image/')) {
+        foreach ($media as $item) {
+            if (! is_array($item)) {
                 continue;
             }
 
-            $media[] = ['url' => (string) $url, 'contentType' => (string) $contentType];
+            $url = $item['url'] ?? null;
+            $contentType = $item['contentType'] ?? null;
+
+            if ($url === null || $contentType === null || ! str_starts_with((string) $contentType, 'image/')) {
+                continue;
+            }
+
+            $pictures[] = ['url' => (string) $url, 'contentType' => (string) $contentType];
         }
 
-        return $media;
+        return $pictures;
     }
 
     public function send(Message $message): array
@@ -118,12 +136,20 @@ class SmsChannelAdapter implements ChannelAdapter
 
         $to = $message->thread->identity->value;
 
-        $sid = $this->transport->send($from, $to, $message->body);
+        $providerId = $this->transport->send(new OutboundSms(
+            from: $from,
+            to: $to,
+            body: $message->body,
+            // Stable, opaque, and carrying nothing personal: this is what
+            // ties a provider's own usage report back to the firm we billed
+            // it to. See "Grouping usage per firm" in docs/sinch-plan.md.
+            reference: 'corp-'.$message->corporation_id,
+        ));
 
         return array_filter([
             'from' => $from,
             'to' => $to,
-            'message_sid' => $sid,
+            'provider_id' => $providerId,
         ], fn ($value) => $value !== null);
     }
 }

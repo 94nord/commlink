@@ -42,6 +42,7 @@ export default function Home() {
                 </ThemedText>
 
                 <Pressable
+                    testID="logout-button"
                     onPress={signOut}
                     disabled={signingOut}
                     accessibilityRole="button"

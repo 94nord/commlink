@@ -17,6 +17,15 @@ use RuntimeException;
  * had sent them — because they did. The link is only the door they came
  * through.
  *
+ * And a door is not a transport: this hangs off the conversation with no
+ * thread and no channel, the way a note does. Nothing carried it, so there
+ * is no address to claim it arrived on, nothing to reply to it on, and it
+ * shows in the merged view only — narrowing to a number or a mailbox is
+ * asking what was said *there*, and this was not said there.
+ *
+ * It stays a Message all the same, unlike a note: the customer sent it, so
+ * it belongs in the queue preview and in the unread count.
+ *
  * One message per batch rather than one per file: somebody photographing a
  * leak from three angles said one thing, and three bubbles in the timeline
  * would misrepresent that.
@@ -30,26 +39,22 @@ class StoreUploadedPhotos
      */
     public function handle(UploadLink $link, array $photos): Message
     {
-        $conversation = $link->conversation;
         $corporation = $link->corporation;
 
-        $thread = $conversation->replyThread();
+        // Resolved before anything is written, and never trusted from the
+        // link: a merge since the link was texted may have folded that
+        // conversation into another one, and the photos belong wherever the
+        // person is now — not on a record nobody opens any more.
+        $live = $this->open->handle($link->conversation->customer);
 
-        if ($thread === null) {
-            // Nothing to hang a message on: no address has ever been used
-            // here, so there is no thread and no channel that reached them.
-            throw new RuntimeException("conversation {$conversation->id} has no thread to file photos in");
-        }
-
-        $message = DB::transaction(function () use ($corporation, $thread, $photos) {
-            return $thread->messages()->create([
+        $message = DB::transaction(function () use ($corporation, $live, $photos) {
+            return $live->messages()->create([
                 'corporation_id' => $corporation->id,
-                // The picture did not travel by SMS, but it belongs to the
-                // same exchange with the same person, so it keeps the
-                // thread's channel and says how it really arrived in
-                // channel_data rather than inventing a transport with no
-                // address space behind it.
-                'channel' => $thread->identity->address_type->defaultChannel(),
+                // No thread and no channel, on purpose: nothing carried
+                // this. `channel_data` still records the door it came
+                // through, which is the only thing there is to say about
+                // how it arrived.
+                'channel' => null,
                 'direction' => MessageDirection::Inbound,
                 'body' => '',
                 'channel_data' => ['source' => 'upload_link', 'photo_count' => count($photos)],
@@ -59,7 +64,13 @@ class StoreUploadedPhotos
 
         $this->storePhotos($message, $photos);
 
-        $this->open->handle($conversation->customer)->touchLastMessage($message);
+        // Handing in photos is the customer making contact, so it brings an
+        // archived conversation back the same way a text does.
+        if ($live->reopen()) {
+            EventRecorder::record($corporation, 'conversation.reopened', subject: $live);
+        }
+
+        $live->touchLastMessage($message);
 
         $link->increment('upload_count', count($photos));
 

@@ -13,10 +13,10 @@ class SmsChannelAdapterTest extends TestCase
     public function test_it_normalizes_the_sender_into_a_canonical_address()
     {
         $inbound = app(SmsChannelAdapter::class)->receive([
-            'From' => '20123456',
-            'To' => '+4533221100',
-            'Body' => 'Hello',
-            'MessageSid' => 'SM123',
+            'from' => '20123456',
+            'to' => '+4533221100',
+            'body' => 'Hello',
+            'provider_id' => 'SM123',
         ]);
 
         $this->assertSame('+4520123456', $inbound->address);
@@ -27,29 +27,57 @@ class SmsChannelAdapterTest extends TestCase
     public function test_it_keeps_the_provider_details_out_of_the_core_and_in_channel_data()
     {
         $inbound = app(SmsChannelAdapter::class)->receive([
-            'From' => '+4520123456',
-            'To' => '+4533221100',
-            'Body' => 'Hello',
-            'MessageSid' => 'SM123',
+            'from' => '+4520123456',
+            'to' => '+4533221100',
+            'body' => 'Hello',
+            'provider_id' => 'SM123',
         ]);
 
         $this->assertSame([
             'from' => '+4520123456',
             'to' => '+4533221100',
-            'message_sid' => 'SM123',
+            'provider_id' => 'SM123',
         ], $inbound->channelData);
     }
 
     public function test_an_empty_text_is_still_a_message()
     {
         $inbound = app(SmsChannelAdapter::class)->receive([
-            'From' => '+4520123456',
-            'To' => '+4533221100',
-            'Body' => '',
+            'from' => '+4520123456',
+            'to' => '+4533221100',
+            'body' => '',
         ]);
 
         $this->assertSame('', $inbound->body);
-        $this->assertArrayNotHasKey('message_sid', $inbound->channelData);
+        $this->assertArrayNotHasKey('provider_id', $inbound->channelData);
+    }
+
+    public function test_it_uses_the_send_time_when_the_provider_reports_one()
+    {
+        $inbound = app(SmsChannelAdapter::class)->receive([
+            'from' => '+4520123456',
+            'to' => '+4533221100',
+            'body' => 'Hello',
+            'sent_at' => '2026-08-28T09:15:00Z',
+        ]);
+
+        $this->assertSame('2026-08-28 09:15:00', $inbound->sentAt->utc()->toDateTimeString());
+    }
+
+    public function test_arrival_stands_in_when_no_send_time_is_reported()
+    {
+        // Some providers report only when they themselves received it, and
+        // some say nothing at all — the message still needs a time, and now
+        // is the closest truth available.
+        $this->freezeTime();
+
+        $inbound = app(SmsChannelAdapter::class)->receive([
+            'from' => '+4520123456',
+            'to' => '+4533221100',
+            'body' => 'Hello',
+        ]);
+
+        $this->assertTrue($inbound->sentAt->equalTo(now()));
     }
 
     public function test_sms_declares_that_it_does_not_thread()

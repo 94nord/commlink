@@ -66,7 +66,12 @@ the bottom — none block slice 1.
    for rarely-consulted transport metadata (SID, from/to, References chain).
 10. **No CC/BCC** (fits in `channel_data` later without schema change). No
     internal notes, no auto-signatures. Attachments reuse `MessageAttachment`
-    as-is — it was built channel-agnostic on purpose.
+    as-is — it was built channel-agnostic on purpose. **That holds for
+    storing and rendering only**: getting bytes *in* is still channel-
+    specific (the core fetches with Twilio's credentials) and there is no
+    outbound path at all. Both are planned in
+    `docs/email-attachments-plan.md`, which is a separate track from the
+    slices below.
 11. **Dev safety**: outbound is already safe (SMS `log` transport, email →
     Mailpit). Inbound simulation is the gap → dev-only `routes/dev.php`
     (`local` env gate, no auth — same posture as `_test/*`) + a standalone
@@ -472,7 +477,14 @@ with a UI, touching no real recipient.
 - [ ] `devtools/`: standalone Vite + React app, own package.json, host-run
       (no Dockerfile, no Compose service — the `app/` precedent). Minimal:
       pick corporation address/channel, fake sender, subject (email), body,
-      send. No Tailwind/shadcn/TanStack stack.
+      **file picker**, send. No Tailwind/shadcn/TanStack stack.
+- [ ] The file picker is on both channels, and both `_dev` routes take
+      multipart file parts. On email it fakes an attached mail; on SMS it is
+      the only way to exercise the MMS ingest path at all, since Danish
+      carriers drop the media before Twilio sees it and every real inbound
+      arrives with `num_media: 0`. Specced in
+      `docs/email-attachments-plan.md` slice 4 — whichever slice lands
+      first owns it.
 - [ ] Outbound viewer pane in `devtools/`: a `_dev` endpoint listing recent
       outbound messages with wire-level detail (from/to/body/fake SID), so
       devtools shows what would have hit the wire for SMS the way Mailpit's
@@ -515,6 +527,14 @@ with a UI, touching no real recipient.
    joint invoicing with Mailgun/Mailjet. Email-side criteria unchanged: signed inbound webhooks,
    per-domain DKIM/SPF, EU-friendly, SMTP-relay outbound (no SDK);
    Postmark remains the email fallback if the CPaaS pick has no email arm.
+   **New criterion, both sides: an idempotency key on send.** Outbound
+   delivery moves to a queue (`docs/email-attachments-plan.md` slice 5), and
+   a retry after a lost acceptance response double-sends without one — the
+   customer gets the same message twice and nothing on our side records it.
+   Cheap to require while the supplier is still being chosen, impossible to
+   retrofit afterwards. Also worth asking each candidate how their API
+   distinguishes a permanent rejection from a transient one, since that
+   distinction is what the retry policy is built on.
 2. ~~Inbound Parse signing~~ — folded into question 1 (it's a criterion for
    the provider choice, not a separate decision).
 3. ~~Dropping `customers.email`~~ — **confirmed**: identities are the one

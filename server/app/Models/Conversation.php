@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ConversationStatus;
 use App\Enums\MessageDirection;
+use Carbon\CarbonInterface;
 use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -44,6 +45,7 @@ class Conversation extends Model
         'status',
         'last_message_at',
         'last_message_id',
+        'awaiting_since',
     ];
 
     /**
@@ -54,6 +56,7 @@ class Conversation extends Model
         return [
             'status' => ConversationStatus::class,
             'last_message_at' => 'datetime',
+            'awaiting_since' => 'datetime',
         ];
     }
 
@@ -117,13 +120,43 @@ class Conversation extends Model
 
     /**
      * Record that this message is now the newest one here.
+     *
+     * Also moves the awaiting clock, since this is the one place every write
+     * path already passes through — inbound, outbound and photo upload alike
+     * — and the message itself carries everything the rule needs.
      */
     public function touchLastMessage(Message $message): void
     {
         $this->update([
             'last_message_at' => $message->sent_at,
             'last_message_id' => $message->getKey(),
+            'awaiting_since' => $this->awaitingSinceAfter($message),
         ]);
+    }
+
+    /**
+     * Where the awaiting clock stands once this message has landed.
+     *
+     * Kept incrementally rather than derived on read, and deliberately
+     * equivalent to what deriveAwaitingSince() would work out from the whole
+     * timeline — the two must never disagree.
+     */
+    private function awaitingSinceAfter(Message $message): ?CarbonInterface
+    {
+        if ($message->direction === MessageDirection::Inbound) {
+            // Somebody already waiting keeps their place: the clock runs from
+            // the first thing nobody answered, not the last thing said.
+            return $this->awaiting_since ?? $message->sent_at;
+        }
+
+        // An outbound nobody wrote is not an answer. Automated sends have no
+        // author, and letting one stop the clock would mean a fresh lead went
+        // quiet the moment the firm's own acknowledgement went out.
+        if ($message->user_id === null) {
+            return $this->awaiting_since;
+        }
+
+        return null;
     }
 
     /**
@@ -142,7 +175,60 @@ class Conversation extends Model
         $this->update([
             'last_message_at' => $latest?->sent_at,
             'last_message_id' => $latest?->getKey(),
+            'awaiting_since' => $this->deriveAwaitingSince(),
         ]);
+    }
+
+    /**
+     * The awaiting clock read off the timeline alone: the oldest message from
+     * the customer that nobody has answered since.
+     *
+     * The expensive half of the pair above, used where the set of messages
+     * gathered here has changed underneath the incremental answer.
+     */
+    private function deriveAwaitingSince(): ?CarbonInterface
+    {
+        $lastAnswer = $this->timeline()
+            ->reorder()
+            ->where('direction', MessageDirection::Outbound)
+            ->whereNotNull('user_id')
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id')
+            ->first();
+
+        return $this->timeline()
+            ->reorder()
+            ->where('direction', MessageDirection::Inbound)
+            // Ordering here is by (sent_at, id) — a merge can bring older
+            // messages in under newer ids — so "after the last answer" is
+            // that same pair compared as one.
+            ->when($lastAnswer !== null, fn (Builder $query) => $query->where(
+                fn (Builder $query) => $query
+                    ->where('sent_at', '>', $lastAnswer->sent_at)
+                    ->orWhere(fn (Builder $query) => $query
+                        ->where('sent_at', $lastAnswer->sent_at)
+                        ->where('messages.id', '>', $lastAnswer->getKey())),
+            ))
+            ->orderBy('sent_at')
+            ->orderBy('id')
+            ->first()?->sent_at;
+    }
+
+    /**
+     * Bring an archived conversation back into the queue, saying whether that
+     * changed anything — the caller records the event only if it did, so a
+     * customer writing twice to a live conversation does not log a reopen
+     * each time.
+     */
+    public function reopen(): bool
+    {
+        if ($this->status === ConversationStatus::Open) {
+            return false;
+        }
+
+        $this->update(['status' => ConversationStatus::Open]);
+
+        return true;
     }
 
     /**
@@ -183,6 +269,26 @@ class Conversation extends Model
     public function uploadLinks(): HasMany
     {
         return $this->hasMany(UploadLink::class);
+    }
+
+    /**
+     * Staff-only annotations on this conversation — never sent to the
+     * customer, and unlike the timeline, editable and deletable.
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(ConversationNote::class);
+    }
+
+    /**
+     * The messages that hang off this conversation directly — the ones that
+     * arrived by no channel, so there is no address and no thread to reach
+     * them through. Everything that *did* travel is found via `timeline()`
+     * instead, which gathers both.
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
     }
 
     /**

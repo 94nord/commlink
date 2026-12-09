@@ -224,13 +224,11 @@ services:
       MAIL_FROM_ADDRESS: test@example.com
       MAIL_FROM_NAME: "Commlink"
       # Pinned, not inherited: server/.env is mounted with the source, so
-      # without these a developer's real Twilio settings would leak in and
-      # the suite would text actual phones.
+      # without these a developer's real provider settings would leak in and
+      # the suite would text actual phones and mail actual people. Every new
+      # provider credential added to .env must be pinned here too.
       SMS_TRANSPORT: log
-      TWILIO_SID: ""
-      TWILIO_AUTH_TOKEN: ""
       EMAIL_TRANSPORT: log
-      INBOX_SMS_WEBHOOK_URL: ""
       # Same reason: no Reverb server runs in the test stack (see reverb-dev
       # under dev), so a live "reverb" connection here would fail every
       # request that broadcasts.
@@ -270,6 +268,9 @@ services:
       context: ./web
       args:
         VITE_API_URL: http://localhost:9080
+        # No Reverb in this stack, so the poll is the only thing that
+        # refreshes a pane — fast enough for a suite to wait on.
+        VITE_POLL_MS: "1000"
     ports:
       - "${TEST_WEB_PORT:-9081}:80"
     depends_on:

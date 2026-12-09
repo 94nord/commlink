@@ -13,8 +13,8 @@ return new class extends Migration
      * message ever has to move or disappear.
      *
      * Anything a specific channel needs to remember about a message — the
-     * Twilio SID and the from/to pair for SMS, a reference chain for email
-     * later — goes into channel_data rather than a column, so the core stays
+     * provider's own id and the from/to pair for SMS, a reference chain for
+     * email later — goes into channel_data rather than a column, so the core stays
      * ignorant of every channel's shape. user_id is the staff author of an
      * outbound message; inbound messages have none.
      */

@@ -79,45 +79,29 @@ class CustomerControllerTest extends TestCase
 
         $this->actingAs($user)->patchJson("/api/customers/{$customer->id}", [
             'name' => 'New Name',
-            'email' => 'new@example.com',
             'address' => 'New Address 5',
         ])->assertOk();
 
         $customer->refresh();
         $this->assertSame('New Name', $customer->name);
-        $this->assertSame('new@example.com', $customer->email);
         $this->assertSame('New Address 5', $customer->address);
         $this->assertNotNull(Event::where('type', 'customer.updated')->first());
     }
 
-    public function test_update_keeps_the_customers_own_email()
+    public function test_renaming_a_customer_leaves_their_mailbox_alone()
     {
         $user = User::factory()->create();
         $customer = Customer::factory()->for($user->corporation)->withEmail('keep@example.com')->create();
 
+        // This form cannot reach addresses at all. It used to, and an absent
+        // email read as "remove the mailbox" — so a rename silently deleted
+        // the address the customer was reachable at.
         $this->actingAs($user)->patchJson("/api/customers/{$customer->id}", [
             'name' => 'Renamed',
-            'email' => 'keep@example.com',
         ])->assertOk();
 
         $this->assertSame('Renamed', $customer->fresh()->name);
-    }
-
-    public function test_update_rejects_another_customers_email()
-    {
-        $user = User::factory()->create();
-        // A *named* holder: the address is theirs and stays theirs. An
-        // unnamed holder would be folded in instead, which is the point of
-        // moving uniqueness off a validation rule and onto the action.
-        Customer::factory()->for($user->corporation)->withEmail('taken@example.com')->create(['name' => 'Anna Larsen']);
-        $customer = Customer::factory()->for($user->corporation)->withEmail('mine@example.com')->create();
-
-        $this->actingAs($user)->patchJson("/api/customers/{$customer->id}", [
-            'name' => 'Whoever',
-            'email' => 'taken@example.com',
-        ])->assertJsonValidationErrors('email');
-
-        $this->assertSame('mine@example.com', $customer->fresh()->email);
+        $this->assertSame('keep@example.com', $customer->fresh()->email);
     }
 
     public function test_store_rejects_duplicate_email_within_corporation()

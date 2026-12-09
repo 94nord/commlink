@@ -108,11 +108,42 @@ test('an unknown number can be given a name', async ({ page, request }) => {
     await page.waitForURL(/\/inbox\/\d+/);
 
     await page.getByRole('button', { name: 'Link to customer' }).click();
-    await page.getByRole('button', { name: /Hanne Jensen/ }).click();
+
+    // Ticking somebody is not the same as committing to them: the box is a
+    // choice, the button below is the act.
+    await page.getByRole('checkbox', { name: 'Hanne Jensen' }).check();
+    await expect(page.getByRole('heading', { name: 'Hanne Jensen' })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Link customer' }).click();
 
     // The conversation is hers now, so it answers to her name.
     await expect(page.getByRole('heading', { name: 'Hanne Jensen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Link to customer' })).toBeHidden();
+});
+
+test('an unknown number can be named by creating the customer on the spot', async ({ page, request }) => {
+    // Its own number: this test must not depend on another having run.
+    await receiveSms(request, '+4550999888', 'Hvem taler jeg med?');
+
+    await page.goto('/inbox');
+    await page.getByRole('link', { name: /\+4550999888/ }).click();
+    await page.waitForURL(/\/inbox\/\d+/);
+
+    await page.getByRole('button', { name: 'Link to customer' }).click();
+    await page.getByRole('tab', { name: 'New customer' }).click();
+
+    // The number they wrote from is what they inherit by being created here.
+    await expect(page.getByText('+4550999888 will be attached to this customer.')).toBeVisible();
+
+    await page.getByLabel('Name', { exact: true }).fill('Bodil Kjær');
+    await page.getByRole('button', { name: 'Create and link' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Bodil Kjær' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Link to customer' })).toBeHidden();
+
+    // Created for real, not just renamed in the pane.
+    await page.goto('/customers');
+    await expect(page.getByText('Bodil Kjær')).toBeVisible();
 });
 
 test('a long conversation scrolls inside itself and keeps the reply box in view', async ({ page, request }) => {

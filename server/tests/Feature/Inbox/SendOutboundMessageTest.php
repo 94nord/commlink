@@ -6,6 +6,7 @@ use App\Enums\MessageDirection;
 use App\Enums\Module;
 use App\Inbox\Actions\SendOutboundMessage;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Sms\OutboundSms;
 use App\Inbox\Sms\Transport\SmsTransport;
 use App\Models\Conversation;
 use App\Models\Corporation;
@@ -38,7 +39,7 @@ class SendOutboundMessageTest extends TestCase
         $this->assertSame(MessageDirection::Outbound, $message->direction);
         $this->assertSame($author->id, $message->user_id);
         $this->assertSame('On my way.', $message->body);
-        $this->assertSame('SMfake', $message->fresh()->channel_data['message_sid']);
+        $this->assertSame('SMfake', $message->fresh()->channel_data['provider_id']);
         $this->assertSame('+4533221100', $message->fresh()->channel_data['from']);
 
         $this->assertNotNull($thread->identity->customer->conversation->fresh()->last_message_at);
@@ -52,9 +53,9 @@ class SendOutboundMessageTest extends TestCase
     {
         $this->bindTransport(new class implements SmsTransport
         {
-            public function send(string $from, string $to, string $body): ?string
+            public function send(OutboundSms $sms): ?string
             {
-                throw new RuntimeException('Twilio is having a bad day.');
+                throw new RuntimeException('The provider is having a bad day.');
             }
         });
 
@@ -134,9 +135,9 @@ class SendOutboundMessageTest extends TestCase
             /** @var list<array{0: string, 1: string, 2: string}> */
             public array $sent = [];
 
-            public function send(string $from, string $to, string $body): ?string
+            public function send(OutboundSms $sms): ?string
             {
-                $this->sent[] = [$from, $to, $body];
+                $this->sent[] = [$sms->from, $sms->to, $sms->body];
 
                 return 'SMfake';
             }

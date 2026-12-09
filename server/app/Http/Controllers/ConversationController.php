@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Enums\AddressType;
 use App\Enums\ChannelStatus;
+use App\Enums\ConversationStatus;
 use App\Enums\MessageDirection;
 use App\Http\Requests\LinkConversationRequest;
 use App\Http\Requests\StoreConversationRequest;
+use App\Http\Requests\UpdateConversationRequest;
 use App\Inbox\Actions\ComposeMessage;
 use App\Inbox\Actions\MergeCustomers;
 use App\Inbox\ChannelAvailability;
 use App\Inbox\ChannelRegistry;
 use App\Models\Conversation;
+use App\Models\ConversationNote;
 use App\Models\Corporation;
 use App\Models\Customer;
 use App\Models\Identity;
@@ -19,6 +22,7 @@ use App\Models\Message;
 use App\Models\MessageAttachment;
 use App\Models\Thread;
 use App\Models\User;
+use App\Support\EventRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -33,22 +37,39 @@ use Illuminate\Validation\ValidationException;
 class ConversationController extends Controller
 {
     /**
-     * The queue: most recently active first, each with the last thing said.
+     * The queue, narrowed two ways that answer different questions.
+     *
+     * `status` is what somebody decided about this conversation — is it in
+     * the working queue at all. `awaiting` is what the timeline says: does
+     * the firm owe this person a reply. They are independent on purpose, so
+     * "open but answered" and "open and nobody has replied" stay tellable
+     * apart; collapsing them into one list is how the second kind goes quiet.
      */
     public function index(Request $request, ChannelAvailability $availability): JsonResponse
     {
         $corporation = $request->user()->corporation;
+
+        $status = ConversationStatus::tryFrom((string) $request->query('status')) ?? ConversationStatus::Open;
+        $awaitingUs = $request->query('awaiting') === 'us';
 
         $conversations = $corporation->conversations()
             ->with(['customer.identities', 'lastMessage.attachments'])
             // A conversation exists only where something was said; one whose
             // history has all moved away is no longer an inbox item.
             ->whereNotNull('last_message_id')
-            // A conversation nobody has said anything in yet belongs at the
-            // bottom, not the top. PostgreSQL and SQLite disagree on where
-            // nulls land by default, so say it explicitly.
-            ->orderByRaw('last_message_at desc nulls last')
-            ->orderByDesc('id')
+            ->where('status', $status)
+            ->when($awaitingUs, fn ($query) => $query->whereNotNull('awaiting_since'))
+            ->when(
+                // A work queue is oldest first: whoever has waited longest is
+                // the one about to give up. Every other view reads like a
+                // messaging app instead, newest at the top.
+                $awaitingUs,
+                fn ($query) => $query->orderBy('awaiting_since')->orderBy('id'),
+                // A conversation nobody has said anything in yet belongs at
+                // the bottom, not the top. PostgreSQL and SQLite disagree on
+                // where nulls land by default, so say it explicitly.
+                fn ($query) => $query->orderByRaw('last_message_at desc nulls last')->orderByDesc('id'),
+            )
             ->get();
 
         $unread = $this->unreadCounts($request->user(), $conversations->modelKeys());
@@ -85,23 +106,37 @@ class ConversationController extends Controller
             return [];
         }
 
-        return DB::table('conversations')
-            ->join('identities', 'identities.customer_id', '=', 'conversations.customer_id')
-            ->join('threads', 'threads.identity_id', '=', 'identities.id')
-            ->join('messages', 'messages.thread_id', '=', 'threads.id')
-            ->leftJoin('conversation_reads', function ($join) use ($user) {
-                $join->on('conversation_reads.conversation_id', '=', 'conversations.id')
-                    ->where('conversation_reads.user_id', '=', $user->id);
-            })
+        // Which conversation an inbound message belongs to, in the two ways
+        // a message can reach one: through the address it travelled on, or —
+        // having travelled on none — by naming the conversation directly.
+        // Unioned rather than joined both ways at once, which would multiply
+        // the channel-less rows by however many threads the person has.
+        $viaAddress = DB::table('messages')
+            ->join('threads', 'threads.id', '=', 'messages.thread_id')
+            ->join('identities', 'identities.id', '=', 'threads.identity_id')
+            ->join('conversations', 'conversations.customer_id', '=', 'identities.customer_id')
             ->whereIn('conversations.id', $conversationIds)
             ->whereNull('identities.deleted_at')
             ->whereNull('threads.deleted_at')
             ->where('messages.direction', MessageDirection::Inbound->value)
+            ->select('conversations.id as conversation_id', 'messages.id as message_id');
+
+        $viaConversation = DB::table('messages')
+            ->whereIn('messages.conversation_id', $conversationIds)
+            ->where('messages.direction', MessageDirection::Inbound->value)
+            ->select('messages.conversation_id as conversation_id', 'messages.id as message_id');
+
+        return DB::query()
+            ->fromSub($viaAddress->unionAll($viaConversation), 'inbound')
+            ->leftJoin('conversation_reads', function ($join) use ($user) {
+                $join->on('conversation_reads.conversation_id', '=', 'inbound.conversation_id')
+                    ->where('conversation_reads.user_id', '=', $user->id);
+            })
             ->where(fn ($query) => $query
                 ->whereNull('conversation_reads.last_read_message_id')
-                ->orWhereColumn('messages.id', '>', 'conversation_reads.last_read_message_id'))
-            ->groupBy('conversations.id')
-            ->selectRaw('conversations.id as conversation_id, count(messages.id) as unread')
+                ->orWhereColumn('inbound.message_id', '>', 'conversation_reads.last_read_message_id'))
+            ->groupBy('inbound.conversation_id')
+            ->selectRaw('inbound.conversation_id as conversation_id, count(inbound.message_id) as unread')
             ->pluck('unread', 'conversation_id')
             ->map(fn ($count) => (int) $count)
             ->all();
@@ -163,6 +198,14 @@ class ConversationController extends Controller
                 'threads' => $threads,
                 'messages' => $messages->map(fn (Message $message) => $this->message($message)),
                 'hasMore' => $hasMore,
+                // Unpaginated, unlike messages: notes are staff-only and
+                // low-volume next to the timeline, and belong to no
+                // channel or thread, so there is no cursor to page them
+                // by. The web client shows them only in the merged view
+                // and interleaves them into whichever page of messages it
+                // already holds.
+                'notes' => $conversation->notes()->with('user')->orderBy('created_at')->get()
+                    ->map(fn (ConversationNote $note) => $this->note($note)),
             ],
         ]);
     }
@@ -289,6 +332,44 @@ class ConversationController extends Controller
     }
 
     /**
+     * Archive a conversation out of the queue, or bring it back.
+     *
+     * The awaiting clock is deliberately left alone by both. A conversation
+     * leaves the queue by changing status, not by the firm declaring itself
+     * caught up — so one archived with the customer still waiting, and
+     * reopened a month later, says it has been a month. That is the true
+     * answer, and the uncomfortable one is the useful one.
+     */
+    public function update(UpdateConversationRequest $request, int $conversation): JsonResponse
+    {
+        $corporation = $request->user()->corporation;
+
+        $conversation = $corporation->conversations()->findOrFail($conversation);
+
+        $status = ConversationStatus::from($request->validated('status'));
+        $changed = $conversation->status !== $status;
+
+        $conversation->update(['status' => $status]);
+
+        // Setting a conversation to what it already was is not something that
+        // happened, so it does not go on the spine.
+        if ($changed) {
+            EventRecorder::record(
+                $corporation,
+                $status === ConversationStatus::Archived ? 'conversation.archived' : 'conversation.reopened',
+                subject: $conversation,
+                actor: $request->user(),
+            );
+        }
+
+        return response()->json([
+            'conversation' => $this->summary(
+                $conversation->fresh(['customer.identities', 'lastMessage.attachments']),
+            ),
+        ]);
+    }
+
+    /**
      * A page of the timeline, walking backwards from `before`.
      *
      * The cursor is a message id, but the ordering is by time — a merge can
@@ -297,6 +378,12 @@ class ConversationController extends Controller
      *
      * `$threadId` narrows to one exchange, `$identityId` to everything on
      * one address. The caller has already checked both belong here.
+     *
+     * Either one also drops whatever came by no channel, and for free:
+     * a conversation-owned message has a null `thread_id`, so it matches
+     * neither comparison. That is the intended reading — narrowing asks what
+     * was said *at this address*, and an upload was not said there — so those
+     * surface in the merged view only, alongside notes.
      *
      * @return array{0: Collection<int, Message>, 1: bool}
      */
@@ -430,6 +517,10 @@ class ConversationController extends Controller
      * a conversation still marks the whole of it read. This only says where
      * the new traffic came in.
      *
+     * Which is why these need not add up to the conversation's own count:
+     * something that arrived by no channel is unread without being unread
+     * *anywhere*, and there is no address tab to hang it on.
+     *
      * @param  list<int>  $identityIds
      * @return array<int, int>
      */
@@ -538,6 +629,9 @@ class ConversationController extends Controller
             'customerId' => $conversation->customer_id,
             'isAnonymous' => $conversation->isAnonymous(),
             'status' => $conversation->status->value,
+            // Null means the firm owes this person nothing; a time says since
+            // when it has, measured from the first thing nobody answered.
+            'awaitingSince' => $conversation->awaiting_since,
             'lastMessageAt' => $conversation->last_message_at,
             'lastMessage' => $conversation->lastMessage
                 ? $this->message($conversation->lastMessage)
@@ -552,7 +646,10 @@ class ConversationController extends Controller
     {
         return [
             'id' => $message->id,
-            'channel' => $message->channel->value,
+            // Both null on something that arrived by no channel — an
+            // upload-link handover. The client renders on that, rather than
+            // being told a transport that never carried it.
+            'channel' => $message->channel?->value,
             'threadId' => $message->thread_id,
             'direction' => $message->direction->value,
             'body' => $message->body,
@@ -572,6 +669,24 @@ class ConversationController extends Controller
                 'byteSize' => $attachment->byte_size,
                 'url' => "/api/attachments/{$attachment->id}",
             ])->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function note(ConversationNote $note): array
+    {
+        return [
+            'id' => $note->id,
+            'body' => $note->body,
+            'bodyHtml' => $note->body_html,
+            'createdAt' => $note->created_at,
+            'updatedAt' => $note->updated_at,
+            'author' => $note->user ? [
+                'id' => $note->user->id,
+                'name' => $note->user->name,
+            ] : null,
         ];
     }
 }

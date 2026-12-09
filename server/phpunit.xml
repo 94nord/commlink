@@ -39,12 +39,11 @@
              would fail the request that triggered it. -->
         <env name="BROADCAST_CONNECTION" value="log"/>
         <!-- Pinned, not inherited: .env is read here too, so without these a
-             developer's real Twilio settings would be live during the suite. -->
+             developer's real provider credentials would be live during the
+             suite. Every new provider credential added to .env must be
+             pinned here and in docker-compose.yml's app-test service. -->
         <env name="SMS_TRANSPORT" value="log"/>
-        <env name="TWILIO_SID" value=""/>
-        <env name="TWILIO_AUTH_TOKEN" value=""/>
         <env name="EMAIL_TRANSPORT" value="log"/>
-        <env name="INBOX_SMS_WEBHOOK_URL" value=""/>
         <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5173"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>

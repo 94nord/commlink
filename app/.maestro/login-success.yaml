@@ -1,0 +1,27 @@
+appId: com.anonymous.commlink
+---
+# The bearer token in SecureStore is the only client-side state that survives
+# a relaunch, so every flow starts from a cleared install rather than trusting
+# what the flow before it left behind. Maestro has no equivalent of
+# Playwright's storageState reuse — isolation is per-flow or not at all.
+- launchApp:
+    clearState: true
+
+- tapOn:
+    id: 'login-email'
+- inputText: 'mobile-admin@e2e.test'
+
+- tapOn:
+    id: 'login-password'
+- inputText: 'e2e-password'
+
+# The submit button sits under the keyboard on shorter devices.
+- hideKeyboard
+
+- tapOn:
+    id: 'login-submit'
+
+# The home screen only renders once GET /api/user has come back with the token
+# the device stored itself, so this asserts the whole round-trip rather than
+# just that the form submitted.
+- assertVisible: 'Signed in'

@@ -11,14 +11,22 @@ let echo: Echo<'reverb'> | null = null;
  * subscribes (always from behind the auth gate, so the session — and its
  * XSRF cookie — already exist).
  *
+ * Returns null when no Reverb key is configured. Broadcasting is an
+ * enhancement, not a dependency: every pane that subscribes also polls
+ * (POLL_MS), so a build without a socket is a slower inbox, not a broken
+ * one. Constructing Pusher without a key throws, and an unconfigured
+ * environment — the test stack today, a misconfigured deploy tomorrow —
+ * should degrade rather than take the page down with it.
+ *
  * Channel authorization is a custom handler rather than Echo's built-in
  * `authEndpoint`/`auth.headers`, so it can go through the same `fetch`
  * shape as `api/client.ts` — `credentials: 'include'` plus a freshly read
  * `X-XSRF-TOKEN`, matching how every other request proves itself to
  * Sanctum, instead of a header captured once at construction time.
  */
-export function getEcho(): Echo<'reverb'> {
+export function getEcho(): Echo<'reverb'> | null {
     if (echo) return echo;
+    if (!import.meta.env.VITE_REVERB_KEY) return null;
 
     echo = new Echo({
         broadcaster: 'reverb',

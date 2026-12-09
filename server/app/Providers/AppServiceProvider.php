@@ -11,7 +11,6 @@ use App\Inbox\Email\Transport\MailEmailTransport;
 use App\Inbox\Sms\SmsChannelAdapter;
 use App\Inbox\Sms\Transport\LogSmsTransport;
 use App\Inbox\Sms\Transport\SmsTransport;
-use App\Inbox\Sms\Transport\TwilioSmsTransport;
 use App\Models\UploadLink;
 use App\Support\FrontendUrl;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -19,7 +18,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
-use Twilio\Rest\Client;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,13 +27,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // How texts actually leave the building — swappable like a mail
-        // driver so dev and test need no Twilio account.
+        // driver so dev and test need no provider account.
         $this->app->singleton(SmsTransport::class, function (): SmsTransport {
             $transport = config('inbox.sms.transport');
 
             return match ($transport) {
                 'log' => new LogSmsTransport,
-                'twilio' => new TwilioSmsTransport($this->twilioClient()),
                 default => throw new InvalidArgumentException("Unknown SMS transport [{$transport}]."),
             };
         });
@@ -56,34 +53,6 @@ class AppServiceProvider extends ServiceProvider
             Channel::Sms->value => $app->make(SmsChannelAdapter::class),
             Channel::Email->value => $app->make(EmailChannelAdapter::class),
         ]));
-    }
-
-    /**
-     * Twilio, pointed at the region the firm's number actually lives in.
-     *
-     * A number homed in one region is not reachable through another region's
-     * endpoint: the send is refused rather than routed. Region and edge are
-     * set together, as Twilio's client only rewrites the host when it knows
-     * both halves.
-     */
-    private function twilioClient(): Client
-    {
-        $key = config('services.twilio.key');
-        $secret = config('services.twilio.secret');
-        $usingKey = filled($key) && filled($secret);
-
-        $client = new Client(
-            $usingKey ? $key : config('services.twilio.sid'),
-            $usingKey ? $secret : config('services.twilio.token'),
-            // An API key authenticates as itself, so the account it acts for
-            // has to be named separately.
-            $usingKey ? config('services.twilio.sid') : null,
-            config('services.twilio.region'),
-        );
-
-        $client->setEdge(config('services.twilio.edge'));
-
-        return $client;
     }
 
     /**

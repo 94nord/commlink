@@ -37,7 +37,8 @@ export async function seedCustomer(request: APIRequestContext, name: string, ema
 
 /**
  * Pretend a customer texted the firm's number. Runs the real adapter and
- * ingest — only the Twilio signature check is skipped.
+ * ingest, which is currently the only way in: there is no inbound SMS
+ * webhook until slice 3 of docs/sinch-plan.md.
  */
 export async function receiveSms(request: APIRequestContext, from: string, body: string) {
     const response = await request.post(`${API_BASE_URL}/_test/inbound-sms`, { data: { from, body } });

@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\AddressType;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Sms\OutboundSms;
 use App\Inbox\Sms\Transport\SmsTransport;
 use App\Models\Corporation;
 use App\Models\Customer;
@@ -34,7 +35,7 @@ class ComposeAddressTest extends TestCase
 
         $this->app->instance(SmsTransport::class, new class implements SmsTransport
         {
-            public function send(string $from, string $to, string $body): ?string
+            public function send(OutboundSms $sms): ?string
             {
                 return 'SMfake';
             }

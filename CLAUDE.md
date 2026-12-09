@@ -53,6 +53,7 @@ building on `dev`/`test` as normal.
 | `make test-ui` | Playwright UI mode, leaves the test stack running       |
 | `make app-install` | app/ npm dependencies                               |
 | `make app-dev` | Expo dev server for app/ (on the host, not in Docker)   |
+| `make app-test` | app/ E2E: test stack → seed → build → Maestro → down (iOS Simulator, on the host) |
 | `make devtools` | Dev inbound simulator UI at :5174 (host, needs `make dev`) |
 
 Artisan inside the dev stack: `docker compose exec app-dev php artisan …`
@@ -111,7 +112,7 @@ config/routes/views (`server/docker/entrypoint-prod.sh`).
 
 **Current product scope**: Staff and Customer, this tenancy/event-spine/auth
 foundation, and slices 1–4 and 7 of `docs/inbox-plan.md` — the inbox core
-model, the channel adapter with Twilio SMS, the inbox JSON API, the web
+model, the channel adapter with SMS, the inbox JSON API, the web
 inbox, and upload links for photos (`UploadLinkDialog`, slice 7). **The
 dashboard is gone**: `/inbox` is the landing page and the first sidebar item.
 Both panes push over a WebSocket (Laravel Reverb, dev-only for now — see
@@ -157,8 +158,10 @@ marks read as a deliberate side effect; the list computes all counts in one
 grouped query.
 
 The PHPUnit suite and the test Compose stack both **pin** `SMS_TRANSPORT=log`
-and empty Twilio vars, because `server/.env` is read in both — without that,
-a developer's real credentials would be live during tests.
+and `EMAIL_TRANSPORT=log`, because `server/.env` is read in both — without
+that, a developer's real credentials would be live during tests. Any provider
+credential added to `server/.env` must be pinned empty in `phpunit.xml` and
+in `docker-compose.yml`'s `app-test` service at the same time.
 
 Partial unique indexes carry real invariants in this schema (one live
 conversation per customer, one live owner per address). Adding a foreign key
@@ -191,14 +194,22 @@ customer — not even a name. Erasing one scrubs the record *and* soft-deletes
 their identities, releasing the number; message bodies and `channel_data`
 deliberately survive (see `docs/inbox-plan.md`).
 
-SMS specifics live only in `app/Inbox/Sms/`, `VerifyTwilioSignature` and
-`TwilioWebhookController`. `SMS_TRANSPORT` defaults to `log`, so dev and
-tests need no Twilio account and text nobody's real phone; production sets
-`twilio` plus `TWILIO_SID`/`TWILIO_AUTH_TOKEN`. Each firm's number is bought
-in the Twilio console and attached with `php artisan app:attach-address`
-(`app:detach-address` gives one up) — inbound texts are routed back to the
-firm by the number they were sent to. Behind a TLS-terminating proxy, set
-`INBOX_SMS_WEBHOOK_URL` or webhook signatures will not verify.
+**No SMS provider is wired up right now.** Twilio is deleted and Sinch
+arrives over slices 2–3 of `docs/sinch-plan.md`, which is the execution plan
+for both channels' providers — read it before touching either. `log` is the
+only `SMS_TRANSPORT`, so dev and tests text nobody's real phone; there is no
+inbound webhook at all, and a text can only be simulated through
+`_test/inbound-sms` or `_dev/inbound-sms`, both of which run the real adapter
+and the real ingest.
+
+SMS specifics live only in `app/Inbox/Sms/`. **No provider's vocabulary lives
+even there**: `SmsChannelAdapter::receive()` takes a flat neutral payload —
+`from`, `to`, `body`, `sent_at`, `provider_id`, `media[]` — and translating a
+provider's own field names into it is the inbound webhook controller's job
+and nobody else's. That is what keeps a provider swap to one controller. Each
+firm's number is bought in the provider's console and attached with
+`php artisan app:attach-address` (`app:detach-address` gives one up) —
+inbound texts are routed back to the firm by the number they were sent to.
 
 **A firm's own addresses are rows, not a column.** `corporation_addresses`
 holds every number (later mailbox) a firm is reachable at, keyed by
@@ -255,6 +266,16 @@ and `npm run build` in `web/`, `php -l` and `vendor/bin/pint` in `server/`.
   (`/_test/reset`, `/_test/seed` in `server/routes/testing.php`), loaded
   **only** in the testing environment. Auth is established once in
   `tests/e2e/auth.setup.ts` and reused via stored session state.
+- **Maestro** (`make app-test`): `app/` on the iOS Simulator, against the same
+  containerized test stack — but only its API (`api-test`, port 9080), never
+  `web-test`, since the app authenticates by bearer token rather than the
+  session cookie. Flows are YAML in `app/.maestro/`; backend state comes from
+  the same `/_test/*` endpoints Playwright uses, via `app/e2e/seed.mjs` run as
+  a pre-step. Needs a one-time `expo prebuild` and the Maestro CLI installed —
+  see `app/.maestro/README.md`, which also carries the flow-writing
+  conventions. Not wired into CI yet. iOS only; no Android project exists.
+  **Do not run `make app-test` unless explicitly asked** — it builds the app
+  in Release, which is slower than `make test`.
 
 ## Conventions
 
@@ -286,5 +307,9 @@ and `npm run build` in `web/`, `php -l` and `vendor/bin/pint` in `server/`.
 - Do ONLY what the current task asks. Do not scaffold, stub, or begin later phases.
 - When done, stop. Summarize what you built and how to run/verify it, then wait for review.
 - `app/` exists now, but as a shell only. Do not add inbox screens, push
-  notifications, an `app/` Dockerfile or Compose service, or a native E2E
-  runner until explicitly asked.
+  notifications, or an `app/` Dockerfile or Compose service until explicitly
+  asked. A native E2E runner now exists — Maestro, iOS Simulator only,
+  `app/.maestro/` — covering the auth surface that is all there is to cover;
+  extend it flow by flow as inbox screens land, but don't add Android
+  coverage or a CI job for it until asked. Like `app-dev`, it stays on the
+  host: no Compose service.

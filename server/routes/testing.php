@@ -126,10 +126,9 @@ Route::post('_test/customer', function (Request $request) {
 /**
  * Pretend a customer texted in.
  *
- * This is the real inbound pipeline — the SMS adapter normalizing a Twilio
- * payload, then the same ingest the webhook uses — with only the signature
- * check skipped, since a browser test has no Twilio credentials to sign
- * with. Everything downstream of the middleware is genuinely exercised.
+ * The real inbound pipeline — the SMS adapter and the same ingest a webhook
+ * would use — reached without a provider. Right now it is the only way in at
+ * all: the Sinch webhook arrives in slice 3 of docs/sinch-plan.md.
  */
 Route::post('_test/inbound-sms', function (Request $request, ChannelRegistry $channels, IngestInboundMessage $ingest) {
     $validated = $request->validate([
@@ -148,10 +147,10 @@ Route::post('_test/inbound-sms', function (Request $request, ChannelRegistry $ch
         ->firstOrFail();
 
     $ingest->handle($address->corporation, $adapter, $adapter->receive([
-        'From' => $validated['from'],
-        'To' => $address->value,
-        'Body' => $validated['body'],
-        'MessageSid' => 'SMtest'.bin2hex(random_bytes(8)),
+        'from' => $validated['from'],
+        'to' => $address->value,
+        'body' => $validated['body'],
+        'provider_id' => 'SMtest'.bin2hex(random_bytes(8)),
     ]));
 
     return response()->noContent();

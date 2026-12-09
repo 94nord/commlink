@@ -13,6 +13,10 @@ COPY . .
 ARG VITE_API_URL
 ENV VITE_API_URL=${VITE_API_URL}
 
+# Unset in prod, where the socket carries updates and the poll stays slow.
+ARG VITE_POLL_MS
+ENV VITE_POLL_MS=${VITE_POLL_MS}
+
 RUN npm run build
 
 # ── Stage 2: static file server (nginx) ───────────────────────────────────────

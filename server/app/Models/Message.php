@@ -19,6 +19,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * channel_data carries whatever the receiving or sending channel needs to
  * remember (for SMS: the from/to pair and the provider's message id). The
  * core reads none of it; only that channel's adapter does.
+ *
+ * Exactly one of `thread_id` and `conversation_id` is ever set. Nearly every
+ * message travelled on an address and hangs off its thread; one that arrived
+ * by no channel at all — photos handed in through an upload link — hangs off
+ * the conversation instead and has a null `channel` to say so. See the
+ * migration that made both nullable for why this is not a separate table.
  */
 class Message extends Model
 {
@@ -33,6 +39,7 @@ class Message extends Model
     protected $fillable = [
         'corporation_id',
         'thread_id',
+        'conversation_id',
         'user_id',
         'channel',
         'direction',
@@ -63,6 +70,27 @@ class Message extends Model
     public function thread(): BelongsTo
     {
         return $this->belongsTo(Thread::class);
+    }
+
+    /**
+     * Set only on a message that came by no channel, in place of a thread —
+     * everything else reaches its conversation through the thread's address.
+     */
+    public function conversation(): BelongsTo
+    {
+        return $this->belongsTo(Conversation::class);
+    }
+
+    /**
+     * Did this arrive by no channel at all?
+     *
+     * True for an upload-link handover: there is no address behind it, so it
+     * has no thread, shows only in the merged view, and can never be replied
+     * to on the thing it came in on.
+     */
+    public function hasNoChannel(): bool
+    {
+        return $this->thread_id === null;
     }
 
     /**

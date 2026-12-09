@@ -96,12 +96,21 @@ class Customer extends Model
      * address and every channel. Resolved at read time, so moving an address
      * between people rewrites both timelines for free.
      *
+     * Two ways in, because not everything arrived on an address: what
+     * travelled is found through this person's threads, and what came by no
+     * channel — photos handed in through an upload link — through the
+     * conversation it was handed to. The second half is deliberately *not*
+     * resolved through addresses: it belongs to the exchange, so unlinking a
+     * number leaves it where it was rather than dragging it away.
+     *
      * @return Builder<Message>
      */
     public function timeline(): Builder
     {
         return Message::query()
-            ->whereIn('thread_id', $this->threads()->select('threads.id'))
+            ->where(fn (Builder $query) => $query
+                ->whereIn('thread_id', $this->threads()->select('threads.id'))
+                ->orWhereIn('conversation_id', $this->conversation()->select('conversations.id')))
             ->orderBy('sent_at')
             ->orderBy('id');
     }

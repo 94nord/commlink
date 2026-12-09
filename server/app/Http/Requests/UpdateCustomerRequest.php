@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Rules\UsablePhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCustomerRequest extends FormRequest
@@ -14,18 +13,11 @@ class UpdateCustomerRequest extends FormRequest
             // A name is the only thing genuinely required; plenty of
             // customers are a name and a mobile number.
             //
-            // Uniqueness is not checked here any more: a mailbox is an
-            // identity, and one live owner per address is the identities
-            // index. AddCustomerAddress is what enforces it, and it can say
-            // *who* holds the address — or quietly fold in the unnamed
-            // person who does, which a validation rule could never do.
-            'email' => [
-                'nullable',
-                'string',
-                'email',
-                'max:255',
-            ],
-            'phone' => ['nullable', 'string', 'max:255', new UsablePhoneNumber],
+            // No 'email' or 'phone' here: addresses are identities with
+            // their own endpoints, so this form cannot reach them. It used
+            // to, and an absent email read as "remove the mailbox" — which
+            // made renaming somebody delete the address they were reachable
+            // at.
             'address' => ['nullable', 'string', 'max:255'],
         ];
     }

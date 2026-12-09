@@ -64,7 +64,16 @@ class IngestInboundMessage
                 'sent_at' => $inbound->sentAt,
             ]);
 
-            $this->open->handle($identity->customer)->touchLastMessage($message);
+            $conversation = $this->open->handle($identity->customer);
+
+            // The customer writing again is what brings an archived
+            // conversation back — the same one, never a new one, so the
+            // history the firm archived is the history it gets back.
+            if ($conversation->reopen()) {
+                EventRecorder::record($corporation, 'conversation.reopened', subject: $conversation);
+            }
+
+            $conversation->touchLastMessage($message);
 
             EventRecorder::record($corporation, 'message.received', subject: $message);
 
@@ -117,10 +126,14 @@ class IngestInboundMessage
     {
         foreach ($attachments as $index => $attachment) {
             try {
-                $response = Http::withBasicAuth(
-                    (string) config('services.twilio.sid'),
-                    (string) config('services.twilio.token'),
-                )->get($attachment['url']);
+                // Unauthenticated on purpose, and only for as long as it can
+                // be: which credentials a media URL wants is the channel's
+                // business, not the core's, and moving this fetch behind the
+                // adapter is item 1 of docs/email-attachments-plan.md. Email
+                // needs no fetch at all — attachments arrive as request parts
+                // — so this path serves MMS alone, which Danish carriers
+                // strip before it ever reaches a provider.
+                $response = Http::get($attachment['url']);
 
                 if ($response->failed()) {
                     throw new RuntimeException("media fetch returned {$response->status()}");

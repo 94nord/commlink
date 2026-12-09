@@ -39,6 +39,19 @@ system of record for customers, cases, and visits.
   planned visits (read via an incremental background sync), so channels can
   plug in via an adapter without the core conversation model depending on
   Ordrestyring's shape directly.
+- **A timezone on `Corporation` is deferred, and probably never needed.**
+  Every timestamp is stored UTC and formatted client-side from the
+  browser's own zone, and the browser is always sitting in the firm's
+  zone, so a stored zone would be redundant today. It starts to matter
+  the moment the server renders a time into text with no browser present:
+  a visit reminder whose body says "tirsdag kl. 9", quiet hours ("no SMS
+  before 08:00"), or anything bucketed by day — grouping in UTC cuts the
+  Danish day at 01:00/02:00. None of those need a *per-corporation* zone
+  though; they need *a* zone, which for Danish trade firms is one config
+  value. Add that config default first, keep storing UTC with an explicit
+  `->setTimezone(...)` at format time, and promote it to a
+  `corporations.timezone` column only once two tenants genuinely sit in
+  different zones.
 
 ## Collaboration model
 
@@ -67,6 +80,60 @@ app with push + a web inbox.
 
 **Later, deliberately not now**: email channel, keeping the firm's existing
 phone number, voice, further Ordrestyring-adjacent integrations.
+
+## Deferred infrastructure
+
+**Redis is deferred, and must stay a config change rather than a migration.**
+
+Everything runs on Postgres today — `CACHE_STORE`, `SESSION_DRIVER` and
+`QUEUE_CONNECTION` are all `database`, and there is no Redis anywhere in
+`docker-compose.yml`. That is a choice, not an oversight: one datastore is
+one thing to operate and one way to be down, which matters for a team with
+no on-call rotation.
+
+The performance case for adding it is close to nonexistent at this size. The
+inbox polls every 30 seconds as its WebSocket fallback, so fifty concurrent
+users is under two requests a second — Postgres does not notice that.
+Moving sessions, cache and the rate limiter to Redis would save low
+single-digit milliseconds on a request already taking fifty or more. The
+real latency in this product is Twilio and SMTP round trips, and queued
+delivery removes those from the request entirely
+(`docs/email-attachments-plan.md` slice 5) — which works identically on the
+database driver.
+
+**Two things would actually trigger adopting it, and neither is speed:**
+
+- **Queue observability.** Laravel Horizon works only on Redis queues.
+  Without it, a growing backlog or a merely slow worker is invisible — the
+  stalled-message rule in slice 5 catches a *dead* worker and nothing
+  subtler.
+- **Reverb on more than one instance.** Multiple Reverb instances need a
+  Redis pub/sub backplane, or a client connected to one never receives an
+  event published from another. Reverb is dev-only today; this becomes
+  mandatory the day production scales past a single instance.
+
+**The likely shape if it lands**: Redis for cache and the Reverb backplane,
+Postgres keeping the queue. Cache lost to a restart costs nothing; a lost
+queued job is a message a firm believes it sent. The only thing that split
+gives up is Horizon, which is Redis-queue-only — so wanting Horizon badly
+enough is the one argument for putting the queue there too, and it comes
+with verifying persistence rather than assuming it.
+
+**What must stay true so this remains a config change:**
+
+- Reach the queue, cache, session store and rate limiter only through
+  Laravel's own facades and contracts. Nothing may query the `jobs` or
+  `cache` tables directly, or join against them — that is precisely what
+  would turn a driver swap into a rewrite.
+- Nothing may put anything in the cache it cannot afford to lose. The
+  database cache store survives a restart and Redis without persistence does
+  not, so code that quietly depends on cache durability would break only in
+  production, months later, and for reasons nobody would connect to this
+  decision.
+- The two Redis connections already defined in `config/database.php`
+  (`default` on DB 0, `cache` on DB 1) stay as they are. That split exists
+  so `cache:clear` cannot flush queued jobs, and it is already wired even
+  though nothing uses it.
 
 ## Current build state
 

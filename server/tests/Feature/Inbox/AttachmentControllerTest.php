@@ -116,8 +116,8 @@ class AttachmentControllerTest extends TestCase
 
     public function test_a_missing_filename_falls_back_to_a_generated_one()
     {
-        // Inbound MMS attachments have no filename — Twilio gives only a
-        // URL and content type.
+        // Inbound MMS attachments have no filename — a provider hands over
+        // only a URL and a content type.
         $attachment = $this->attachmentIn($this->corporation, 'the-image-bytes', filename: null);
 
         $response = $this->actingAs($this->user)->get("/api/attachments/{$attachment->id}?download=1")->assertOk();

@@ -2,20 +2,37 @@ import { api, ApiError } from '@/api/client';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import AttachmentView from '@/pages/inbox/attachment';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
-import { formatExact, formatTimestamp, POLL_MS, type ConversationDetail, type ConversationSummary, type MessageItem } from '@/pages/inbox/shared';
+import NoteCard from '@/pages/inbox/note-card';
+import NoteComposer from '@/pages/inbox/note-composer';
+import {
+    formatExact,
+    formatTimestamp,
+    POLL_MS,
+    type ConversationDetail,
+    type ConversationSummary,
+    type MessageItem,
+    type NoteItem,
+} from '@/pages/inbox/shared';
 import UploadLinkDialog from '@/pages/inbox/upload-link-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Mail, MessageSquare } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 
 type ConversationQueryKey = readonly ['conversations', number, number | null, number | null, number | null];
+
+/**
+ * The thread picker's stand-in for "no exchange chosen". A sentinel rather
+ * than an empty string because Radix reserves `''` for a cleared value.
+ */
+const ALL_THREADS = 'all';
 
 /**
  * One conversation: everyone the customer has written from, merged into a
@@ -41,6 +58,11 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // wherever the customer last wrote.
     const [sendType, setSendType] = useState<string | null>(null);
     const [subject, setSubject] = useState('');
+    // What the note box at the bottom is holding: 'new' for one being
+    // written, an existing note when its pencil was clicked, null when the
+    // reply box has the floor. Notes have no channel or thread, so they only
+    // make sense — and only show — in the merged view below.
+    const [noteTarget, setNoteTarget] = useState<'new' | NoteItem | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const composerRef = useRef<ComposerHandle>(null);
     // Whether the reader is at the live end of the conversation. Only then
@@ -148,6 +170,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setTarget(null);
         setSendType(null);
         setSubject('');
+        setNoteTarget(null);
     }, [id]);
 
     // Follow the conversation as it grows, but only for a reader who is
@@ -165,9 +188,65 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const canReply = conversation?.identities.some((identity) => identity.status === 'active') ?? false;
     const isReadOnly = !!conversation && !canReply;
 
+    const displayName = conversation?.displayName ?? initialDisplayName;
     const identities = conversation?.identities ?? [];
     const threads = conversation?.threads ?? [];
     const threadsById = new Map(threads.map((item) => [item.id, item]));
+
+    // The one view with nothing narrowed away — the only place a note
+    // belongs, since it is on no address and no thread. `identity`/`thread`
+    // rather than the derived `viewedIdentityId` below: a customer reachable
+    // only one way still queries and renders as "all" until somebody
+    // actually picks a tab.
+    const showsAllView = identity === null && thread === null;
+    const notes = conversation?.notes ?? [];
+    // Which note the box at the bottom is currently holding, so the card it
+    // came from can say so.
+    const editingNoteId = noteTarget !== null && noteTarget !== 'new' ? noteTarget.id : null;
+
+    // What the timeline actually renders: messages alone in a narrowed view,
+    // or messages and notes merged by time in the all view. Building this
+    // once here, rather than in the JSX below, is what lets "which exchange
+    // did this message start" be computed by walking messages only — a note
+    // in between two messages from the same thread must not read as a
+    // thread change.
+    type TimelineEntry =
+        { type: 'message'; key: string; message: MessageItem; subject: string | null } | { type: 'note'; key: string; note: NoteItem };
+
+    const merged: ({ type: 'message'; message: MessageItem } | { type: 'note'; note: NoteItem })[] = showsAllView
+        ? [...messages.map((message) => ({ type: 'message' as const, message })), ...notes.map((note) => ({ type: 'note' as const, note }))].sort(
+              (a, b) => {
+                  const aTime = a.type === 'message' ? a.message.sentAt : a.note.createdAt;
+                  const bTime = b.type === 'message' ? b.message.sentAt : b.note.createdAt;
+                  return aTime.localeCompare(bTime);
+              },
+          )
+        : messages.map((message) => ({ type: 'message' as const, message }));
+
+    let previousThreadId: number | null = null;
+    const timelineEntries: TimelineEntry[] = merged.map((entry) => {
+        if (entry.type === 'note') return { type: 'note', key: `n${entry.note.id}`, note: entry.note };
+
+        // Something that came by no channel sits in no exchange at all, so
+        // it neither carries a subject nor breaks the run of the exchange
+        // around it — same as the note beside it. Leaving `previousThreadId`
+        // alone is what keeps the message after it from re-announcing a
+        // thread that never ended.
+        if (entry.message.threadId === null) {
+            return { type: 'message', key: `m${entry.message.id}`, message: entry.message, subject: null };
+        }
+
+        // Which exchange each message belongs to is only ambiguous while
+        // several are shown merged — a single thread already names itself
+        // in the header above. SMS never sets a subject, so it never
+        // carries one here either. Shown only on the message that started
+        // the thread, not repeated on every reply after it.
+        const startsNewThread = thread === null && entry.message.threadId !== previousThreadId;
+        const subject = startsNewThread ? (threadsById.get(entry.message.threadId)?.subject ?? null) : null;
+        previousThreadId = entry.message.threadId;
+
+        return { type: 'message', key: `m${entry.message.id}`, message: entry.message, subject };
+    });
 
     // The address being viewed, and the exchanges on it. An address is the
     // only place threads mean anything: a number is one unbroken exchange, a
@@ -183,6 +262,10 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // written to yet still knows it threads and still offers a subject.
     const channelOf = (identityId: number | null) => identities.find((item) => item.id === identityId) ?? null;
     const threadsByKey = selectedIdentity?.threadsByKey ?? false;
+
+    // With one address there is no address row below to carry it, so the
+    // header says it beside the name instead.
+    const onlyIdentity = identities.length === 1 ? identities[0] : null;
 
     // Which channel a reply goes out on. Defaults to wherever the customer
     // last wrote — the list is sorted by activity — until somebody says
@@ -255,6 +338,17 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // is still open, and only while no thread is open either.
     const addressLocked = identity !== null;
 
+    /**
+     * Archive out of the queue, or bring it back. Deliberately does not touch
+     * the awaiting clock — that is the timeline's answer, not a button's, so
+     * a conversation archived while the customer was still waiting says so
+     * again the moment it reopens.
+     */
+    const setStatus = useMutation({
+        mutationFn: (status: 'open' | 'archived') => api.patch(`/api/conversations/${id}`, { status }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+    });
+
     const reply = useMutation({
         mutationFn: () => {
             const composer = composerRef.current!;
@@ -296,6 +390,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setBefore(null);
         setTarget(null);
         setSubject('');
+        // A note belongs to no address, so narrowing to one leaves the
+        // composer with nowhere to show it were it left open.
+        if (next !== null) setNoteTarget(null);
 
         // Picking an address decides the channel below too. Going back to
         // "all channels" decides nothing — it is a widening of the view, not
@@ -310,6 +407,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setBefore(null);
         setTarget(null);
         setSubject('');
+        if (next !== null) setNoteTarget(null);
     }
 
     // Choosing a channel changes only where the reply goes. The view above
@@ -339,7 +437,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <header className="flex items-center gap-3 border-b p-4">
+            <header className="flex items-center gap-3 border-b px-4 py-3">
                 <Button variant="ghost" size="icon" className="md:hidden" asChild>
                     <Link to="/inbox">
                         <ArrowLeft className="h-4 w-4" />
@@ -347,40 +445,24 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     </Link>
                 </Button>
 
-                <div className="min-w-0 flex-1">
-                    {conversation?.displayName ?? initialDisplayName ? (
-                        <h2 className="truncate font-semibold">{conversation?.displayName ?? initialDisplayName}</h2>
-                    ) : (
-                        <Skeleton className="h-5 w-32" />
-                    )}
-                    {conversation ? (
-                        <p className="truncate text-sm">
-                            {identities.map((identity, index) => (
-                                <span key={identity.id}>
-                                    {index > 0 && <span className="text-neutral-600 dark:text-neutral-400"> · </span>}
-                                    <span
-                                        className={cn(
-                                            identity.status === 'active'
-                                                ? 'text-neutral-600 dark:text-neutral-400'
-                                                : 'text-neutral-400 dark:text-neutral-600',
-                                        )}
-                                        title={identity.status === 'active' ? undefined : t('channel_read_only')}
-                                    >
-                                        {identity.value}
-                                    </span>
-                                    {/* Where the new traffic actually came in —
-                                        the only thing worth saying when somebody
-                                        is reachable two ways. */}
-                                    {identity.unreadCount > 0 && (
-                                        <Badge className="ml-1" aria-label={t('unread_on_address', { count: identity.unreadCount })}>
-                                            {identity.unreadCount}
-                                        </Badge>
-                                    )}
-                                </span>
-                            ))}
-                        </p>
-                    ) : (
-                        <Skeleton className="mt-1 h-4 w-40" />
+                <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    {displayName ? <h2 className="truncate font-semibold">{displayName}</h2> : <Skeleton className="h-5 w-32" />}
+
+                    {/* Only when there is no address row underneath to say it,
+                        and only when the name is not already the address —
+                        which is exactly what a person nobody has named has. */}
+                    {onlyIdentity && onlyIdentity.value !== displayName && (
+                        <span
+                            className={cn(
+                                'truncate text-sm',
+                                onlyIdentity.status === 'active'
+                                    ? 'text-neutral-600 dark:text-neutral-400'
+                                    : 'text-neutral-400 dark:text-neutral-600',
+                            )}
+                            title={onlyIdentity.status === 'active' ? undefined : t('channel_read_only')}
+                        >
+                            {onlyIdentity.value}
+                        </span>
                     )}
                 </div>
 
@@ -388,6 +470,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     (conversation.isAnonymous ? (
                         <LinkCustomerDialog
                             conversationId={conversation.id}
+                            address={conversation.displayName}
                             onLinked={(survivingId) => {
                                 queryClient.invalidateQueries({ queryKey: ['conversations'] });
                                 if (survivingId !== conversation.id) navigate(`/inbox/${survivingId}`);
@@ -396,6 +479,23 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     ) : (
                         <Badge variant="secondary">{t('customer_badge')}</Badge>
                     ))}
+
+                {conversation && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        disabled={setStatus.isPending}
+                        onClick={() => setStatus.mutate(conversation.status === 'archived' ? 'open' : 'archived')}
+                    >
+                        {conversation.status === 'archived' ? (
+                            <ArchiveRestore className="h-4 w-4" />
+                        ) : (
+                            <Archive className="h-4 w-4" />
+                        )}
+                        {t(conversation.status === 'archived' ? 'reopen' : 'archive')}
+                    </Button>
+                )}
             </header>
 
             {/* Level one: which address. Everything below is scoped to it,
@@ -403,7 +503,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 number is one unbroken exchange, a mailbox carries several. */}
             {identities.length > 1 && (
                 <div className="flex items-center gap-2 overflow-x-auto border-b px-4 py-2" role="group" aria-label={t('addresses_label')}>
-                    <Button variant={identity === null ? 'default' : 'outline'} size="sm" onClick={() => selectIdentity(null)}>
+                    <Button variant={identity === null ? 'default' : 'outline'} size="sm" className="shrink-0" onClick={() => selectIdentity(null)}>
                         {t('all_addresses')}
                     </Button>
                     {identities.map((item) => (
@@ -421,44 +521,44 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                 <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             )}
                             {item.value}
-                            {item.unreadCount > 0 && <span className="ml-1 text-xs opacity-70">{item.unreadCount}</span>}
+                            {item.unreadCount > 0 && (
+                                <span className="ml-1 text-xs opacity-70" aria-label={t('unread_on_address', { count: item.unreadCount })}>
+                                    {item.unreadCount}
+                                </span>
+                            )}
                         </Button>
                     ))}
                 </div>
             )}
 
-            {/* Level two: which exchange on that address. Only channels that
-                thread have anything to offer here. */}
+            {/* Level two: which exchange on that address, on its own row
+                underneath the one above. Only channels that thread have
+                anything to offer here.
+
+                The trigger names the open exchange, so nothing below has to
+                repeat it as a title. Starting a new one still belongs next to
+                the composer, with the rest of the addressing. */}
             {threadsByKey && identityThreads.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto border-b px-4 py-2" role="group" aria-label={t('threads_label')}>
-                    <Button variant={thread === null ? 'default' : 'outline'} size="sm" onClick={() => selectThread(null)}>
-                        {t('all_threads')}
-                    </Button>
-                    {identityThreads.map((item) => (
-                        <Button
-                            key={item.id}
-                            variant={thread === item.id ? 'default' : 'outline'}
-                            size="sm"
-                            className="shrink-0"
-                            onClick={() => selectThread(item.id)}
-                        >
-                            {item.subject ?? t('untitled_thread')}
-                            <span className="ml-1 text-xs opacity-70">{formatTimestamp(item.lastActivityAt)}</span>
-                        </Button>
-                    ))}
-                </div>
-            )}
-
-            {/* What the open exchange is called. A title only — starting a
-                new one belongs next to the composer, with the rest of the
-                addressing. */}
-            {threadsByKey && (
                 <div className="flex items-center gap-2 border-b px-4 py-2">
-                    <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {thread
-                            ? (identityThreads.find((item) => item.id === thread)?.subject ?? t('untitled_thread'))
-                            : t('all_threads_on', { address: selectedIdentity?.value ?? '' })}
-                    </h3>
+                    <Select
+                        value={thread === null ? ALL_THREADS : String(thread)}
+                        onValueChange={(value) => selectThread(value === ALL_THREADS ? null : Number(value))}
+                    >
+                        <SelectTrigger className="h-8 w-auto max-w-[20rem] shrink-0" aria-label={t('threads_label')}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        {/* Named as well as the trigger: the composer's own
+                            "Regarding" select lists these same subjects, so
+                            the open list needs to be tellable from it. */}
+                        <SelectContent aria-label={t('threads_label')}>
+                            <SelectItem value={ALL_THREADS}>{t('all_threads')}</SelectItem>
+                            {identityThreads.map((item) => (
+                                <SelectItem key={item.id} value={String(item.id)}>
+                                    {item.subject ?? t('untitled_thread')}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
             )}
 
@@ -469,7 +569,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     const el = e.currentTarget;
                     atLiveEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
                 }}
-                className="min-h-0 flex-1 overflow-y-auto p-4"
+                className="min-h-0 flex-1 overflow-y-auto px-4 py-6"
             >
                 {conversation?.hasMore && (
                     <div className="mb-4 flex justify-center">
@@ -491,21 +591,20 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 ) : messages.length === 0 ? (
                     <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('nothing_here_yet')}</p>
                 ) : (
-                    <ul className="space-y-3">
-                        {messages.map((message, index) => {
-                            // Which exchange each message belongs to is only
-                            // ambiguous while several are shown merged — a
-                            // single thread already names itself in the
-                            // header above. SMS never sets a subject, so it
-                            // never carries one here either. Shown only on
-                            // the message that started the thread, not
-                            // repeated on every reply after it.
-                            const previous = messages[index - 1];
-                            const startsNewThread = thread === null && message.threadId !== previous?.threadId;
-                            const subject = startsNewThread ? (threadsById.get(message.threadId)?.subject ?? null) : null;
-
-                            return <Bubble key={message.id} message={message} subject={subject} onMediaLoad={pinToBottom} />;
-                        })}
+                    <ul className="space-y-4">
+                        {timelineEntries.map((entry) =>
+                            entry.type === 'note' ? (
+                                <NoteCard
+                                    key={entry.key}
+                                    note={entry.note}
+                                    conversationId={id}
+                                    isEditing={editingNoteId === entry.note.id}
+                                    onEdit={() => setNoteTarget(entry.note)}
+                                />
+                            ) : (
+                                <Bubble key={entry.key} message={entry.message} subject={entry.subject} onMediaLoad={pinToBottom} />
+                            ),
+                        )}
                     </ul>
                 )}
             </div>
@@ -517,6 +616,15 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 <div className="border-t p-4">
                     <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('channel_read_only')}</p>
                 </div>
+            ) : showsAllView && noteTarget !== null ? (
+                <NoteComposer
+                    // Content is read once at mount, so switching between
+                    // notes (or from a note to a new one) has to remount.
+                    key={noteTarget === 'new' ? 'new' : noteTarget.id}
+                    conversationId={id}
+                    note={noteTarget === 'new' ? null : noteTarget}
+                    onCancel={() => setNoteTarget(null)}
+                />
             ) : (
                 <form onSubmit={submit} className="border-t p-4">
                     <Composer
@@ -631,8 +739,17 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     )}
 
                     <div className="mt-2 flex items-center justify-end gap-2">
+                        {showsAllView && (
+                            <Button type="button" variant="outline" onClick={() => setNoteTarget('new')}>
+                                <StickyNote className="h-4 w-4" />
+                                {t('add_note')}
+                            </Button>
+                        )}
                         <UploadLinkDialog conversationId={id} />
-                        <Button disabled={!conversation || reply.isPending || isEmpty || (startingNew && subject.trim() === '')}>{t('send')}</Button>
+                        <Button disabled={!conversation || reply.isPending || isEmpty || (startingNew && subject.trim() === '')}>
+                            {reply.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                            {t('send')}
+                        </Button>
                     </div>
                 </form>
             )}
@@ -645,10 +762,10 @@ function MessageListSkeleton() {
     const bubbles = ['w-40', 'w-56 justify-self-end', 'w-32', 'w-48 justify-self-end', 'w-36'];
 
     return (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
             {bubbles.map((width, i) => (
                 <li key={i} className={cn('flex', width.includes('justify-self-end') && 'justify-end')}>
-                    <Skeleton className={cn('h-10 rounded-xl', width.replace(' justify-self-end', ''))} />
+                    <Skeleton className={cn('h-10 rounded-xl', width.replace('justify-self-end', ''))} />
                 </li>
             ))}
         </ul>
@@ -725,9 +842,18 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
     );
 }
 
-/** Which transport a message went out on — only worth a glance, so an icon rather than a label. */
-function ChannelIcon({ channel }: { channel: string }) {
+/**
+ * Which transport a message went out on — only worth a glance, so an icon
+ * rather than a label. A null channel is not a missing value: it says
+ * nothing carried this, which is what an upload link hands over.
+ */
+function ChannelIcon({ channel }: { channel: string | null }) {
     const { t } = useTranslation('inbox');
+
+    if (channel === null) {
+        return <Paperclip className="h-3 w-3 shrink-0" aria-label={t('channel_upload')} />;
+    }
+
     const Icon = channel === 'email' ? Mail : MessageSquare;
 
     return <Icon className="h-3 w-3 shrink-0" aria-label={t(channel === 'email' ? 'channel_email' : 'channel_sms')} />;
