@@ -650,23 +650,29 @@ mocked one.
   safe direction for a conversation that was just pulled out of the wrong
   place.
 
-## Slice 6 — Status + archiving
+## Slice 6 — Status + archiving ✅ DONE (Playwright coverage outstanding)
 
 Front-standard queue mechanics. The status column exists since slice 1
 (default `open`) — no migration.
 
-- [ ] `PATCH /conversations/{id}` accepting `{status: open|archived}` +
+- [x] `PATCH /conversations/{id}` accepting `{status: open|archived}` +
       `UpdateConversationRequest`; events `conversation.archived` /
       `conversation.reopened`.
-- [ ] `IngestInboundMessage` — auto-reopen: inbound to an archived
+- [x] `IngestInboundMessage` — auto-reopen: inbound to an archived
       conversation sets it open + records `conversation.reopened`. Same
       conversation, never a new one. Channel-agnostic core behavior.
-- [ ] `GET /conversations?status=open|archived` (default `open`).
-- [ ] Web: shadcn `tabs` add; Open/Archived tabs above the list;
+- [x] `GET /conversations?status=open|archived` (default `open`).
+- [x] Web: shadcn `tabs` add; Open/Archived tabs above the list;
       archive/reopen action in the conversation header.
-- [ ] Tests: archive/reopen endpoints + tenant 404; auto-reopen on webhook
-      ingest; list filter. Playwright: archive clears the queue → inject
-      inbound → same conversation id resurfaces in Open.
+- [x] Tests: archive/reopen endpoints + tenant 404; auto-reopen on ingest;
+      list filter (`tests/Feature/Inbox/ConversationStatusTest.php`).
+- [ ] Playwright: archive clears the queue → inject inbound → same
+      conversation id resurfaces in Open.
+
+Built alongside it, beyond this slice: an **Afventer** ("awaiting us") tab
+ahead of Open and Archived, driven by `conversations.awaiting_since` and
+listed oldest first (`?awaiting=us`). Only a human-authored outbound stops
+the clock; archiving leaves it alone. See `docs/product-ideas.md` idea 1.
 
 **Verify:** `make unit`, `make test`.
 

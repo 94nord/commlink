@@ -1,6 +1,7 @@
 {
     "platform": "Platform",
     "inbox": "Inbox",
+    "invitations": "Invitations",
     "customers": "Customers",
     "staff": "Staff",
     "corporation": "Corporation",

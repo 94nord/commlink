@@ -9,5 +9,6 @@ return [
     'login_exists' => 'That email already has a login.',
     'cannot_delete_founder' => 'The founder cannot be deleted.',
     'founder_is_always_admin' => 'The founder is always an admin.',
+    'has_upcoming_bookings' => 'This staff member has an upcoming booking — move or cancel it first.|This staff member has :count upcoming bookings — move or cancel them first.',
 
 ];

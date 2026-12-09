@@ -3,7 +3,7 @@ import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
-import { Building2, Inbox, UserCog, Users } from 'lucide-react';
+import { Building2, CalendarCheck, Inbox, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AppLogo from './app-logo';
@@ -18,6 +18,16 @@ export function AppSidebar() {
             url: '/inbox',
             icon: Inbox,
         },
+        // Behind the invitations module; the API refuses it without one too.
+        ...(user?.modules.includes('invitations')
+            ? [
+                  {
+                      title: t('invitations'),
+                      url: '/invitations',
+                      icon: CalendarCheck,
+                  },
+              ]
+            : []),
         {
             title: t('customers'),
             url: '/customers',

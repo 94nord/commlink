@@ -102,6 +102,15 @@ class StaffController extends Controller
             ]);
         }
 
+        // Somebody is expecting this person at their door: the bookings have
+        // to be moved or cancelled first, so nobody is left waiting.
+        $upcoming = $staff->bookings()->live()->where('ends_at', '>', now())->count();
+        if ($upcoming > 0) {
+            throw ValidationException::withMessages([
+                'staff' => trans_choice('staff.has_upcoming_bookings', $upcoming, ['count' => $upcoming]),
+            ]);
+        }
+
         EventRecorder::record($corporation, 'staff.deleted', subject: $staff);
 
         // Remove the linked login too, so no orphaned account survives.

@@ -2,16 +2,17 @@
 # file to orchestrate both. Three profiles:
 #
 #   prod  — api + web only; every value injected by the deployment platform
-#   dev   — adds PostgreSQL, MinIO, Mailpit, and Vite's own dev server
+#   dev   — adds PostgreSQL, RustFS (S3), Mailpit, and Vite's own dev server
 #           talking directly (CORS + Sanctum cookies) to the PHP API
 #   test  — isolated, disposable stack on its own ports; boots into a
-#           freshly-migrated empty database and can run alongside dev
+#           freshly-migrated empty database. Never runs alongside dev:
+#           `make test` stops dev first and starts it again afterwards
 #
 #   Surface                Dev            Test
 #   PHP API (HTTPS / HTTP) 8443 / 8080    9080 (HTTP)
 #   Web app (Vite / static) 5173          9081
 #   PostgreSQL              5432          5433
-#   MinIO API / console     9000 / 9001   —
+#   RustFS API / console    9000 / 9001   —
 #   Mailpit UI / API        8025          9025 (API)
 #   Reverb (WebSocket)      8090          — (not wired into the test stack yet)
 
@@ -80,7 +81,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      minio:
+      rustfs:
         condition: service_started
     profiles: [dev]
 
@@ -179,17 +180,34 @@ services:
       - "${DEV_MAILPIT_PORT:-8025}:8025"
     profiles: [dev]
 
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
+  # Local S3. RustFS rather than MinIO: MinIO's repository was archived in
+  # April 2026 and its images are no longer published.
+  rustfs:
+    image: rustfs/rustfs:1.0.4
     environment:
-      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID}
-      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY}
+      RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID}
+      RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY}
+      RUSTFS_CONSOLE_ENABLE: "true"
     ports:
-      - "${DEV_MINIO_PORT:-9000}:9000"
-      - "${DEV_MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${DEV_S3_PORT:-9000}:9000"
+      - "${DEV_S3_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - minio-data:/data
+      - rustfs-data:/data
+    profiles: [dev]
+
+  # One-shot: make sure the app's bucket exists, then exit. Reads the same
+  # server/.env as the app; $$ defers AWS_BUCKET to the container's shell.
+  rustfs-init:
+    image: amazon/aws-cli:2.39.7
+    env_file: server/.env
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://rustfs:9000 s3api list-buckets >/dev/null 2>&1; do sleep 1; done
+        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket "$$AWS_BUCKET" 2>/dev/null \
+          || aws --endpoint-url http://rustfs:9000 s3 mb "s3://$$AWS_BUCKET"
+    depends_on:
+      - rustfs
     profiles: [dev]
 
   # ── test ────────────────────────────────────────────────────────────────────
@@ -296,7 +314,7 @@ services:
 
 volumes:
   db-data:
-  minio-data:
+  rustfs-data:
   web-node-modules:
 
 networks:

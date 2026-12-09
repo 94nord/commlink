@@ -502,6 +502,10 @@ with a UI, touching no real recipient.
 ## Open questions — status
 
 1. **Provider: OPEN — supplier search in progress** (blocks slice 4 only).
+   *Superseded in part (2026-12-09): Sinch is ruled out for the phone side
+   (no Danish number), and `docs/provider-analysis.md` is the current
+   evidence — inMobile for SMS, Mailgun or Bird for email. The notes below
+   are the August state of the search.*
    Scope grew: the phone side must also cover **voice** (inbound/outbound)
    alongside two-way SMS; MMS a plus, not required. A number lives with one
    provider, and SMS + voicemail on the same firm number must share an

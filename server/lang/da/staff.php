@@ -9,5 +9,6 @@ return [
     'login_exists' => 'Den e-mail har allerede et login.',
     'cannot_delete_founder' => 'Grundlæggeren kan ikke slettes.',
     'founder_is_always_admin' => 'Grundlæggeren er altid administrator.',
+    'has_upcoming_bookings' => 'Medarbejderen har en kommende booking — flyt eller aflys den først.|Medarbejderen har :count kommende bookinger — flyt eller aflys dem først.',
 
 ];

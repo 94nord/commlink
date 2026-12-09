@@ -12,6 +12,9 @@ export interface NavItem {
     isActive?: boolean;
 }
 
+/** A part of the product a firm is switched on for (server: App\Enums\Module). */
+export type Module = 'sms' | 'email' | 'invitations';
+
 export interface User {
     id: number;
     corporation_id: number;
@@ -19,6 +22,8 @@ export interface User {
     email: string;
     avatar?: string;
     is_admin: boolean;
+    /** The modules the user's corporation is switched on for. */
+    modules: Module[];
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;

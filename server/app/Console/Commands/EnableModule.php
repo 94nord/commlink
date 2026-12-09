@@ -25,7 +25,7 @@ class EnableModule extends Command
      */
     protected $signature = 'app:enable-module
         {--corporation= : Corporation id or exact name}
-        {--module= : Which module — sms}';
+        {--module= : Which module — sms, email or invitations}';
 
     /**
      * The console command description.
@@ -76,8 +76,10 @@ class EnableModule extends Command
 
         // Being switched on is not the same as being able to send: without an
         // address of the right kind the channel still shows as unavailable.
-        if ($corporation->primaryAddress($module->addressType()) === null) {
-            $this->warn("'{$corporation->name}' has no {$module->addressType()->value} address yet — attach one with `php artisan app:attach-address` before it can send.");
+        // A feature module has no address of its own to be missing.
+        $addressType = $module->addressType();
+        if ($addressType !== null && $corporation->primaryAddress($addressType) === null) {
+            $this->warn("'{$corporation->name}' has no {$addressType->value} address yet — attach one with `php artisan app:attach-address` before it can send.");
         }
 
         return self::SUCCESS;

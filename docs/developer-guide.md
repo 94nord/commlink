@@ -53,10 +53,8 @@ silently falls back to polling.
 make dev
 ```
 
-```bash
-# 6. Create the MinIO bucket named in server/.env's AWS_BUCKET.
-open http://localhost:9001   # login: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
-```
+The S3 bucket named in `server/.env`'s `AWS_BUCKET` is created automatically
+by the one-shot `rustfs-init` service on boot.
 
 ```bash
 # 7. Seed the first corporation + admin user from server/.env's SEED_* vars.
@@ -83,13 +81,13 @@ make stop
 | API (HTTPS)          | https://localhost:8443    |
 | API (HTTP)           | http://localhost:8080     |
 | Mailpit (caught mail)| http://localhost:8025     |
-| MinIO console        | http://localhost:9001     |
+| RustFS (S3) console  | http://localhost:9001     |
 | Reverb (WebSocket)   | ws://localhost:8090       |
 | PostgreSQL           | `localhost:5432`          |
 | Devtools simulator   | http://localhost:5174     |
 
 Every port is overridable in the root `.env` — `DEV_HTTPS_PORT`,
-`DEV_HTTP_PORT`, `DEV_DB_PORT`, `DEV_MINIO_PORT`, `DEV_MINIO_CONSOLE_PORT`,
+`DEV_HTTP_PORT`, `DEV_DB_PORT`, `DEV_S3_PORT`, `DEV_S3_CONSOLE_PORT`,
 `DEV_MAILPIT_PORT`, `DEV_REVERB_PORT`.
 
 `server/` and `web/` are live-mounted: PHP changes and Vite HMR apply without
@@ -148,7 +146,7 @@ docker compose exec app-dev sh
 ```
 
 Dev services: `app-dev` (PHP-FPM), `api-dev` (nginx gateway), `web-dev`
-(Vite), `db`, `minio`, `mailpit`, `reverb-dev`, `scheduler-dev`.
+(Vite), `db`, `rustfs` (+ one-shot `rustfs-init`), `mailpit`, `reverb-dev`, `scheduler-dev`.
 Test services: `app-test`, `api-test`, `web-test`, `db-test`, `mailpit-test`.
 
 Rebuild one service after a Dockerfile or dependency change:
@@ -187,7 +185,7 @@ docker compose --profile test down -v
 
 ## 5. Artisan
 
-Always inside the dev container, so it uses the container's PostgreSQL, MinIO,
+Always inside the dev container, so it uses the container's PostgreSQL, RustFS,
 and Mailpit rather than whatever the host can reach:
 
 ```bash

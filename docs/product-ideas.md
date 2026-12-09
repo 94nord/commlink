@@ -22,33 +22,23 @@ status and assigned tech. Until partner API access is confirmed
 
 ## Now — small, high leverage
 
-### 1. Awaiting-us / awaiting-customer state · S
-A third axis orthogonal to `status` and `conversation_reads`: does the firm owe
-a reply? Unread is personal and clears when you *look*; this is objective and
-clears only when someone *replies*.
+### 1. Awaiting state — what is left: snooze and ranking · S
+The awaiting-us axis has shipped: `conversations.awaiting_since` is set by the
+first unanswered inbound, cleared only by a *human-authored* outbound
+(automated sends and notes leave it alone), and drives the **Afventer** tab,
+oldest first. Everything below reads from it.
 
-- Derive from the last message's direction. `last_message_at` already gives the
-  age for free — no new column needed for the timer.
-- Denormalise `last_message_direction` onto `conversations`, written in the same
-  two places that already maintain the pair: `touchLastMessage()` and
-  `recomputeLastMessage()`. Keeps the hot `index()` query a column read, not a join.
-- Add nullable `snoozed_until` for the third state (scheduled/parked).
-
-Edge cases that decide whether it works:
-- **Automated sends must not clear it** — only a *human-authored* outbound means
-  we replied. Automated messages have no `user_id`; use that.
-- **Notes must not clear it** — notes live in their own table and never touch
-  `last_message_id`. Already correct; don't "fix" it later.
+Still open:
+- Nullable `snoozed_until` for a third state (scheduled/parked), so a
+  conversation can leave Afventer until a date without being answered.
 - **Anonymous conversations rank highest** — an unknown number awaiting reply is
-  an unqualified lead.
+  an unqualified lead. Afventer is ordered purely by age today.
 
 ⚠ Migration landmine: `CLAUDE.md` warns that altering `conversations` can make
 SQLite rebuild the table and silently drop the `WHERE` clause from the partial
 unique index enforcing one live conversation per customer. Re-assert it in the
 migration (see `2026_08_23_000008_identities_belong_to_customers.php`) and add a
 regression test.
-
-**Load-bearing — ideas 2, 3, 5 and 8 all read from this. Do it first.**
 
 ### 2. Instant auto-acknowledge + after-hours reply · S
 Auto-reply on first inbound from an unrecognised number: *"Tak for din
@@ -60,10 +50,10 @@ home services is **42 minutes**; only 12% of contractors beat 5 minutes.
 
 Depends on #1 so the auto-reply doesn't mark the conversation as answered.
 
-### 3. Aging badges + unanswered queue · S
-Visible countdown on each conversation awaiting us — warn at 50% of the response
-window, escalate at 75%. Plus a queue view with a 5-minute ownership target that
-should trend to zero by end of day.
+### 3. Aging thresholds on the unanswered queue · S
+The queue itself exists (the Afventer tab, with each row's waiting age). What
+is left: warn at 50% of the response window, escalate at 75%, and a 5-minute
+ownership target that should trend to zero by end of day.
 
 Benchmark: a message should have an owner within 5 minutes of arriving.
 

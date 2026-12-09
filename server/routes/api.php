@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Module;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\MobileTokenController;
@@ -13,10 +14,12 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerEmailController;
 use App\Http\Controllers\CustomerPhoneController;
 use App\Http\Controllers\IdentityController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\PhotoUploadController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\UploadLinkController;
+use App\Models\CorporationModule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -50,7 +53,26 @@ Route::middleware('auth:sanctum')->group(function () {
     // Its own route because the web logout invalidates a session, which a
     // token-authenticated request does not have.
     Route::post('mobile/logout', [MobileTokenController::class, 'destroy'])->name('mobile.logout');
-    Route::get('user', fn (Request $request) => $request->user()?->loadMissing('staff'));
+    // The modules ride along here rather than as an appended User attribute,
+    // which would cost a query everywhere a user is serialized (message and
+    // note authors included). web/ reads them to show what the firm has.
+    Route::get('user', function (Request $request) {
+        $user = $request->user()->loadMissing('staff');
+
+        return [
+            ...$user->toArray(),
+            'modules' => CorporationModule::where('corporation_id', $user->corporation_id)
+                ->pluck('module')
+                ->map(fn (Module $module) => $module->value)
+                ->values(),
+        ];
+    });
+
+    // Invitationer (docs/invitations-plan.md), only for a firm switched on
+    // for the module.
+    Route::middleware('module:invitations')->group(function () {
+        Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
+    });
 
     Route::apiResource('customers', CustomerController::class)->except(['create', 'edit']);
     Route::post('customers/{customer}/phones', [CustomerPhoneController::class, 'store'])

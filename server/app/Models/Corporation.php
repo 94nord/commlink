@@ -22,6 +22,17 @@ class Corporation extends Model
     protected $fillable = [
         'name',
         'logo_path',
+        'timezone',
+    ];
+
+    /**
+     * The column's default, so a corporation created in this request already
+     * knows its zone without being read back.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'timezone' => 'Europe/Copenhagen',
     ];
 
     /**
@@ -70,6 +81,14 @@ class Corporation extends Model
     public function staff(): HasMany
     {
         return $this->hasMany(Staff::class);
+    }
+
+    /**
+     * Get the invitations the corporation has sent or is drafting.
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(Invitation::class);
     }
 
     /**

@@ -6,6 +6,7 @@ import commonDa from './locales/da/common.json';
 import corporationDa from './locales/da/corporation.json';
 import customersDa from './locales/da/customers.json';
 import inboxDa from './locales/da/inbox.json';
+import invitationsDa from './locales/da/invitations.json';
 import navDa from './locales/da/nav.json';
 import settingsDa from './locales/da/settings.json';
 import staffDa from './locales/da/staff.json';
@@ -16,6 +17,7 @@ import commonEn from './locales/en/common.json';
 import corporationEn from './locales/en/corporation.json';
 import customersEn from './locales/en/customers.json';
 import inboxEn from './locales/en/inbox.json';
+import invitationsEn from './locales/en/invitations.json';
 import navEn from './locales/en/nav.json';
 import settingsEn from './locales/en/settings.json';
 import staffEn from './locales/en/staff.json';
@@ -46,6 +48,7 @@ i18n.use(initReactI18next).init({
             auth: authDa,
             inbox: inboxDa,
             customers: customersDa,
+            invitations: invitationsDa,
             staff: staffDa,
             corporation: corporationDa,
             settings: settingsDa,
@@ -57,6 +60,7 @@ i18n.use(initReactI18next).init({
             auth: authEn,
             inbox: inboxEn,
             customers: customersEn,
+            invitations: invitationsEn,
             staff: staffEn,
             corporation: corporationEn,
             settings: settingsEn,
@@ -65,7 +69,7 @@ i18n.use(initReactI18next).init({
     },
     lng: getStoredLanguage(),
     fallbackLng: 'da',
-    ns: ['common', 'nav', 'auth', 'inbox', 'customers', 'staff', 'corporation', 'settings', 'uploads'],
+    ns: ['common', 'nav', 'auth', 'inbox', 'customers', 'invitations', 'staff', 'corporation', 'settings', 'uploads'],
     defaultNS: 'common',
     interpolation: { escapeValue: false }, // React already escapes.
 });

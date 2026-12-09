@@ -29,7 +29,7 @@ class DisableModule extends Command
      */
     protected $signature = 'app:disable-module
         {--corporation= : Corporation id or exact name}
-        {--module= : Which module — sms}';
+        {--module= : Which module — sms, email or invitations}';
 
     /**
      * The console command description.

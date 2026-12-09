@@ -270,9 +270,19 @@ it" have different answers — the second changes the product.
 
 ## Status — paused before slice 3
 
-**Slices 1 and 2 are done and verified** (310 tests). Twilio is deleted, the
+> **Update 2026-12-09: slice 2 has been removed from the code.**
+> `SinchSmsTransport`, `app:sms-dry-run`, their tests, the `services.sinch`
+> config block, the `SINCH_*` / `INBOX_SMS_DEV_ALLOWED_RECIPIENTS` /
+> `INBOX_SMS_TTL_HOURS` / `INBOX_SMS_MAX_MESSAGE_PARTS` variables and the
+> `sms_recipient_not_allowed` message are gone; it was never committed.
+> `log` is again the only `SMS_TRANSPORT`. Slice 1 (Twilio deleted, adapter
+> provider-neutral, `OutboundSms`) stays. Slice 2 below is unticked and is
+> the plan to rebuild from — for Sinch, or adapted to whichever SMS provider
+> is chosen (`docs/provider-analysis.md` recommends inMobile).
+
+**Slices 1 and 2 were done and verified** (310 tests). Twilio is deleted, the
 SMS adapter is provider-neutral, and `SinchSmsTransport` + `app:sms-dry-run`
-are built and unit-tested against a faked HTTP client.
+were built and unit-tested against a faked HTTP client.
 
 **Work is deliberately paused before slice 3**, pending one answer: Sinch is
 showing **no Danish number available to buy**. That is open question 1, and
@@ -880,7 +890,7 @@ what slice 3 is.
 - [x] Verify: `make unit` + `make test` green. Behaviour changes in exactly
       one way — there is no live SMS webhook — and nothing else moves.
 
-### Slice 2 — Sinch SMS transport (outbound)
+### Slice 2 — Sinch SMS transport (outbound) — built, then removed 2026-12-09
 
 Goal: texts leave through Sinch. Inbound arrives nowhere until slice 3, so
 this half is proved on its own — the dry-run command below is what proves it
@@ -894,7 +904,7 @@ available self-serve). The code can be written against
 the end of this slice cannot pass without both, and a US service plan
 quietly working is exactly the outcome to avoid.
 
-- [x] `SinchSmsTransport implements SmsTransport`, plain `Http`, posting a
+- [ ] `SinchSmsTransport implements SmsTransport`, plain `Http`, posting a
       `mt_text` batch: `to`, `from`, `body`, `client_reference`
       (`corp-{id}`), `delivery_report: per_recipient_final`,
       `max_number_of_message_parts`, `expire_at`. Returns the batch id.
@@ -917,15 +927,15 @@ quietly working is exactly the outcome to avoid.
       characters is 24 parts once one Danish "a-ring" drops a concatenated
       part to 67 characters — or Sinch would refuse a message our own
       validation passed.
-- [x] A provider refusal raises `ValidationException` on the `body` key with
+- [ ] A provider refusal raises `ValidationException` on the `body` key with
       Sinch's own reason passed through, keeping the `inbox.sms_refused`
       wording the deleted Twilio transport established — the refusal names
       the number, the region or the account, and that is the sender's to
       read rather than ours to flatten into "something went wrong".
-- [x] `services.sinch` config block: `service_plan_id`, `api_token`,
+- [ ] `services.sinch` config block: `service_plan_id`, `api_token`,
       `region` (default `eu`), `callback_secret`. `SMS_TRANSPORT=sinch`
       alongside `log`; `.env.example` documented.
-- [x] Guardrails, in the same commit as the credentials that make them
+- [ ] Guardrails, in the same commit as the credentials that make them
       necessary: `SINCH_*` added to the `phpunit.xml` and test-stack pin
       beside `SMS_TRANSPORT=log`, and the non-production recipient allowlist
       in the transport. See *Working against the real providers, safely*.
@@ -935,19 +945,19 @@ quietly working is exactly the outcome to avoid.
       database full of seeded numbers, and a permissive default would
       prevent nothing. Entries are normalized, so a number written the way a
       human writes it still matches.
-- [x] `app:sms-dry-run`: posts to `…/batches/dry_run` and prints the
+- [ ] `app:sms-dry-run`: posts to `…/batches/dry_run` and prints the
       per-recipient part count and encoding. Proves credentials, region and
       request shape without sending, and doubles as the support tool for
       "why was that three segments?".
-- [x] PHPUnit against a faked `Http`: request shape, `client_reference`,
+- [ ] PHPUnit against a faked `Http`: request shape, `client_reference`,
       batch id into `channel_data`, refusal → validation error.
-- [x] Sinch rejects a `from` that is not provisioned on the service plan, and
+- [ ] Sinch rejects a `from` that is not provisioned on the service plan, and
       `app:attach-address` records numbers without asking the provider
       anything — so a typo becomes a runtime send failure for one firm, found
       by a customer. Make the dry-run command usable as that check
       (it sends nothing and still proves the number), and put it in slice 7's
       runbook immediately after the attach step.
-- [x] Verify: 305 tests pass. **The manual send from a real service plan to
+- [ ] Verify: 305 tests pass. **The manual send from a real service plan to
       one real phone is still outstanding** — it needs the EU account from
       this slice's prerequisite, and `app:sms-dry-run` is what to run first
       when it arrives, because it proves credentials, region and the firm's

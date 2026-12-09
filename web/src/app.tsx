@@ -1,5 +1,5 @@
 import { AuthProvider } from '@/auth/AuthContext';
-import { RequireAdmin, RequireAuth } from '@/auth/RequireAuth';
+import { RequireAdmin, RequireAuth, RequireModule } from '@/auth/RequireAuth';
 import ForgotPassword from '@/pages/auth/forgot-password';
 import Login from '@/pages/auth/login';
 import ResetPassword from '@/pages/auth/reset-password';
@@ -7,6 +7,7 @@ import CorporationEdit from '@/pages/corporation/edit';
 import CustomersIndex from '@/pages/customers/index';
 import CustomersShow from '@/pages/customers/show';
 import InboxIndex from '@/pages/inbox/index';
+import InvitationsIndex from '@/pages/invitations/index';
 import Appearance from '@/pages/settings/appearance';
 import LanguageSettings from '@/pages/settings/language';
 import PasswordSettings from '@/pages/settings/password';
@@ -33,6 +34,9 @@ export function App() {
                     <Route path="/inbox/:id" element={<InboxIndex />} />
                     {/* The dashboard is gone; old links land in the inbox. */}
                     <Route path="/dashboard" element={<Navigate to="/inbox" replace />} />
+                    <Route element={<RequireModule module="invitations" />}>
+                        <Route path="/invitations" element={<InvitationsIndex />} />
+                    </Route>
                     <Route path="/customers" element={<CustomersIndex />} />
                     <Route path="/customers/:id" element={<CustomersShow />} />
                     {/* Name/email are admin-managed from the Staff list now,

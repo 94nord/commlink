@@ -143,15 +143,27 @@ Customer. The inbox core model has landed: conversations, identities,
 threads and messages, with the link/merge/unlink mechanics and phone
 normalization (slice 1 of `docs/inbox-plan.md`).
 
-The channel adapter interface and the Twilio SMS adapter have landed too
-(slice 2): a firm with a number attached receives real texts into the
-database and can send them back out. So has the inbox API (slice 3), and the
-web inbox itself (slice 4) — the queue, a conversation's merged timeline,
-replying, composing to a number or a customer, and putting a name to an
-unknown number. The inbox has replaced the dashboard as the landing page.
+The channel adapter interface and a provider-neutral SMS adapter have landed
+too (slice 2). So has the inbox API (slice 3), and the web inbox itself
+(slice 4) — the queue, a conversation's merged timeline, replying, composing
+to a number or a customer, and putting a name to an unknown number. The
+inbox has replaced the dashboard as the landing page. Archiving has landed
+(slice 6): Afventer / Open / Archived tabs, where Afventer is the queue of
+conversations still awaiting a reply from the firm, oldest first, and an
+archived conversation reopens when the customer writes again. Staff can
+leave internal notes on a conversation, and customers can be given email
+addresses alongside their phone numbers.
 
-**The product is usable end to end**: a text arrives, the firm sees it, and
-somebody answers.
+**No SMS provider is wired up.** Twilio was removed and its successor is not
+chosen (`docs/provider-analysis.md`), so `log` is the only SMS transport and
+inbound texts can only be simulated. **The product works end to end in
+development**: a simulated text arrives, the firm sees it, and somebody
+answers.
+
+The email channel is built up to the provider: corporation addresses,
+modules, threading, sanitizing and a rich composer, with outbound landing in
+Mailpit in development (`docs/email-plan.md`). The real inbound webhook, DNS
+verification and production SMTP wait on the same provider decision.
 
 Conversations group by **person**, and a person is reached at addresses: a
 phone number is one address whether the customer texts it, sends a picture
@@ -166,9 +178,11 @@ until the team is ready to decide how notification should behave.
 
 The mobile app (`app/`, Expo + React Native) exists as a shell: a field-staff
 login on a phone reaches the API and comes back authenticated, holding a
-bearer token in the device keychain. It has no inbox screens and no push yet
-— this is the floor those stand on.
+bearer token in the device keychain, covered by Maestro E2E flows on the iOS
+Simulator. It has no inbox screens and no push yet — `docs/mobile-plan.md`
+is the plan for them.
 
-Still to come: archiving, watchers/notifications, and the email channel. No
-Ordrestyring sync yet. See `CLAUDE.md` for the architecture and what's
+Still to come: a real SMS and email provider, attachments on email
+(`docs/email-attachments-plan.md`), the mobile inbox, and
+watchers/notifications. No Ordrestyring sync yet. See `CLAUDE.md` for the architecture and what's
 actually built versus planned.

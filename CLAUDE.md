@@ -30,7 +30,7 @@ booking tool"); the docs describing that product have been removed.
 
 No Inertia: `server/` and `web/` are fully decoupled, talking only over the
 JSON API + Sanctum SPA cookie auth. Object storage is S3-compatible
-everywhere (MinIO in dev, managed bucket in prod) behind Flysystem.
+everywhere (RustFS in dev, managed bucket in prod) behind Flysystem.
 
 **Deploy target: Laravel Cloud.** This affects only the `prod` Compose
 profile below (the `app`/`api`/`web`/`scheduler` prod services,
@@ -76,7 +76,7 @@ root `docker-compose.yml` orchestrating both, three Compose profiles:
 | PHP API (HTTPS / HTTP)  | 8443 / 8080   | 9080 (HTTP)   |
 | Web app (Vite / static) | 5173          | 9081          |
 | PostgreSQL              | 5432          | 5433          |
-| MinIO API / console     | 9000 / 9001   | —             |
+| RustFS (S3) API / console | 9000 / 9001 | —             |
 | Mailpit UI / API        | 8025          | 9025 (API)    |
 | Reverb (WebSocket)      | 8090          | — (not wired into the test stack yet) |
 
@@ -122,9 +122,11 @@ config/routes/views (`server/docker/entrypoint-prod.sh`).
   bindings.
 
 **Current product scope**: Staff and Customer, this tenancy/event-spine/auth
-foundation, and slices 1–4 and 7 of `docs/inbox-plan.md` — the inbox core
+foundation, and slices 1–4, 6 and 7 of `docs/inbox-plan.md` — the inbox core
 model, the channel adapter with SMS, the inbox JSON API, the web
-inbox, and upload links for photos (`UploadLinkDialog`, slice 7). **The
+inbox, status/archiving with the Afventer (awaiting-us) queue, and upload
+links for photos (`UploadLinkDialog`, slice 7) — plus internal notes on
+conversations. **The
 dashboard is gone**: `/inbox` is the landing page and the first sidebar item.
 Both panes push over a WebSocket (Laravel Reverb, dev-only for now — see
 `reverb-dev` in `docker-compose.yml`) with a slower poll as a fallback;
@@ -134,8 +136,8 @@ on the `DomainEventRecorded` spine rather than being called from
 `message.received`/`message.sent` into a thin `InboxUpdated` broadcast
 (corporation + conversation id only — the client already knows how to
 refetch a conversation, so the payload isn't a second copy of the message).
-Archiving (slice 6 of `docs/inbox-plan.md`) is the one inbox slice not
-started; the Ordrestyring sync is still future work — standalone only, no
+Watchers/notifications (slice 5 of `docs/inbox-plan.md`) are the one inbox
+slice not in the code (built, then removed); the Ordrestyring sync is still future work — standalone only, no
 third-party/host integration yet. It's planned as an incremental background
 sync into our own copy (customer→case→message, adapter pattern), read via
 `external_ref` (X2), not live queries.
@@ -205,9 +207,13 @@ customer — not even a name. Erasing one scrubs the record *and* soft-deletes
 their identities, releasing the number; message bodies and `channel_data`
 deliberately survive (see `docs/inbox-plan.md`).
 
-**No SMS provider is wired up right now.** Twilio is deleted and Sinch
-arrives over slices 2–3 of `docs/sinch-plan.md`, which is the execution plan
-for both channels' providers — read it before touching either. `log` is the
+**No SMS provider is wired up right now.** Twilio is deleted, and the Sinch
+transport (slice 2 of `docs/sinch-plan.md`) was built and then removed again
+on 2026-12-09: Sinch could not supply a Danish number, and
+`docs/provider-analysis.md` now points at inMobile for SMS and Mailgun or Bird
+for email. `docs/sinch-plan.md` stays the execution plan for the provider
+work (its slices map onto any provider) — read both before touching either
+channel's provider. `log` is the
 only `SMS_TRANSPORT`, so dev and tests text nobody's real phone; there is no
 inbound webhook at all, and a text can only be simulated through
 `_test/inbound-sms` or `_dev/inbound-sms`, both of which run the real adapter
