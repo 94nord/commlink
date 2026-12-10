@@ -32,18 +32,18 @@ No Inertia: `server/` and `web/` are fully decoupled, talking only over the
 JSON API + Sanctum SPA cookie auth. Object storage is S3-compatible
 everywhere (RustFS in dev, managed bucket in prod) behind Flysystem.
 
-**Deploy target: Laravel Cloud.** This affects only the `prod` Compose
-profile below (the `app`/`api`/`web`/`scheduler` prod services,
-`server/docker/entrypoint-prod.sh`, the `prod` build stage in each
-Dockerfile) — that's Dokploy-era infrastructure predating this decision and
-not yet adapted: Laravel Cloud builds from the repo directly rather than
-consuming `docker-compose.yml`, has its own env/queue/scheduler/Reverb
-conventions, and doesn't use the `dokploy-network` external network `api`/
-`web` currently join. **The `dev` and `test` profiles are unaffected** —
-they're the actual local dev workflow (`make dev`, `make test`) and stay
-exactly as important regardless of where prod ends up deploying. Don't
-extend the `prod` profile assuming it's still the real deploy path; do keep
-building on `dev`/`test` as normal.
+**Deploy target: plain Docker Compose on an EU VPS** (decided 2026-12-11;
+Laravel Cloud and Dokploy are both dropped). The full shape is in
+`docs/product.md` → "Production deploy": Caddy in front for TLS, CI builds
+images to GHCR and the server only pulls, migrations as their own deploy
+step, managed EU Postgres and S3 rather than Compose-run ones. The hosting
+provider is not chosen. The `prod` Compose profile (the
+`app`/`api`/`web`/`scheduler` prod services, `server/docker/entrypoint-prod.sh`,
+the `prod` build stage in each Dockerfile) is the real deploy path but **not
+yet adapted or verified**: it still joins the Dokploy-era `dokploy-network`,
+and it has **no queue worker** — a launch blocker, since sends are queued.
+**The `dev` and `test` profiles are unaffected** and stay the local workflow
+(`make dev`, `make test`).
 
 ## Commands
 
@@ -150,11 +150,12 @@ simulator — see Commands above); slice 4's provider-independent half is
 done too (`App\Inbox\Email\*` adapter, transports, threading, sanitizer —
 dev outbound already lands in Mailpit, dev inbound is exercised via both
 `_test/inbound-email` and `devtools/`'s `_dev/inbound-email`). What's
-genuinely missing, and blocked on an undecided email/SMS provider (see
-`docs/email-plan.md`'s open questions): the real inbound webhook, DNS
-verification, and prod SMTP credentials. Don't scaffold those
-provider-specific pieces ahead of that decision; the rest is already fair
-game to build on.
+genuinely missing: the real inbound webhook, DNS verification, and prod
+SMTP credentials. **The email provider is now decided — Mailgun, EU region**
+(2026-12-11, separately from SMS; see `docs/product.md` → "First customer
+and launch scope", which also covers auto-replies, bounces and spam). Those
+pieces are launch work, built when their slice is asked for. The SMS
+provider is still undecided.
 
 **An identity is an address, not a transport.** `identities.address_type`
 (`AddressType::Phone`) is the address *space*; `messages.channel`

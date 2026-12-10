@@ -1,25 +1,32 @@
 # Commlink — Product
 
-A shared SMS/email inbox for trade firms, layered on top of Ordrestyring
-(order/job management software used by Danish trade firms of 10–20
-employees) — **not** a replacement for it.
+A shared email/SMS inbox for Danish trade firms of 10–20 employees, with
+invitations (a firm invites many recipients to book a time) as the first
+thing it sends in bulk.
+
+**Standalone first** (decided 2026-12-11). Commlink was conceived as a layer
+on top of Ordrestyring (order/job management), and that integration is still
+planned — but as one optional adapter, not as the foundation. Today the
+product runs with no host system, and our own records are the record of
+truth.
 
 ## Core flow
 
-1. A visit gets scheduled against a case in Ordrestyring.
-2. That triggers an outbound notification (SMS first, email later) to the
-   customer.
-3. The customer replies.
-4. The reply lands in a shared inbox the whole firm works from — not one
+1. The firm writes to a customer — one message, or an invitation to many
+   recipients.
+2. The customer replies (or books a time through their personal link).
+3. The reply lands in a shared inbox the whole firm works from — not one
    inbox per staff member.
+
+Later, with the Ordrestyring sync: a visit scheduled against a case there
+triggers the outbound message.
 
 ## Why
 
-Ordrestyring owns scheduling and job management, but has no real customer
-communication layer. Firms currently coordinate customer SMS/email by hand,
-across personal phones, with no shared visibility into who's talked to whom.
-This product owns the communication surface only; Ordrestyring stays the
-system of record for customers, cases, and visits.
+Firms coordinate customer SMS/email by hand, across personal phones, with no
+shared visibility into who's talked to whom. Ordrestyring, where a firm uses
+it, owns scheduling and job management but has no real customer
+communication layer. This product owns the communication surface.
 
 ## Data model
 
@@ -35,10 +42,12 @@ system of record for customers, cases, and visits.
   address idea this document used to describe is deferred until the
   Ordrestyring sync exists — there are no cases to address yet. See
   `docs/email-plan.md` for the decision and its consequences.
-- The app keeps its own synced copy of Ordrestyring's customers, cases, and
-  planned visits (read via an incremental background sync), so channels can
-  plug in via an adapter without the core conversation model depending on
-  Ordrestyring's shape directly.
+- **Our `Customer` is the record of truth.** When the Ordrestyring sync
+  arrives (an incremental background sync into our own copy of customers,
+  cases and planned visits, behind an adapter), it **attaches to existing
+  customers** — matching on email or phone and setting `external_ref` —
+  rather than creating parallel rows. Ordrestyring wins on name and address
+  only for records that carry an `external_ref`.
 - **A timezone on `Corporation` is deferred, and probably never needed.**
   Every timestamp is stored UTC and formatted client-side from the
   browser's own zone, and the browser is always sitting in the firm's
@@ -58,28 +67,119 @@ system of record for customers, cases, and visits.
 Three separate concepts, deliberately not conflated:
 
 - **Ownership** — one responsible person per conversation, so nobody
-  double-replies or drops it.
+  double-replies or drops it. **The next collaboration feature to build**,
+  on its own, without watchers or notifications (decided 2026-12-11):
+  - The owner is a `User` (`conversations.owner_id` → `users`), never
+    `Staff` — ownership is about who answers, and only users answer.
+  - Optional; a conversation starts unowned.
+  - The first person to reply to an unowned conversation becomes its owner.
+    Only a message typed in the composer does this — an invitation send, a
+    confirmation or a channel-less booking line never assigns an owner.
+  - Anyone can reassign by hand. Ownership survives archiving, so a
+    customer who writes again lands with the same person.
+  - Deleting a user leaves their conversations unowned (an event is
+    recorded); the deletion is not blocked.
+  - The inbox gets a **"Mine"** toggle that narrows whichever tab is open
+    (Afventer, Open, Archived) to conversations you own. The tabs stay
+    team-wide, and per-user unread is unchanged.
 - **Watchers** — who gets notified: automatically if you own the
   conversation or are active on the case, plus anyone added manually.
-  Notifications go to watchers, not the whole firm.
+  Notifications go to watchers, not the whole firm. Parked.
 - **Roles** — office/admin can see and write to every conversation; field
   staff can see everything but only reply to customers on their own jobs.
-  All conversations are visible to all by default.
+  All conversations are visible to all by default. **Parked until a jobs
+  concept exists**: "their own jobs" cannot be checked without cases, so
+  everyone stays an admin (D2) until then.
 
 ## Notifications
 
 Inbound customer messages get matched to a customer/case and push a
 notification to the relevant staff's phones. Field staff work from a mobile
-app (view, reply, receive push); office works from a web inbox.
+app (view, reply, receive push); office works from a web inbox. Parked: the
+first customer works from the web inbox only (see below).
 
-## MVP scope
+## First customer and launch scope
 
-Ordrestyring sync + a dedicated SMS number per firm + visit notifications +
-inbound replies into a shared inbox (assignment, watchers, roles) + a mobile
-app with push + a web inbox.
+Decided 2026-12-11. The first customer is a firm that inspects apartments,
+served by invitations (`docs/invitations-plan.md`). **Email is the lead
+channel**; SMS follows once a provider is chosen. Day one is **office staff
+only, on the web inbox** — inspectors are bookable `Staff` with no login, so
+neither the mobile app nor roles are needed for launch.
 
-**Later, deliberately not now**: email channel, keeping the firm's existing
-phone number, voice, further Ordrestyring-adjacent integrations.
+**Must ship before launch:**
+
+- Invitations slice 5 (the recipient's page) and slice 6 (managing an
+  invitation).
+- Email provider: **Mailgun, EU region**, decided separately from SMS — the
+  inbound webhook, DNS verification and production SMTP. Each firm's domain
+  is added and verified by an **operator command**, like
+  `app:attach-address`, not a settings screen.
+- **Auto-replies**: inbound mail marked automatic (`Auto-Submitted` other
+  than `no`, `X-Autoreply`, `Precedence: auto_reply`) lands in the timeline
+  but does not move the conversation, put it in Afventer, or count as unread.
+- **Bounces**: Mailgun's permanent-failure and rejected events set the
+  invitation recipient to Failed with the reason shown, and add a line to
+  the conversation.
+- **Spam**: the inbound webhook drops what Mailgun flags as spam before
+  ingest; everything else goes through.
+- The production deploy (see below), with a **queue worker** — the `prod`
+  profile has none today, so production would accept every send and deliver
+  nothing.
+- **Error tracking hosted in the EU** (Sentry EU or Flare), plus the
+  stalled-message check.
+- A **data processing agreement** with each firm. The firm is the data
+  controller, with its own legal basis for contacting its recipients;
+  Commlink is its processor. No consent capture is built into the product.
+
+**After launch:** invitations slice 7 (inbox side panel) and slice 8 (SMS),
+ownership, Reverb in production.
+
+## Production deploy
+
+Decided 2026-12-11; the hosting provider is not.
+
+- **Everything stays in the EU** — app server, database, object storage,
+  email provider. A hard constraint on every choice below.
+- **Plain Docker Compose** on an EU VPS, no Dokploy. Compose runs the app
+  containers (PHP, nginx, queue worker, scheduler, later Reverb); **Postgres
+  and S3 storage are bought as managed EU services**, not run in Compose.
+  Preferably one provider for compute, database and storage (one bill, one
+  data processing agreement, one region) — which one is open.
+- A **Caddy** container is the only public entry: automatic Let's Encrypt
+  certificates, routing by subdomain to the internal `api` and `web` nginx.
+  It replaces the `dokploy-network` external network.
+- **CI builds, the server only pulls.** A GitHub Actions workflow builds the
+  prod images, pushes them to GHCR, then over SSH runs `compose pull &&
+  compose up -d`. Rollback is re-pulling the previous tag.
+- **Migrations are their own deploy step** —
+  `compose run --rm app php artisan migrate --force` before the new
+  containers start, never in an entrypoint (it would run once per
+  container).
+- The worker stops gracefully (`stop_grace_period` long enough for a send
+  to finish) and the deploy runs `php artisan queue:restart`, so no job is
+  killed mid-delivery.
+- A few seconds of downtime per deploy is accepted; deploy outside working
+  hours. Mailgun retries a webhook that hits the gap.
+- Secrets live in a root-owned, mode-600 `.env` on the server; GitHub holds
+  only the SSH deploy key.
+- The first customer launches on the 30-second poll only; Reverb in
+  production is a follow-up.
+
+## Parked, deliberately not decided now
+
+- The hosting provider (Scaleway or UpCloud are candidates).
+- The SMS provider (inMobile leads, `docs/provider-analysis.md`).
+- Invitations' channel when a recipient has both phone and email (slice 8).
+- Reverb in production.
+- Watchers and notifications.
+- The mobile inbox and push (`docs/mobile-plan.md`).
+- The Ordrestyring sync.
+- Roles.
+- Data retention — messages, photos and bookings are kept until a customer
+  is erased. Automatic retention is a later per-firm setting; the firm, as
+  controller, sets the period.
+- Newsletter filtering in the inbox.
+- Keeping the firm's existing phone number, and voice.
 
 ## Deferred infrastructure
 

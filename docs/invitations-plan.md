@@ -756,9 +756,12 @@ built against the `log` transport.
 1. **Which channel when a recipient has both a phone and an email?**
    (Slice 8.) Primary address type, both, or the admin's choice per
    invitation.
-2. **Consent for new recipients.** Residents are often not the firm's
-   customers yet; adding them creates customers. Worth settling before a real
-   send (`docs/product-ideas.md` idea 12).
-3. **Production delivery is blocked on the provider choice.** Production email
-   waits on it (`docs/provider-analysis.md`); the module can be built and
-   demoed in dev (Mailpit), but not used for real until that lands.
+2. ~~**Consent for new recipients.**~~ Settled 2026-12-11: the firm is the
+   data controller with its own legal basis for contacting its recipients;
+   Commlink is its processor, under a data processing agreement signed with
+   each firm. No consent capture in the product (`docs/product.md` → "First
+   customer and launch scope").
+3. ~~**Production delivery is blocked on the provider choice.**~~ Settled
+   2026-12-11: email goes through Mailgun's EU region, decided separately
+   from SMS. Bounces mark a recipient Failed, and auto-replies don't move a
+   conversation (`docs/product.md` → "First customer and launch scope").
