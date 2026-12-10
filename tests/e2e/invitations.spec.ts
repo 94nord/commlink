@@ -16,7 +16,8 @@ test.describe('the invitations module', () => {
     test('is hidden from a firm that is not switched on', async ({ page }) => {
         await page.goto('/inbox');
 
-        await expect(page.getByRole('link', { name: 'Inbox' })).toBeVisible();
+        // The sidebar's link — the breadcrumb says "Inbox" too.
+        await expect(page.locator('a[href="/inbox"]')).toBeVisible();
         await expect(page.getByRole('link', { name: 'Invitations' })).toBeHidden();
 
         // A typed-in URL lands back in the inbox rather than on a dead page.
@@ -41,7 +42,8 @@ test.describe('the invitations module', () => {
 
         await page.goto('/inbox');
 
-        await expect(page.getByRole('link', { name: 'Inbox' })).toBeVisible();
+        // The sidebar's link — the breadcrumb says "Inbox" too.
+        await expect(page.locator('a[href="/inbox"]')).toBeVisible();
         await expect(page.getByRole('link', { name: 'Invitations' })).toBeHidden();
     });
 });
@@ -51,12 +53,15 @@ test.describe('the invitations module', () => {
  * later slice, so a draft is as far as it goes.
  */
 test.describe('drafting an invitation', () => {
+    // Email is how an invitation goes out; the seeded firm has it off.
     test.beforeEach(async ({ request }) => {
         await setModule(request, 'invitations', true);
+        await setModule(request, 'email', true);
     });
 
     test.afterEach(async ({ request }) => {
         await setModule(request, 'invitations', false);
+        await setModule(request, 'email', false);
     });
 
     test('is saved as a draft with its schedule and recipients', async ({ page }) => {

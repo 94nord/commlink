@@ -15,6 +15,7 @@ use App\Models\Staff;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -250,7 +251,8 @@ class BookingTest extends TestCase
         // stores the instant: 10:00 in Copenhagen is 09:00 UTC in January.
         $booking->update(['starts_at' => $this->at('11:00')]);
 
-        $this->assertSame('2027-01-12 10:00:00', Booking::whereKey($booking->id)->value('starts_at'));
+        // The raw column, past Eloquent's casts.
+        $this->assertSame('2027-01-12 10:00:00', DB::table('bookings')->where('id', $booking->id)->value('starts_at'));
         $this->assertTrue($booking->fresh()->starts_at->eq($this->at('11:00')));
     }
 

@@ -7,12 +7,16 @@ import { API_BASE_URL, seedBookingLink, setModule } from './fixtures';
  * times — 10:00 and 11:00, ten days out.
  */
 test.describe('booking page', () => {
+    // Each test sends an invitation, which goes out by email; the seeded
+    // firm has email off.
     test.beforeEach(async ({ request }) => {
         await setModule(request, 'invitations', true);
+        await setModule(request, 'email', true);
     });
 
     test.afterEach(async ({ request }) => {
         await setModule(request, 'invitations', false);
+        await setModule(request, 'email', false);
     });
 
     test('books, changes, cancels and books again', async ({ page, request }) => {
