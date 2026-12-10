@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A single message that was actually sent or received. Append-only: no
@@ -113,5 +114,15 @@ class Message extends Model
     public function isInbound(): bool
     {
         return $this->direction === MessageDirection::Inbound;
+    }
+
+    /**
+     * The invitation recipient this message was sent to, when it is an
+     * invitation (docs/invitations-plan.md) — what the timeline's chip
+     * links to.
+     */
+    public function invitationRecipient(): HasOne
+    {
+        return $this->hasOne(InvitationRecipient::class);
     }
 }

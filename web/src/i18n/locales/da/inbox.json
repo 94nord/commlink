@@ -109,5 +109,6 @@
     "waiting_hours_other": "venter {{count}} t",
     "waiting_hours_minutes": "venter {{hours}} t {{minutes}} min",
     "waiting_days_one": "venter 1 dag",
-    "waiting_days_other": "venter {{count}} dage"
+    "waiting_days_other": "venter {{count}} dage",
+    "invitation_chip": "Invitation: {{title}}"
 }

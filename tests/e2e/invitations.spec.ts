@@ -101,6 +101,45 @@ test.describe('drafting an invitation', () => {
         await expect(page.getByRole('link', { name: /E2E inspection/ })).toBeVisible();
     });
 
+    test('is sent by email and shows up in the inbox', async ({ page }) => {
+        await page.goto('/invitations/new');
+        await page.getByLabel('Title', { exact: true }).fill('E2E send');
+        await page.getByLabel('Subject').fill('Inspection of {adresse}');
+        await page.getByRole('textbox', { name: 'Text' }).click();
+        await page.keyboard.type('Please book a time.');
+
+        await page.getByRole('button', { name: '2. Schedule' }).click();
+        await page.getByLabel('Date', { exact: true }).fill('2030-01-15');
+        await page.getByRole('button', { name: 'Add day' }).click();
+        await page.getByRole('checkbox', { name: 'E2E Admin' }).check();
+
+        await page.getByRole('button', { name: '3. Recipients' }).click();
+        await page.getByRole('tab', { name: 'New recipients' }).click();
+        await page.locator('#new-email').fill('sara.send@example.com');
+        await page.locator('#new-address').fill('Vestergade 4, 1. tv');
+        await page.locator('#new-name').fill('Sara Send');
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+        await page.getByRole('button', { name: '4. Review' }).click();
+        await page.getByRole('button', { name: 'Send invitation' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText('Send to 1 recipient?');
+        await dialog.getByRole('button', { name: 'Send invitation' }).click();
+
+        // Sent: on the active tab, no longer a draft.
+        await page.waitForURL(/\/invitations$/);
+        await expect(page.getByText('E2E send')).toBeVisible();
+
+        // The email sits in Sara's conversation, marked as the invitation —
+        // under Open, since sending puts nothing in Awaiting us.
+        await page.goto('/inbox');
+        await expect(page.getByRole('link', { name: /Sara Send/ })).toBeHidden();
+        await page.getByRole('tab', { name: 'Open' }).click();
+        await page.getByRole('link', { name: /Sara Send/ }).click();
+        await expect(page.getByText('Invitation: E2E send')).toBeVisible();
+        await expect(page.getByText('Please book a time.')).toBeVisible();
+    });
+
     test('marks pasted rows that are duplicates or incomplete', async ({ page }) => {
         await page.goto('/invitations/new');
         await page.getByRole('button', { name: '3. Recipients' }).click();

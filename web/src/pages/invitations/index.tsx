@@ -67,6 +67,9 @@ export default function InvitationsIndex() {
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-3">
+                                        {invitation.failed_count > 0 && (
+                                            <span className="text-destructive text-sm">{t('failed_count', { count: invitation.failed_count })}</span>
+                                        )}
                                         {invitation.status !== 'draft' && (
                                             <span className="text-sm tabular-nums">
                                                 {t('booked_of', { booked: invitation.booked_count, total: invitation.recipients_count })}

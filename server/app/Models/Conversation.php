@@ -135,6 +135,22 @@ class Conversation extends Model
     }
 
     /**
+     * A message that is in the timeline without reordering the inbox.
+     *
+     * The position and the awaiting clock stay as they were. Only a
+     * conversation with nothing in it yet takes the message as its last, so
+     * it can be listed at all — with no time to sort by, it goes below every
+     * conversation that has had real activity, and the first reply moves it
+     * up like any other.
+     */
+    public function showQuietly(Message $message): void
+    {
+        if ($this->last_message_id === null) {
+            $this->update(['last_message_id' => $message->getKey()]);
+        }
+    }
+
+    /**
      * Where the awaiting clock stands once this message has landed.
      *
      * Kept incrementally rather than derived on read, and deliberately

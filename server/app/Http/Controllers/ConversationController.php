@@ -396,7 +396,7 @@ class ConversationController extends Controller
         $perPage = 50;
 
         $query = $conversation->timeline()
-            ->with(['user', 'attachments'])
+            ->with(['user', 'attachments', 'invitationRecipient.invitation:id,title'])
             ->when($threadId !== null, fn ($q) => $q->where('thread_id', $threadId))
             ->when($identityId !== null, fn ($q) => $q->whereIn(
                 'thread_id',
@@ -669,6 +669,12 @@ class ConversationController extends Controller
                 'byteSize' => $attachment->byte_size,
                 'url' => "/api/attachments/{$attachment->id}",
             ])->all(),
+            // The invitation this message delivered, for the chip on it in
+            // the timeline. Null on every ordinary message.
+            'invitation' => $message->invitationRecipient?->invitation === null ? null : [
+                'id' => $message->invitationRecipient->invitation->id,
+                'title' => $message->invitationRecipient->invitation->title,
+            ],
         ];
     }
 

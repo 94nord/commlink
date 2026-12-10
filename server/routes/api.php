@@ -83,6 +83,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('invitations/{invitation}', [InvitationController::class, 'update'])
             ->whereNumber('invitation')
             ->name('invitations.update');
+        Route::post('invitations/{invitation}/send', [InvitationController::class, 'send'])
+            ->whereNumber('invitation')
+            ->name('invitations.send');
         Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])
             ->whereNumber('invitation')
             ->name('invitations.destroy');

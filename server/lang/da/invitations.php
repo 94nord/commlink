@@ -11,6 +11,17 @@ return [
     'ends_before_start' => 'Sluttidspunktet skal ligge efter starttidspunktet.',
     'deadline_after_last_day' => 'Svarfristen kan ikke ligge efter sidste besøgsdag.',
 
+    'already_sent' => 'Invitationen er allerede sendt.',
+    'no_email_address' => 'Firmaet har ingen e-mailadresse endnu.',
+    'email_not_available' => 'Firmaet kan ikke sende e-mail lige nu — e-mail er ikke slået til.',
+    'no_recipients' => 'Tilføj mindst én modtager.',
+    'recipients_missing_address' => '{1} 1 modtager mangler en adresse.|[2,*] :count modtagere mangler en adresse.',
+    'recipients_missing_email' => '{1} 1 modtager har ingen e-mailadresse.|[2,*] :count modtagere har ingen e-mailadresse.',
+    'deadline_placeholder_without_deadline' => 'Teksten bruger {deadline}, men invitationen har ingen svarfrist.',
+    'unknown_placeholders' => 'Teksten bruger pladsholdere, der ikke findes: :placeholders.',
+    'recipient_has_no_email' => 'Modtageren har ingen e-mailadresse.',
+    'send_failed' => 'E-mailen kunne ikke sendes.',
+
     'attribute_title' => 'titel',
     'attribute_deadline' => 'svarfrist',
     'attribute_visit_minutes' => 'besøgslængde',

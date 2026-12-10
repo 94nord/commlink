@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InvitationRecipientStatus;
 use App\Models\Concerns\StoresDatesInUtc;
 use Database\Factories\InvitationRecipientFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -39,6 +40,8 @@ class InvitationRecipient extends Model
         'token_expires_at',
         'status',
         'message_id',
+        'sent_at',
+        'failure',
     ];
 
     /**
@@ -57,6 +60,8 @@ class InvitationRecipient extends Model
         return [
             'token' => 'encrypted',
             'token_expires_at' => 'immutable_datetime',
+            'status' => InvitationRecipientStatus::class,
+            'sent_at' => 'immutable_datetime',
         ];
     }
 
@@ -68,6 +73,30 @@ class InvitationRecipient extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function identity(): BelongsTo
+    {
+        return $this->belongsTo(Identity::class);
+    }
+
+    public function message(): BelongsTo
+    {
+        return $this->belongsTo(Message::class);
+    }
+
+    /**
+     * A fresh link token — the upload link's recipe, since holding it is the
+     * whole of the access it gives.
+     */
+    public static function newToken(): string
+    {
+        return UploadLink::newToken();
+    }
+
+    public static function hash(string $token): string
+    {
+        return UploadLink::hash($token);
     }
 
     public function bookings(): HasMany

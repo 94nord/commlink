@@ -66,7 +66,6 @@
     "warning_missing_addresses_one": "1 recipient has no address.",
     "warning_missing_addresses_other": "{{count}} recipients have no address.",
     "warning_no_email_address": "The firm has no email address yet.",
-    "sending_later": "The invitation is saved as a draft. Sending is not switched on yet.",
     "days": "Visit days",
     "add_day_date": "Date",
     "window_from": "From",
@@ -123,5 +122,14 @@
     "add_another_address": "Add another address for the same customer",
     "row_existing": "Already a customer: {{name}}",
     "row_duplicate": "Duplicate — skipped",
-    "row_invalid": "Missing: {{fields}}"
+    "row_invalid": "Missing: {{fields}}",
+    "send": "Send invitation",
+    "send_title_one": "Send to 1 recipient?",
+    "send_title_other": "Send to {{count}} recipients?",
+    "send_description": "Each recipient gets their own email with a personal link. It goes into their conversation in the inbox without moving it up. A sent invitation cannot be deleted, only closed.",
+    "sending_note": "When the invitation is sent, each recipient gets their own email with a personal link.",
+    "failed_count_one": "1 failed",
+    "failed_count_other": "{{count}} failed",
+    "warning_missing_emails_one": "1 recipient has no email address.",
+    "warning_missing_emails_other": "{{count}} recipients have no email address."
 }

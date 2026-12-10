@@ -43,7 +43,7 @@ export default function ReviewStep({ draft, preview, options }: { draft: Draft; 
                     </div>
                 )}
 
-                <p className="text-muted-foreground text-sm">{t('sending_later')}</p>
+                <p className="text-muted-foreground text-sm">{t('sending_note')}</p>
             </div>
 
             <div className="space-y-2">

@@ -66,7 +66,6 @@
     "warning_missing_addresses_one": "1 modtager mangler en adresse.",
     "warning_missing_addresses_other": "{{count}} modtagere mangler en adresse.",
     "warning_no_email_address": "Firmaet har ingen e-mailadresse endnu.",
-    "sending_later": "Invitationen gemmes som kladde. Afsendelse er ikke slået til endnu.",
     "days": "Besøgsdage",
     "add_day_date": "Dato",
     "window_from": "Fra",
@@ -123,5 +122,14 @@
     "add_another_address": "Tilføj en adresse mere for samme kunde",
     "row_existing": "Findes allerede: {{name}}",
     "row_duplicate": "Dublet — springes over",
-    "row_invalid": "Mangler: {{fields}}"
+    "row_invalid": "Mangler: {{fields}}",
+    "send": "Send invitation",
+    "send_title_one": "Send til 1 modtager?",
+    "send_title_other": "Send til {{count}} modtagere?",
+    "send_description": "Hver modtager får sin egen e-mail med et personligt link. Den lægges i deres samtale i indbakken uden at rykke den op. En sendt invitation kan ikke slettes, kun lukkes.",
+    "sending_note": "Når invitationen sendes, får hver modtager sin egen e-mail med et personligt link.",
+    "failed_count_one": "1 fejlede",
+    "failed_count_other": "{{count}} fejlede",
+    "warning_missing_emails_one": "1 modtager har ingen e-mailadresse.",
+    "warning_missing_emails_other": "{{count}} modtagere har ingen e-mailadresse."
 }

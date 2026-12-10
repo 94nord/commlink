@@ -41,6 +41,8 @@ export interface MessageItem {
     sentAt: string;
     author: { id: number; name: string } | null;
     attachments: MessageAttachment[];
+    /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
+    invitation: { id: number; title: string } | null;
 }
 
 export interface ConversationSummary {

@@ -11,6 +11,17 @@ return [
     'ends_before_start' => 'The end time must be after the start time.',
     'deadline_after_last_day' => 'The deadline cannot be after the last visit day.',
 
+    'already_sent' => 'The invitation has already been sent.',
+    'no_email_address' => 'The company has no email address yet.',
+    'email_not_available' => 'The company cannot send email right now — email is not switched on.',
+    'no_recipients' => 'Add at least one recipient.',
+    'recipients_missing_address' => '{1} 1 recipient is missing an address.|[2,*] :count recipients are missing an address.',
+    'recipients_missing_email' => '{1} 1 recipient has no email address.|[2,*] :count recipients have no email address.',
+    'deadline_placeholder_without_deadline' => 'The text uses {deadline}, but the invitation has no deadline.',
+    'unknown_placeholders' => 'The text uses placeholders that do not exist: :placeholders.',
+    'recipient_has_no_email' => 'The recipient has no email address.',
+    'send_failed' => 'The email could not be sent.',
+
     'attribute_title' => 'title',
     'attribute_deadline' => 'deadline',
     'attribute_visit_minutes' => 'visit length',

@@ -21,7 +21,7 @@ import {
 } from '@/pages/inbox/shared';
 import UploadLinkDialog from '@/pages/inbox/upload-link-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -773,6 +773,7 @@ function MessageListSkeleton() {
 }
 
 function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subject: string | null; onMediaLoad: () => void }) {
+    const { t } = useTranslation('inbox');
     const outbound = message.direction === 'outbound';
     const images = message.attachments.filter((attachment) => attachment.contentType.startsWith('image/'));
     const files = message.attachments.filter((attachment) => !attachment.contentType.startsWith('image/'));
@@ -785,6 +786,19 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
                     outbound ? 'bg-neutral-900 text-neutral-50 dark:bg-neutral-100 dark:text-neutral-900' : 'bg-neutral-100 dark:bg-neutral-800',
                 )}
             >
+                {/* An invitation is otherwise just an email: the chip says
+                    which one it was, so nobody has to recognise the text. */}
+                {message.invitation && (
+                    <p
+                        className={cn(
+                            'mb-2 flex items-center gap-1 text-xs font-medium',
+                            outbound ? 'text-neutral-300 dark:text-neutral-600' : 'text-neutral-500 dark:text-neutral-400',
+                        )}
+                    >
+                        <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t('invitation_chip', { title: message.invitation.title })}</span>
+                    </p>
+                )}
                 {/* The exchange this reply belongs to, said once at the top
                     of whichever message started it — not repeated down the
                     thread, where it would just be noise. */}

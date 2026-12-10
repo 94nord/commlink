@@ -41,6 +41,30 @@ class SendOutboundMessage
      */
     public function handle(Thread $thread, string $body, ?User $author = null, ?string $bodyHtml = null): Message
     {
+        // The words survive either way, because the plain form is derived
+        // from the rich one rather than being a separate thing to keep in
+        // step.
+        if ($bodyHtml !== null) {
+            $body = $this->sanitizer->toPlainText($bodyHtml);
+            $bodyHtml = $this->sanitizer->sanitize($bodyHtml);
+        }
+
+        return $this->deliver($thread, $body, $bodyHtml, $author);
+    }
+
+    /**
+     * Sends content the system composed itself — an invitation, later a
+     * confirmation — whose HTML is already safe and whose plain form says
+     * something the HTML cannot be stripped down to (a link's address, not
+     * only its label). Nothing a person typed may come in this way.
+     *
+     * `$quiet` is for messages that belong in the timeline but must not
+     * reorder the inbox (decision 6 of docs/invitations-plan.md): sent to 80
+     * people at once, they would bury every conversation somebody is
+     * actually answering, and take them out of Afventer.
+     */
+    public function deliver(Thread $thread, string $body, ?string $bodyHtml = null, ?User $author = null, bool $quiet = false): Message
+    {
         $addressType = $thread->identity->address_type;
 
         // Every send funnels through here, so this is where being switched
@@ -62,12 +86,9 @@ class SendOutboundMessage
         $capabilities = $adapter->capabilities();
 
         // A channel that carries no formatting gets none: the markup would
-        // otherwise arrive as literal tags in front of the customer. The
-        // words survive either way, because the plain form is derived from
-        // the rich one rather than being a separate thing to keep in step.
-        if ($bodyHtml !== null) {
-            $body = $this->sanitizer->toPlainText($bodyHtml);
-            $bodyHtml = $capabilities->supportsRichText ? $this->sanitizer->sanitize($bodyHtml) : null;
+        // otherwise arrive as literal tags in front of the customer.
+        if (! $capabilities->supportsRichText) {
+            $bodyHtml = null;
         }
 
         if (trim($body) === '') {
@@ -87,7 +108,7 @@ class SendOutboundMessage
             ]);
         }
 
-        return DB::transaction(function () use ($thread, $body, $bodyHtml, $author, $channel, $adapter) {
+        return DB::transaction(function () use ($thread, $body, $bodyHtml, $author, $channel, $adapter, $quiet) {
             $message = $thread->messages()->create([
                 'corporation_id' => $thread->corporation_id,
                 'user_id' => $author?->id,
@@ -105,7 +126,12 @@ class SendOutboundMessage
             }
 
             $conversation = $thread->identity->customer->conversation;
-            $conversation?->touchLastMessage($message);
+
+            if ($quiet) {
+                $conversation?->showQuietly($message);
+            } else {
+                $conversation?->touchLastMessage($message);
+            }
 
             EventRecorder::record(
                 $thread->corporation,

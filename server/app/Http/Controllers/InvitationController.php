@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AddressType;
+use App\Enums\InvitationRecipientStatus;
 use App\Enums\InvitationStatus;
 use App\Http\Requests\InvitationDraftRequest;
 use App\Invitations\Actions\BookingAction;
 use App\Invitations\Content\InvitationRenderer;
 use App\Invitations\Drafts\DraftPreview;
 use App\Invitations\Drafts\SaveDraft;
+use App\Invitations\Sending\SendInvitation;
 use App\Models\BookingScheduleBreak;
 use App\Models\BookingScheduleDay;
 use App\Models\Invitation;
@@ -40,6 +42,7 @@ class InvitationController extends Controller
             ->with('bookingSchedule:id,invitation_id,timezone')
             ->withCount([
                 'recipients',
+                'recipients as failed_count' => fn ($query) => $query->where('status', InvitationRecipientStatus::Failed),
                 'bookings as booked_count' => fn ($query) => $query->whereNull('bookings.cancelled_at'),
             ])
             ->latest('updated_at')
@@ -56,6 +59,8 @@ class InvitationController extends Controller
                 'timezone' => $this->timezoneOf($invitation, $request),
                 'recipients_count' => $invitation->recipients_count,
                 'booked_count' => $invitation->booked_count,
+                'failed_count' => $invitation->failed_count,
+                'sent_at' => $invitation->sent_at?->toIso8601String(),
                 'updated_at' => $invitation->updated_at->toIso8601String(),
             ]),
         ]);
@@ -111,6 +116,20 @@ class InvitationController extends Controller
             $request->validated(),
             $request->timezone(),
         ));
+    }
+
+    /**
+     * Sends a saved draft. The emails go out in the background, one job per
+     * recipient; what this answers with is the invitation as sent, with each
+     * recipient still pending until their job has run.
+     */
+    public function send(Request $request, int $invitation, SendInvitation $send): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+
+        $invitation = $send->handle($invitation, $request->user());
+
+        return response()->json(['invitation' => $this->present($invitation->refresh())]);
     }
 
     /**
@@ -180,6 +199,8 @@ class InvitationController extends Controller
                 'name' => $recipient->customer?->name ?? $recipient->name,
                 'email' => $recipient->customer?->email ?? $recipient->email,
                 'address' => $recipient->address,
+                'status' => $recipient->status,
+                'failure' => $recipient->failure,
             ])->values(),
         ];
     }

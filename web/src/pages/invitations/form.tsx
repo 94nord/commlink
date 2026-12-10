@@ -22,6 +22,7 @@ type Step = (typeof STEPS)[number];
 
 /** Which step a server validation error belongs on, so it can be found. */
 function stepOf(field: string): Step {
+    if (field === 'invitation') return 'review';
     if (field.startsWith('recipients')) return 'recipients';
     if (field.startsWith('schedule') || field === 'deadline') return 'schedule';
     return 'content';
@@ -58,6 +59,7 @@ export default function InvitationForm() {
     const [errors, setErrors] = useState<Record<string, string[]>>({});
     const [savedAt, setSavedAt] = useState<Date | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [confirmingSend, setConfirmingSend] = useState(false);
 
     usePageTitle(draft?.title || t('new_invitation'));
     const breadcrumbs: BreadcrumbItem[] = [
@@ -118,6 +120,36 @@ export default function InvitationForm() {
             if (editingId === null) navigate(`/invitations/${invitation.id}/edit`, { replace: true });
         },
         onError: (err) => {
+            if (!(err instanceof ApiError)) throw err;
+            setErrors(err.errors);
+            const first = Object.keys(err.errors)[0];
+            if (first) setStep(stepOf(first));
+        },
+    });
+
+    // Saves what is on screen first, so what goes out is what was reviewed.
+    // A new invitation becomes a saved draft on the way; if sending is then
+    // refused, the form stays on that draft with the reasons.
+    const send = useMutation({
+        mutationFn: async (payload: Draft) => {
+            const { invitation: saved } =
+                editingId === null
+                    ? await api.post<{ invitation: SavedInvitation }>('/api/invitations', payload)
+                    : await api.put<{ invitation: SavedInvitation }>(`/api/invitations/${editingId}`, payload);
+
+            if (editingId === null) {
+                queryClient.setQueryData(['invitation', saved.id], { invitation: saved });
+                navigate(`/invitations/${saved.id}/edit`, { replace: true });
+            }
+
+            return api.post<{ invitation: SavedInvitation }>(`/api/invitations/${saved.id}/send`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['invitations'] });
+            navigate('/invitations', { replace: true });
+        },
+        onError: (err) => {
+            setConfirmingSend(false);
             if (!(err instanceof ApiError)) throw err;
             setErrors(err.errors);
             const first = Object.keys(err.errors)[0];
@@ -211,9 +243,14 @@ export default function InvitationForm() {
                                     {t('next')}
                                 </Button>
                             ) : (
-                                <Button onClick={() => save.mutate(draft)} disabled={save.isPending}>
-                                    {t('save_draft')}
-                                </Button>
+                                <div className="flex gap-2">
+                                    <Button variant="outline" onClick={() => save.mutate(draft)} disabled={save.isPending || send.isPending}>
+                                        {t('save_draft')}
+                                    </Button>
+                                    <Button onClick={() => setConfirmingSend(true)} disabled={save.isPending || send.isPending}>
+                                        {t('send')}
+                                    </Button>
+                                </div>
                             )}
                         </div>
                     </div>
@@ -221,6 +258,16 @@ export default function InvitationForm() {
                     <Summary draft={draft} preview={preview} />
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={confirmingSend}
+                onOpenChange={setConfirmingSend}
+                title={t('send_title', { count: preview?.counts.recipients ?? draft.recipients.length })}
+                description={t('send_description')}
+                confirmLabel={t('send')}
+                onConfirm={() => send.mutate(draft)}
+                processing={send.isPending}
+            />
 
             <ConfirmDialog
                 open={deleting}

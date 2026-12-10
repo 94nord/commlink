@@ -15,6 +15,9 @@ export interface InvitationListItem {
     timezone: string;
     recipients_count: number;
     booked_count: number;
+    /** Recipients whose email could not be sent. */
+    failed_count: number;
+    sent_at: string | null;
     updated_at: string;
 }
 
@@ -69,6 +72,7 @@ export interface PreviewWarning {
         | 'deadline_after_first_day'
         | 'deadline_placeholder_without_deadline'
         | 'unknown_placeholders'
+        | 'missing_emails'
         | 'missing_addresses'
         | 'no_email_address';
     free?: number;

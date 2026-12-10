@@ -117,6 +117,25 @@ services:
         condition: service_healthy
     profiles: [dev]
 
+  # Runs queued jobs — today the invitation emails, one job per recipient
+  # (docs/invitations-plan.md, slice 4). QUEUE_CONNECTION=database in
+  # server/.env, so jobs wait in the `jobs` table until this picks them up.
+  # Restart it after changing PHP code: a worker keeps the code it booted with.
+  queue-dev:
+    build:
+      context: ./server
+      target: app
+      args:
+        INSTALL_DEV_DEPENDENCIES: "true"
+    entrypoint: []
+    command: php artisan queue:work --tries=3 --sleep=1
+    volumes:
+      - ./server:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: [dev]
+
   # WebSocket server for the inbox's real-time push (dev only for now — the
   # test stack and Playwright still exercise the polling fallback). app-dev
   # reaches this over the Docker network at reverb-dev:8080 (REVERB_HOST/
@@ -251,6 +270,9 @@ services:
       # under dev), so a live "reverb" connection here would fail every
       # request that broadcasts.
       BROADCAST_CONNECTION: log
+      # Jobs run inline, so a test sees an invitation's emails sent by the
+      # time the request that sent it has answered — no worker to wait for.
+      QUEUE_CONNECTION: sync
     volumes:
       - ./server:/var/www/html
     depends_on:

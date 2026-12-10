@@ -151,6 +151,13 @@ class DraftPreview
             $warnings[] = ['code' => 'missing_addresses', 'count' => $missing];
         }
 
+        // A customer from the list may have no email to send to; a new row
+        // always has one.
+        $withoutEmail = count(array_filter($counted, fn ($r) => $r['customer'] !== null && $r['row']['identity_id'] === null && $r['customer']->email === null));
+        if ($withoutEmail > 0) {
+            $warnings[] = ['code' => 'missing_emails', 'count' => $withoutEmail];
+        }
+
         if ($corporation->primaryAddress(AddressType::Email) === null) {
             $warnings[] = ['code' => 'no_email_address'];
         }

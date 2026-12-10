@@ -569,23 +569,76 @@ wrote in and was never named) is treated as a new person by `RecipientRows`.
 Creating the customer at send must fold into that unnamed customer
 (`MergeCustomers`) rather than collide with the identity.
 
-### Slice 4 — Sending (email)
+### Slice 4 — Sending (email) ✅ BUILT (suites not yet run)
 
-- [ ] A queue worker in the dev stack (none runs today, although
+- [x] A queue worker in the dev stack (none runs today, although
       `QUEUE_CONNECTION=database`); the test stack stays `sync`.
-- [ ] Sending blocked while a recipient lacks an address, `{deadline}` is used
+- [x] Sending blocked while a recipient lacks an address, `{deadline}` is used
       without a deadline, or the firm has no email address.
-- [ ] New people on the invitation become customers (name, address, email
+- [x] New people on the invitation become customers (name, address, email
       identity), folding into an unnamed customer who already holds the email.
-- [ ] One job per recipient: token, rendered content, sent from the firm's
+- [x] One job per recipient: token, rendered content, sent from the firm's
       primary email address through the inbox core as an email on its own
       thread, so it lands in the conversation without moving it (decision 6).
       Status per recipient; a failed send is visible, not silent.
-- [ ] The invitation chip on the message in the inbox timeline.
-- [ ] Recipients added after sending are sent on add.
-- [ ] Events: `invitation.sent`, `invitation.recipient_sent`.
+- [x] The invitation chip on the message in the inbox timeline.
+- [~] Recipients added after sending are sent on add — the mechanism is
+      there (`SendInvitation::dispatchFor()`), the way to add one is slice 6.
+- [x] Events: `invitation.sent`, `invitation.recipient_sent`.
 
 **Verify:** `make unit`, `make test` (the emails land in Mailpit).
+
+Built 2026-12-10: static checks are green, the migration runs on the dev
+PostgreSQL, and a real send in the dev stack went through `queue-dev` into
+Mailpit — subject and name filled in, the deadline in Danish, the button,
+and a text part carrying the link's address. The new person became a
+customer, and their conversation got the message without a time or an
+Afventer clock. `tests/Feature/Invitations/SendInvitationTest.php` and the
+sending test in `tests/e2e/invitations.spec.ts` are written but not run.
+
+How it turned out:
+- **Showing a quiet conversation (decided 2026-12-10).** The inbox lists only
+  conversations with a last message. A conversation that holds nothing but
+  an invitation *is* listed: `Conversation::showQuietly()` sets
+  `last_message_id` only when there is none, and leaves `last_message_at`
+  and `awaiting_since` alone, so it sorts below every conversation with real
+  activity, under Åbne and not Afventer. A conversation that already had
+  messages is not touched at all.
+- `SendOutboundMessage::deliver()` is the one change to the inbox core: it
+  sends content the system composed itself, with `quiet` for the above.
+  `handle()` still sanitizes what a person typed and calls it. An
+  invitation's HTML cannot go through the sanitizer — it strips the button's
+  styling — and its plain text cannot be derived from the HTML, which would
+  keep the button's label and lose its address; the formatter builds both.
+- `POST /api/invitations/{id}/send` (`App\Invitations\Sending\SendInvitation`)
+  refuses, before anything changes: a non-draft, email not available to the
+  firm ("Firmaet har ingen e-mailadresse endnu" when it has no address), no
+  recipients, a missing address, a customer from the list with no email,
+  `{deadline}` without a deadline, and unknown placeholders (they would reach
+  every recipient as literal braces). The invitation row is locked, so a
+  double click sends once.
+- New people become customers at send. An email owned by an *unnamed*
+  customer names that customer rather than merging: they keep the
+  conversation they started, and no second customer appears. The same new
+  person on two rows becomes one customer.
+- `App\Jobs\SendInvitationToRecipient`, one per recipient, dispatched after
+  commit: mints the token (kept across retries), expiring 30 days after
+  local midnight following the last visit day; starts a new email thread
+  with the rendered subject from the primary address; sends quietly.
+  Recipient columns `sent_at` and `failure` were added. A refusal fails at
+  once, a transport error is retried three times on a real queue; inline
+  (PHPUnit, the test stack) it is marked failed straight away rather than
+  failing the whole send. Events: `invitation.sent`,
+  `invitation.recipient_sent`, `invitation.recipient_failed`.
+- `queue-dev` in the dev Compose profile runs the worker; it must be
+  restarted after PHP changes. The test stack pins `QUEUE_CONNECTION=sync`.
+- The timeline's messages carry `invitation: {id, title}`, shown as an
+  "Invitation: …" chip — not a link yet, since the invitation's own page is
+  slice 6.
+- `web/`: "Send invitation" on the review step saves first, then sends,
+  after a confirm dialog; refusals come back as the form's errors, on the
+  step they belong to. The list shows "N fejlede" on an invitation with
+  failed recipients. The preview warns about customers with no email.
 
 ### Slice 5 — The recipient's page
 
