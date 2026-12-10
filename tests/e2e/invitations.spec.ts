@@ -24,7 +24,7 @@ test.describe('the invitations module', () => {
         await page.waitForURL(/\/inbox/);
     });
 
-    test('shows the menu item and an empty list once switched on', async ({ page, request }) => {
+    test('shows the menu item and an empty active list once switched on', async ({ page, request }) => {
         await setModule(request, 'invitations', true);
 
         await page.goto('/inbox');
@@ -32,7 +32,7 @@ test.describe('the invitations module', () => {
         await page.waitForURL(/\/invitations$/);
 
         await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
-        await expect(page.getByText('No invitations yet.')).toBeVisible();
+        await expect(page.getByText('No active invitations.')).toBeVisible();
     });
 
     test('disappears again when switched off', async ({ page, request }) => {
@@ -43,5 +43,76 @@ test.describe('the invitations module', () => {
 
         await expect(page.getByRole('link', { name: 'Inbox' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Invitations' })).toBeHidden();
+    });
+});
+
+/**
+ * Slice 3: drafting an invitation through the four-step form. Sending is a
+ * later slice, so a draft is as far as it goes.
+ */
+test.describe('drafting an invitation', () => {
+    test.beforeEach(async ({ request }) => {
+        await setModule(request, 'invitations', true);
+    });
+
+    test.afterEach(async ({ request }) => {
+        await setModule(request, 'invitations', false);
+    });
+
+    test('is saved as a draft with its schedule and recipients', async ({ page }) => {
+        await page.goto('/invitations');
+        await page.getByRole('link', { name: 'New invitation' }).click();
+        await page.waitForURL(/\/invitations\/new$/);
+
+        // ① Content
+        await page.getByLabel('Title', { exact: true }).fill('E2E inspection');
+        await page.getByLabel('Subject').fill('Inspection of {adresse}');
+        await page.getByRole('textbox', { name: 'Text' }).click();
+        await page.keyboard.type('Dear ');
+        await page.getByRole('button', { name: '{navn}' }).click();
+        await expect(page.getByRole('textbox', { name: 'Text' })).toContainText('Dear {navn}');
+
+        // ② Schedule — far enough ahead that no time is in the past.
+        await page.getByRole('button', { name: '2. Schedule' }).click();
+        await page.getByLabel('Date', { exact: true }).fill('2030-01-15');
+        await page.getByRole('button', { name: 'Add day' }).click();
+        await page.getByRole('checkbox', { name: 'E2E Admin' }).check();
+        await expect(page.getByRole('complementary', { name: 'Summary' })).toContainText('1 inspector');
+
+        // ③ Recipients — a new person, typed in.
+        await page.getByRole('button', { name: '3. Recipients' }).click();
+        await page.getByRole('tab', { name: 'New recipients' }).click();
+        await page.locator('#new-email').fill('ole@example.com');
+        await page.locator('#new-address').fill('Vestergade 4, 3. th');
+        await page.locator('#new-name').fill('Ole Madsen');
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        await expect(page.getByText('1 recipient', { exact: true })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Save draft' }).first().click();
+        await page.waitForURL(/\/invitations\/\d+\/edit$/);
+        await expect(page.getByRole('heading', { name: 'Edit draft' })).toBeVisible();
+
+        // ④ Review shows the email as Ole will get it.
+        await page.getByRole('button', { name: '4. Review' }).click();
+        await expect(page.frameLocator('iframe[title="What the email looks like"]').getByText('Dear Ole Madsen')).toBeVisible();
+
+        await page.goto('/invitations');
+        await page.getByRole('tab', { name: 'Drafts' }).click();
+        await expect(page.getByRole('link', { name: /E2E inspection/ })).toBeVisible();
+    });
+
+    test('marks pasted rows that are duplicates or incomplete', async ({ page }) => {
+        await page.goto('/invitations/new');
+        await page.getByRole('button', { name: '3. Recipients' }).click();
+        await page.getByRole('tab', { name: 'New recipients' }).click();
+
+        await page
+            .getByLabel('Paste from a spreadsheet')
+            .fill(['Email;Address;Name', 'a@example.com;Street 1;A', 'a@example.com;street  1;A again', 'not-an-email;Street 2;B'].join('\n'));
+        await page.getByRole('button', { name: 'Add rows' }).click();
+
+        await expect(page.getByText('3 recipients', { exact: true })).toBeVisible();
+        await expect(page.getByText('Duplicate — skipped')).toBeVisible();
+        await expect(page.getByText('Missing: Email')).toBeVisible();
     });
 });

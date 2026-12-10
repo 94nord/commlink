@@ -1,0 +1,114 @@
+/**
+ * Invitations as the API speaks them (server: InvitationController,
+ * InvitationDraftRequest). Times are wall-clock in the invitation's zone:
+ * dates `YYYY-MM-DD`, times `HH:mm`, the deadline `YYYY-MM-DDTHH:mm`.
+ */
+
+export type InvitationStatus = 'draft' | 'sent' | 'closed';
+
+export interface InvitationListItem {
+    id: number;
+    title: string;
+    status: InvitationStatus;
+    /** ISO 8601 with the invitation zone's offset. */
+    deadline_at: string | null;
+    timezone: string;
+    recipients_count: number;
+    booked_count: number;
+    updated_at: string;
+}
+
+/** A window or a break. `staff_id` set means one person's own (an exception). */
+export interface TimeRow {
+    date: string | null;
+    starts_at: string;
+    ends_at: string;
+    staff_id: number | null;
+}
+
+export interface DraftSchedule {
+    visit_minutes: number;
+    gap_minutes: number;
+    rounding_minutes: 0 | 15 | 30 | 60;
+    notice_hours: number;
+    /** In tie-break order. */
+    staff_ids: number[];
+    days: (TimeRow & { date: string })[];
+    breaks: TimeRow[];
+}
+
+/** A customer from the list, or a new person (created when sent). */
+export interface DraftRecipient {
+    customer_id: number | null;
+    email: string | null;
+    name: string | null;
+    address: string | null;
+}
+
+export interface Draft {
+    title: string;
+    subject: string;
+    body_html: string;
+    deadline: string | null;
+    schedule: DraftSchedule;
+    recipients: DraftRecipient[];
+}
+
+export interface SavedInvitation extends Omit<Draft, 'schedule'> {
+    id: number;
+    status: InvitationStatus;
+    timezone: string;
+    schedule: DraftSchedule | null;
+}
+
+export type RecipientStatus = 'customer' | 'existing' | 'new' | 'duplicate' | 'invalid';
+
+export interface PreviewWarning {
+    code:
+        | 'too_few_times'
+        | 'deadline_after_first_day'
+        | 'deadline_placeholder_without_deadline'
+        | 'unknown_placeholders'
+        | 'missing_addresses'
+        | 'no_email_address';
+    free?: number;
+    recipients?: number;
+    count?: number;
+    placeholders?: string[];
+}
+
+export interface Preview {
+    counts: { staff: number; free: number; recipients: number; enough: boolean };
+    days: { date: string; times: { time: string; free: number }[] }[];
+    default_deadline: string | null;
+    warnings: PreviewWarning[];
+    /** One per draft recipient row, in the same order. */
+    recipients: { status: RecipientStatus; customer: { id: number; name: string } | null; errors: string[] }[];
+    email: { subject: string; html: string };
+}
+
+export interface InvitationOptions {
+    staff: { id: number; name: string }[];
+    timezone: string;
+    placeholders: string[];
+    has_email_address: boolean;
+}
+
+export function emptyDraft(): Draft {
+    return {
+        title: '',
+        subject: '',
+        body_html: '',
+        deadline: null,
+        schedule: {
+            visit_minutes: 45,
+            gap_minutes: 0,
+            rounding_minutes: 15,
+            notice_hours: 24,
+            staff_ids: [],
+            days: [],
+            breaks: [],
+        },
+        recipients: [],
+    };
+}

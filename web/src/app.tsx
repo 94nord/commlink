@@ -7,6 +7,7 @@ import CorporationEdit from '@/pages/corporation/edit';
 import CustomersIndex from '@/pages/customers/index';
 import CustomersShow from '@/pages/customers/show';
 import InboxIndex from '@/pages/inbox/index';
+import InvitationForm from '@/pages/invitations/form';
 import InvitationsIndex from '@/pages/invitations/index';
 import Appearance from '@/pages/settings/appearance';
 import LanguageSettings from '@/pages/settings/language';
@@ -36,6 +37,8 @@ export function App() {
                     <Route path="/dashboard" element={<Navigate to="/inbox" replace />} />
                     <Route element={<RequireModule module="invitations" />}>
                         <Route path="/invitations" element={<InvitationsIndex />} />
+                        <Route path="/invitations/new" element={<InvitationForm />} />
+                        <Route path="/invitations/:id/edit" element={<InvitationForm />} />
                     </Route>
                     <Route path="/customers" element={<CustomersIndex />} />
                     <Route path="/customers/:id" element={<CustomersShow />} />

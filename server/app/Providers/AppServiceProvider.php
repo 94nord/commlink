@@ -11,6 +11,8 @@ use App\Inbox\Email\Transport\MailEmailTransport;
 use App\Inbox\Sms\SmsChannelAdapter;
 use App\Inbox\Sms\Transport\LogSmsTransport;
 use App\Inbox\Sms\Transport\SmsTransport;
+use App\Invitations\Actions\BookingAction;
+use App\Invitations\Actions\InvitationActionRegistry;
 use App\Models\UploadLink;
 use App\Support\FrontendUrl;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -52,6 +54,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ChannelRegistry::class, fn ($app): ChannelRegistry => new ChannelRegistry([
             Channel::Sms->value => $app->make(SmsChannelAdapter::class),
             Channel::Email->value => $app->make(EmailChannelAdapter::class),
+        ]));
+
+        // What an invitation's link can ask for. A new action is added here
+        // and nowhere else in the invitation layer.
+        $this->app->singleton(InvitationActionRegistry::class, fn ($app): InvitationActionRegistry => new InvitationActionRegistry([
+            $app->make(BookingAction::class),
         ]));
     }
 

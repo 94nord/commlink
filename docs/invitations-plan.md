@@ -77,9 +77,13 @@ block slice 1.
      address is kept on the recipient only; the customer's own record is not
      changed.
    - **New rows**, typed or pasted from a spreadsheet: email, address and
-     name, all three required. A row whose email is unknown creates a customer
-     with that name, `customers.address` set, and an email identity. A row
-     whose email already belongs to a customer (`Customer::findByEmail()`)
+     name, all three required. A row whose email is unknown becomes a
+     customer with that name, `customers.address` set, and an email identity
+     — **when the invitation is sent, not when the draft is saved** (decided
+     2026-12-10): a draft that is deleted, or never sent, leaves nothing in
+     the customer list. Until then the row keeps its name and email on the
+     recipient. A row whose email already belongs to a customer
+     (`Customer::findByEmail()`)
      uses that customer — shown as "Findes allerede: J. Hansen" — and changes
      neither their name nor their address; the row's address goes on the
      recipient only, as above.
@@ -240,12 +244,15 @@ Settled 2026-12-09.
 - `invitations` — corporation, title, status (`draft` → `sent` → `closed`),
   content template (subject + body), action type, nullable deadline,
   `sent_at`, `closed_at`, created by.
-- `invitation_recipients` — invitation, customer, the identity it went to,
-  visit address (required), `token_hash` + encrypted `token` (the
+- `invitation_recipients` — invitation, customer (null on a draft for a new
+  person, who is created at send), the name and email such a row will be
+  created from, the identity it went to, visit address (required to send),
+  `token_hash` + encrypted `token` (the
   `UploadLink` pattern) with its expiry, status (`pending` → `sent` /
-  `failed`), the message id it was sent as. Unique on (invitation, customer,
-  normalized address). Booking state is read from `bookings`, not duplicated
-  here.
+  `failed`), the message id it was sent as. One per customer and normalized
+  address — enforced by `RecipientRows` rather than an index, since a
+  draft's new rows have no customer yet. Booking state is read from
+  `bookings`, not duplicated here.
 - `corporations.timezone` — the firm's zone (default `Europe/Copenhagen`).
 - `booking_schedules` — invitation, visit length, gap, rounding, notice in
   hours (default 24), timezone (copied from the firm's at creation).
@@ -502,26 +509,65 @@ What it added beyond the list above:
 - An admin booking is refused only when it overlaps one of that person's
   other bookings; it may lie outside the window and ignores the gap.
 
-### Slice 3 — Creating an invitation (draft)
+### Slice 3 — Creating an invitation (draft) ✅ BUILT (suites not yet run)
 
-- [ ] `InvitationAction` interface + registry; booking as the first action.
-- [ ] The channel-neutral content object and email rendering (preview only in
+- [x] `InvitationAction` interface + registry; booking as the first action.
+- [x] The channel-neutral content object and email rendering (preview only in
       this slice; nothing is sent); `{deadline}` only with a deadline.
-- [ ] Recipients from customers (an address required on the recipient when
+- [x] Recipients from customers (an address required on the recipient when
       the customer has none), and new rows (email, address and name required)
       resolved with `Customer::findByEmail()`: an existing customer is used
-      untouched, an unknown email creates a named customer with an address and
-      an email identity. Duplicates (customer + address) skipped.
-- [ ] API: create/update/delete a draft; recipients; bookable staff; the
+      untouched; an unknown email stays a name + email on the recipient until
+      the invitation is sent (slice 4 creates the customer). Duplicates
+      (customer + address) skipped.
+- [x] API: create/update/delete a draft; recipients; bookable staff; the
       schedule with notice and optional deadline (and its validation); a
       preview endpoint returning counts, the per-day free times and the
       rendered email.
-- [ ] `web/`: the list page and the four-step form (see UI), including the
+- [x] `web/`: the list page and the four-step form (see UI), including the
       spreadsheet paste. Saved as a draft.
-- [ ] Events: `invitation.created`, `invitation.updated`,
+- [x] Events: `invitation.created`, `invitation.updated`,
       `invitation.deleted`.
 
-**Verify:** `make unit`, `make test`.
+**Verify:** `make unit`, `make test`. Built 2026-12-10: static checks
+(`php -l`, Pint, `tsc`, ESLint, Prettier, `npm run build`) are green, the
+migration runs on the dev PostgreSQL, and the whole form was walked through by
+hand in the dev stack — content with placeholder chips, two visit days with a
+break, an inspector, a deadline defaulting to the day before, a customer from
+the list, pasted rows marked existing / duplicate / invalid, a server refusal
+of the invalid row, saving, reloading the saved draft, the review with the
+rendered email, and deleting it. No customer was created by any of it.
+`tests/Feature/Invitations/InvitationDraftTest.php` and the slice-3 part of
+`tests/e2e/invitations.spec.ts` are written but have not been run yet.
+
+How it turned out:
+- API: `GET/POST /api/invitations`, `GET/PUT/DELETE /api/invitations/{id}`
+  (saving and deleting only while a draft), `POST /api/invitations/preview`
+  (computes from the form as sent, nothing written; a saved draft passes
+  `invitation_id` for its timezone) and `GET /api/invitations/options`
+  (staff, placeholders, timezone, whether the firm has an email address).
+- A draft is saved whole every time: schedule rows and recipient rows are
+  replaced. Safe only because a draft has no bookings or links.
+- `App\Invitations\Actions\` (interface, `BookingAction`, registry bound in
+  `AppServiceProvider`), `App\Invitations\Content\` (`InvitationRenderer`,
+  `RenderedInvitation` with `{link}` left as a marker,
+  `EmailInvitationFormatter` turning it into a button — appended when the
+  text has no `{link}` — and `DanishDates`), `App\Invitations\Drafts\`
+  (`SaveDraft`, `DraftPreview`, `RecipientRows`).
+- Booking adds no placeholders after all: `{booket_tid}` belongs in the
+  confirmation, which is fixed text in v1.
+- Preview warnings: too few times, deadline after the first visit day,
+  `{deadline}` without a deadline, unknown placeholders, recipients missing
+  an address, and no email address for the firm.
+- `web/`: `/invitations` (tabs Aktive · Kladder · Lukkede), `/invitations/new`
+  and `/invitations/:id/edit`. The summary sits beside the steps from `xl`,
+  above them below that. The inbox composer gained an optional `onSubmit`
+  (Enter is a new paragraph without it), `onChange` and `insertText`.
+
+For slice 4: an email whose owner is an *unnamed* customer (somebody who
+wrote in and was never named) is treated as a new person by `RecipientRows`.
+Creating the customer at send must fold into that unnamed customer
+(`MergeCustomers`) rather than collide with the identity.
 
 ### Slice 4 — Sending (email)
 
@@ -529,6 +575,8 @@ What it added beyond the list above:
       `QUEUE_CONNECTION=database`); the test stack stays `sync`.
 - [ ] Sending blocked while a recipient lacks an address, `{deadline}` is used
       without a deadline, or the firm has no email address.
+- [ ] New people on the invitation become customers (name, address, email
+      identity), folding into an unnamed customer who already holds the email.
 - [ ] One job per recipient: token, rendered content, sent from the firm's
       primary email address through the inbox core as an email on its own
       thread, so it lands in the conversation without moving it (decision 6).

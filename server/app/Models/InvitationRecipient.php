@@ -13,6 +13,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * One customer at one address on one invitation. The address is a snapshot
  * for this invitation; the customer's own record is never changed through it.
+ *
+ * On a draft, a new person is not a customer yet: customer_id is null and
+ * name/email hold what the customer will be created from when the
+ * invitation is sent (see the migration adding them).
  */
 class InvitationRecipient extends Model
 {
@@ -27,6 +31,8 @@ class InvitationRecipient extends Model
         'invitation_id',
         'customer_id',
         'identity_id',
+        'name',
+        'email',
         'address',
         'token_hash',
         'token',

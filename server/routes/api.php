@@ -72,6 +72,20 @@ Route::middleware('auth:sanctum')->group(function () {
     // for the module.
     Route::middleware('module:invitations')->group(function () {
         Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
+        Route::get('invitations/options', [InvitationController::class, 'options'])->name('invitations.options');
+        Route::post('invitations', [InvitationController::class, 'store'])->name('invitations.store');
+        // Computes from the form as sent, saved or not; a saved draft passes
+        // its id in the body for its timezone.
+        Route::post('invitations/preview', [InvitationController::class, 'preview'])->name('invitations.preview');
+        Route::get('invitations/{invitation}', [InvitationController::class, 'show'])
+            ->whereNumber('invitation')
+            ->name('invitations.show');
+        Route::put('invitations/{invitation}', [InvitationController::class, 'update'])
+            ->whereNumber('invitation')
+            ->name('invitations.update');
+        Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])
+            ->whereNumber('invitation')
+            ->name('invitations.destroy');
     });
 
     Route::apiResource('customers', CustomerController::class)->except(['create', 'edit']);

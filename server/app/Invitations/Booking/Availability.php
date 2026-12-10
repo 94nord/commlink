@@ -21,8 +21,14 @@ class Availability
      */
     public function for(BookingSchedule $schedule, CarbonImmutable $notBefore, ?int $ignoreBookingId = null): FreeTimes
     {
-        $rules = $schedule->rules();
+        return $this->forRules($schedule->rules(), $notBefore, $ignoreBookingId);
+    }
 
+    /**
+     * The same for rules that need not be saved — a draft being edited.
+     */
+    public function forRules(ScheduleRules $rules, CarbonImmutable $notBefore, ?int $ignoreBookingId = null): FreeTimes
+    {
         return $this->calculator->freeTimes($rules, $this->busy($rules, $ignoreBookingId), $notBefore);
     }
 

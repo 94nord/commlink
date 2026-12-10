@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -62,6 +63,14 @@ class Invitation extends Model
     public function recipients(): HasMany
     {
         return $this->hasMany(InvitationRecipient::class);
+    }
+
+    /**
+     * Every booking on the invitation, cancelled ones included.
+     */
+    public function bookings(): HasManyThrough
+    {
+        return $this->hasManyThrough(Booking::class, BookingSchedule::class);
     }
 
     public function bookingSchedule(): HasOne

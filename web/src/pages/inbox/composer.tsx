@@ -12,6 +12,8 @@ import { useTranslation } from 'react-i18next';
 export interface ComposerHandle {
     getHTML: () => string;
     getText: () => string;
+    /** Insert plain text at the cursor, e.g. a `{navn}` placeholder. */
+    insertText: (text: string) => void;
 }
 
 /**
@@ -46,8 +48,14 @@ const Composer = forwardRef<
          * remount with a new `key` rather than expect a live update.
          */
         content?: Content;
-        onSubmit: () => void;
+        /**
+         * Enter sends. Left out, Enter is an ordinary new paragraph — for a
+         * body that is written, not sent from the keyboard (an invitation).
+         */
+        onSubmit?: () => void;
         onEmptyChange: (empty: boolean) => void;
+        /** Every change, as HTML — for a parent that keeps the body in state. */
+        onChange?: (html: string) => void;
         /**
          * A subject line for the message, when it is starting an exchange
          * that needs naming. Inside this box rather than above it because it
@@ -55,7 +63,7 @@ const Composer = forwardRef<
          */
         subject?: { value: string; placeholder: string; label: string; onChange: (value: string) => void };
     }
->(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, onSubmit, onEmptyChange, subject }, ref) => {
+>(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, onSubmit, onEmptyChange, onChange, subject }, ref) => {
     const { t } = useTranslation('inbox');
 
     // StarterKit reads `undefined` as "on with defaults" and `false` as
@@ -99,7 +107,7 @@ const Composer = forwardRef<
         editorProps: {
             attributes: { role: 'textbox', 'aria-label': ariaLabel },
             handleKeyDown: (_view, event) => {
-                if (event.key !== 'Enter' || !editor) return false;
+                if (event.key !== 'Enter' || !editor || !onSubmit) return false;
 
                 if (event.shiftKey || event.altKey) {
                     editor.chain().focus().setHardBreak().run();
@@ -111,12 +119,18 @@ const Composer = forwardRef<
                 return true;
             },
         },
-        onUpdate: ({ editor }) => onEmptyChange(editor.isEmpty),
+        onUpdate: ({ editor }) => {
+            onEmptyChange(editor.isEmpty);
+            onChange?.(editor.getHTML());
+        },
     });
 
     useImperativeHandle(ref, () => ({
         getHTML: () => editor?.getHTML() ?? '',
         getText: () => editor?.getText() ?? '',
+        insertText: (text: string) => {
+            editor?.chain().focus().insertContent(text).run();
+        },
     }));
 
     // `editable` in the useEditor options only applies at construction —
