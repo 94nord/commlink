@@ -24,6 +24,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatLongDay, formatTime } from '@/pages/invitations/format';
 import { Link, useNavigate } from 'react-router-dom';
 
 type ConversationQueryKey = readonly ['conversations', number, number | null, number | null, number | null];
@@ -773,8 +774,30 @@ function MessageListSkeleton() {
 }
 
 function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subject: string | null; onMediaLoad: () => void }) {
-    const { t } = useTranslation('inbox');
+    const { t, i18n } = useTranslation('inbox');
     const outbound = message.direction === 'outbound';
+
+    // Nobody wrote this: it is what a recipient did on their booking page,
+    // said as a line between the messages rather than as one of them.
+    if (message.bookingNotice) {
+        const notice = message.bookingNotice;
+        return (
+            <li className="flex justify-center">
+                <p className="flex max-w-[90%] items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-neutral-600 dark:text-neutral-400">
+                    <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span>
+                        {t(`booking_notice_${notice.kind}`, {
+                            day: formatLongDay(notice.startsAt, notice.timezone, i18n.language),
+                            time: formatTime(notice.startsAt, notice.timezone, i18n.language),
+                            title: notice.invitationTitle,
+                        })}
+                    </span>
+                    <span className="text-neutral-400">· {formatTimestamp(message.sentAt)}</span>
+                </p>
+            </li>
+        );
+    }
+
     const images = message.attachments.filter((attachment) => attachment.contentType.startsWith('image/'));
     const files = message.attachments.filter((attachment) => !attachment.contentType.startsWith('image/'));
 

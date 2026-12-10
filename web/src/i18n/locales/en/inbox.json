@@ -110,5 +110,8 @@
     "waiting_hours_minutes": "waiting {{hours}} h {{minutes}} min",
     "waiting_days_one": "waiting 1 day",
     "waiting_days_other": "waiting {{count}} days",
-    "invitation_chip": "Invitation: {{title}}"
+    "invitation_chip": "Invitation: {{title}}",
+    "booking_notice_created": "Booked {{day}} at {{time}} · {{title}}",
+    "booking_notice_changed": "Moved their time to {{day}} at {{time}} · {{title}}",
+    "booking_notice_cancelled": "Cancelled their time {{day}} at {{time}} · {{title}}"
 }

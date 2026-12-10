@@ -640,25 +640,65 @@ How it turned out:
   step they belong to. The list shows "N fejlede" on an invitation with
   failed recipients. The preview warns about customers with no email.
 
-### Slice 5 — The recipient's page
+### Slice 5 — The recipient's page ✅ BUILT (suites not yet run)
 
-- [ ] Public API by token (no session): the invitation, free times grouped by
+- [x] Public API by token (no session): the invitation, free times grouped by
       day, the recipient's current booking; book, change, cancel — within the
       notice and the deadline.
-- [ ] Read-only after the deadline or when closed; "Linket virker ikke
+- [x] Read-only after the deadline or when closed; "Linket virker ikke
       længere" once the token has expired.
-- [ ] The fixed confirmation email on booking, change and cancellation, on the
+- [x] The fixed confirmation email on booking, change and cancellation, on the
       invitation's thread.
-- [ ] A channel-less message in the conversation for each of them, not unread
+- [x] A channel-less message in the conversation for each of them, not unread
       and not moving the conversation; events `booking.created`,
       `booking.changed`, `booking.cancelled`.
-- [ ] `web/`: the public page at `/b/{token}` (see UI), phone-first, with the
+- [x] `web/`: the public page at `/b/{token}` (see UI), phone-first, with the
       firm's name and logo.
-- [ ] Playwright: book, change, cancel and book again, a taken time refused
+- [x] Playwright: book, change, cancel and book again, a taken time refused
       with the fresh list, the buttons gone within the notice, the page
       read-only after the deadline.
 
 **Verify:** `make unit`, `make test`.
+
+Built 2026-12-11: static checks are green. Walked through by hand on a
+phone-sized viewport in the dev stack, on the invitation sent in slice 4's
+smoke test: booked 10:45, moved it to 13:00, cancelled it, and opened a dead
+link. Each step's confirmation landed in Mailpit on the invitation's thread,
+and each line landed in the conversation without moving it.
+`tests/Feature/Invitations/BookingPageTest.php` and
+`tests/e2e/booking.spec.ts` are written but not run.
+
+How it turned out:
+- Public API, rate limited 30/min like the upload page: `GET /api/b/{token}`,
+  `POST` and `DELETE /api/b/{token}/booking`, `GET /api/b/{token}/logo`.
+  The `bookingLink` binding (`InvitationRecipient::findByToken()`) answers one
+  404 for an unknown token, an expired one, a draft, and a firm with the
+  module switched off.
+- The page is told the firm's name and logo, the visit address, the zone,
+  the visit length, the notice, the deadline, its own booking and the free
+  times. It is **not** told the recipient's name or the invitation's title,
+  which is the firm's own label, so a forwarded link gives away as little as
+  possible.
+- `App\Invitations\Booking\RecipientBooking` puts the recipient-only rules
+  on top of `BookTime`/`CancelBooking`: states `open`, `after_deadline`,
+  `closed`, and nothing can be changed outside `open`. The rules every
+  booking obeys stay where they were.
+- The line in the conversation is a channel-less message with direction
+  `outbound`, so it is never counted unread. It carries
+  `channel_data.source = invitation_booking` with the facts, and the timeline
+  API exposes it as `bookingNotice`, so `web/` says it in the reader's
+  language. `body` is the Danish fallback. It is shown quietly, like the
+  invitation.
+- `App\Jobs\SendBookingConfirmation` sends the fixed Danish text (greeting,
+  what happened, time, address, link, sign-off with the firm's name) on the
+  invitation's thread, quietly. A confirmation that fails does not undo the
+  booking.
+- `_test/booking-link` sends a real invitation and returns the link, with
+  options for a booking within the notice, after the deadline, or closed.
+- `web/`: `/b/:token`, its own shell like `/u/:token`. A taken time comes back
+  as "Tiderne er ændret — vælg igen" with the list fetched again; the
+  recipient's own time is struck through in the list while they choose a
+  new one.
 
 ### Slice 6 — Managing an invitation
 

@@ -29,3 +29,13 @@ export function formatLocalDeadline(local: string, language: string): string {
         new Date(`${local}:00Z`),
     );
 }
+
+/** "10.00" — the clock time of an ISO instant in `timeZone`. */
+export function formatTime(iso: string, timeZone: string, language: string): string {
+    return new Intl.DateTimeFormat(locale(language), { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(iso));
+}
+
+/** "tirsdag 12. januar" — the long date of an ISO instant in `timeZone`. */
+export function formatLongDay(iso: string, timeZone: string, language: string): string {
+    return new Intl.DateTimeFormat(locale(language), { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(new Date(iso));
+}

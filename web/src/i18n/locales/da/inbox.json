@@ -110,5 +110,8 @@
     "waiting_hours_minutes": "venter {{hours}} t {{minutes}} min",
     "waiting_days_one": "venter 1 dag",
     "waiting_days_other": "venter {{count}} dage",
-    "invitation_chip": "Invitation: {{title}}"
+    "invitation_chip": "Invitation: {{title}}",
+    "booking_notice_created": "Bookede {{day}} kl. {{time}} · {{title}}",
+    "booking_notice_changed": "Flyttede sin tid til {{day}} kl. {{time}} · {{title}}",
+    "booking_notice_cancelled": "Aflyste sin tid {{day}} kl. {{time}} · {{title}}"
 }

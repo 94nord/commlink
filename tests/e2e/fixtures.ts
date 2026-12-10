@@ -88,3 +88,20 @@ export async function seedUploadLink(request: APIRequestContext): Promise<string
 
     return (await response.json()).token;
 }
+
+/**
+ * Send an invitation with one recipient and return their booking link's
+ * token. Two free times, ten days out, 10:00 and 11:00. The options set up
+ * the page's other states — see `_test/booking-link`.
+ */
+export async function seedBookingLink(
+    request: APIRequestContext,
+    options: { book_first?: boolean; then_notice_hours?: number; deadline_passed?: boolean; closed?: boolean } = {},
+): Promise<string> {
+    const response = await request.post(`${API_BASE_URL}/_test/booking-link`, { data: options });
+    if (!response.ok()) {
+        throw new Error(`/_test/booking-link failed: ${response.status()}`);
+    }
+
+    return (await response.json()).token;
+}

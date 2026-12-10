@@ -41,6 +41,12 @@ export interface MessageItem {
     sentAt: string;
     author: { id: number; name: string } | null;
     attachments: MessageAttachment[];
+    /**
+     * Set when this is not a message anybody sent but a recipient booking,
+     * changing or cancelling through their invitation link — shown as a line
+     * in the timeline.
+     */
+    bookingNotice: { kind: 'created' | 'changed' | 'cancelled'; invitationTitle: string; startsAt: string; timezone: string } | null;
     /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
     invitation: { id: number; title: string } | null;
 }

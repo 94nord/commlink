@@ -13,6 +13,7 @@ use App\Inbox\Sms\Transport\LogSmsTransport;
 use App\Inbox\Sms\Transport\SmsTransport;
 use App\Invitations\Actions\BookingAction;
 use App\Invitations\Actions\InvitationActionRegistry;
+use App\Models\InvitationRecipient;
 use App\Models\UploadLink;
 use App\Support\FrontendUrl;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -81,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
         // expired and used-up all answer the same 404 on purpose: telling
         // them apart would turn this into a way to test tokens for validity.
         Route::bind('uploadLink', fn (string $token) => UploadLink::findUsable($token) ?? abort(404));
+        Route::bind('bookingLink', fn (string $token) => InvitationRecipient::findByToken($token) ?? abort(404));
 
         ResetPassword::createUrlUsing(
             fn ($notifiable, string $token) => FrontendUrl::to("/reset-password/{$token}")

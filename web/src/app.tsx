@@ -3,6 +3,7 @@ import { RequireAdmin, RequireAuth, RequireModule } from '@/auth/RequireAuth';
 import ForgotPassword from '@/pages/auth/forgot-password';
 import Login from '@/pages/auth/login';
 import ResetPassword from '@/pages/auth/reset-password';
+import BookingPage from '@/pages/booking/page';
 import CorporationEdit from '@/pages/corporation/edit';
 import CustomersIndex from '@/pages/customers/index';
 import CustomersShow from '@/pages/customers/show';
@@ -26,6 +27,9 @@ export function App() {
                 {/* The customer's photo upload page. No account behind it —
                     the token in the URL is the whole authority. */}
                 <Route path="/u/:token" element={<UploadPhotos />} />
+                {/* A recipient's booking page, behind their invitation link
+                    — the same kind of door as the upload page. */}
+                <Route path="/b/:token" element={<BookingPage />} />
 
                 <Route element={<RequireAuth />}>
                     <Route path="/" element={<Navigate to="/inbox" replace />} />

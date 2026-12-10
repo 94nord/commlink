@@ -669,6 +669,15 @@ class ConversationController extends Controller
                 'byteSize' => $attachment->byte_size,
                 'url' => "/api/attachments/{$attachment->id}",
             ])->all(),
+            // A recipient booking, changing or cancelling through their
+            // invitation link: a line in the timeline, not a message anybody
+            // sent. The facts, so the client can say it in its own language.
+            'bookingNotice' => ($message->channel_data['source'] ?? null) === 'invitation_booking' ? [
+                'kind' => $message->channel_data['kind'],
+                'invitationTitle' => $message->channel_data['invitation_title'],
+                'startsAt' => $message->channel_data['starts_at'],
+                'timezone' => $message->channel_data['timezone'],
+            ] : null,
             // The invitation this message delivered, for the chip on it in
             // the timeline. Null on every ordinary message.
             'invitation' => $message->invitationRecipient?->invitation === null ? null : [

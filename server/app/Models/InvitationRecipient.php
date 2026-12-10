@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\InvitationRecipientStatus;
+use App\Enums\InvitationStatus;
+use App\Enums\Module;
 use App\Models\Concerns\StoresDatesInUtc;
 use Database\Factories\InvitationRecipientFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -97,6 +99,24 @@ class InvitationRecipient extends Model
     public static function hash(string $token): string
     {
         return UploadLink::hash($token);
+    }
+
+    /**
+     * The recipient this link belongs to, if it still opens anything: not
+     * expired, on an invitation that went out, at a firm that still has
+     * invitations switched on. Everything else is the same "nobody" — a
+     * page cannot tell an unknown link from an old one, and should not.
+     */
+    public static function findByToken(string $token): ?self
+    {
+        $recipient = static::query()
+            ->where('token_hash', static::hash($token))
+            ->where('token_expires_at', '>', now())
+            ->whereHas('invitation', fn ($query) => $query->where('status', '!=', InvitationStatus::Draft))
+            ->with(['invitation.corporation', 'invitation.bookingSchedule'])
+            ->first();
+
+        return $recipient?->invitation->corporation->hasModule(Module::Invitations) ? $recipient : null;
     }
 
     public function bookings(): HasMany

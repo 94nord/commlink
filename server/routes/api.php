@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\MobileTokenController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\BookingPageController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationMessageController;
 use App\Http\Controllers\ConversationNoteController;
@@ -36,6 +37,17 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('throttle:20,1')->group(function () {
     Route::get('uploads/{uploadLink}', [PhotoUploadController::class, 'show'])->name('uploads.show');
     Route::post('uploads/{uploadLink}', [PhotoUploadController::class, 'store'])->name('uploads.store');
+});
+
+// A recipient's booking page (docs/invitations-plan.md, slice 5): the same
+// kind of door as an upload link — the token is the authority, so the routes
+// are rate limited, and an unknown, expired or switched-off link is one 404
+// (the binding in AppServiceProvider).
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('b/{bookingLink}', [BookingPageController::class, 'show'])->name('booking-page.show');
+    Route::post('b/{bookingLink}/booking', [BookingPageController::class, 'book'])->name('booking-page.book');
+    Route::delete('b/{bookingLink}/booking', [BookingPageController::class, 'cancel'])->name('booking-page.cancel');
+    Route::get('b/{bookingLink}/logo', [BookingPageController::class, 'logo'])->name('booking-page.logo');
 });
 
 Route::post('login', [AuthenticatedSessionController::class, 'store'])->name('login');

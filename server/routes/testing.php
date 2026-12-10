@@ -3,16 +3,22 @@
 use App\Enums\AddressType;
 use App\Enums\Channel;
 use App\Enums\CustomerKind;
+use App\Enums\InvitationStatus;
 use App\Enums\Module;
 use App\Inbox\Actions\IngestInboundMessage;
 use App\Inbox\ChannelRegistry;
+use App\Invitations\Booking\RecipientBooking;
+use App\Invitations\Drafts\SaveDraft;
+use App\Invitations\Sending\SendInvitation;
 use App\Models\Conversation;
 use App\Models\Corporation;
 use App\Models\CorporationAddress;
 use App\Models\UploadLink;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /*
 |--------------------------------------------------------------------------
@@ -243,4 +249,69 @@ Route::post('_test/upload-link', function () {
     ]);
 
     return response()->json(['token' => $token]);
+});
+
+/**
+ * Send an invitation with one recipient and return their booking link — the
+ * real draft, send and (optionally) booking paths, run as the firm's first
+ * user, since the Playwright API context carries no session.
+ *
+ * One visit day ten days out, 10:00–12:00 local, one-hour visits: two times.
+ * `book_first` books the first time; `then_notice_hours` then raises the
+ * notice, which is how a booking ends up "within the notice";
+ * `deadline_passed` and `closed` make the page read-only.
+ */
+Route::post('_test/booking-link', function (Request $request) {
+    $validated = $request->validate([
+        'book_first' => ['boolean'],
+        'then_notice_hours' => ['nullable', 'integer'],
+        'deadline_passed' => ['boolean'],
+        'closed' => ['boolean'],
+    ]);
+
+    $corporation = Corporation::firstOrFail();
+    $user = $corporation->users()->firstOrFail();
+    $staff = $corporation->staff()->firstOrFail();
+    $day = CarbonImmutable::now($corporation->timezone)->addDays(10)->format('Y-m-d');
+
+    $invitation = app(SaveDraft::class)->handle($corporation, null, [
+        'title' => 'E2E booking',
+        'action' => 'booking',
+        'subject' => 'Inspection of {adresse}',
+        'body_html' => '<p>Dear {navn}</p><p>{link}</p>',
+        'deadline' => null,
+        'schedule' => [
+            'visit_minutes' => 60,
+            'gap_minutes' => 0,
+            'rounding_minutes' => 60,
+            'notice_hours' => 0,
+            'staff_ids' => [$staff->id],
+            'days' => [['date' => $day, 'starts_at' => '10:00', 'ends_at' => '12:00', 'staff_id' => null]],
+            'breaks' => [],
+        ],
+        'recipients' => [[
+            'customer_id' => null,
+            'email' => 'booking-'.Str::lower(Str::random(8)).'@example.com',
+            'name' => 'Bo Booker',
+            'address' => 'Vestergade 4, 2. tv',
+        ]],
+    ], $user);
+
+    app(SendInvitation::class)->handle($invitation, $user);
+    $recipient = $invitation->recipients()->firstOrFail();
+
+    if ($validated['book_first'] ?? false) {
+        app(RecipientBooking::class)->book($recipient, CarbonImmutable::parse("{$day} 10:00", $corporation->timezone));
+    }
+    if (isset($validated['then_notice_hours'])) {
+        $invitation->bookingSchedule->update(['notice_hours' => $validated['then_notice_hours']]);
+    }
+    if ($validated['deadline_passed'] ?? false) {
+        $invitation->update(['deadline_at' => now()->subMinute()]);
+    }
+    if ($validated['closed'] ?? false) {
+        $invitation->update(['status' => InvitationStatus::Closed, 'closed_at' => now()]);
+    }
+
+    return response()->json(['token' => $recipient->fresh()->token]);
 });

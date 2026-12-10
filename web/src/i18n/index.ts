@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import authDa from './locales/da/auth.json';
+import bookingDa from './locales/da/booking.json';
 import commonDa from './locales/da/common.json';
 import corporationDa from './locales/da/corporation.json';
 import customersDa from './locales/da/customers.json';
@@ -13,6 +14,7 @@ import staffDa from './locales/da/staff.json';
 import uploadsDa from './locales/da/uploads.json';
 
 import authEn from './locales/en/auth.json';
+import bookingEn from './locales/en/booking.json';
 import commonEn from './locales/en/common.json';
 import corporationEn from './locales/en/corporation.json';
 import customersEn from './locales/en/customers.json';
@@ -53,6 +55,7 @@ i18n.use(initReactI18next).init({
             corporation: corporationDa,
             settings: settingsDa,
             uploads: uploadsDa,
+            booking: bookingDa,
         },
         en: {
             common: commonEn,
@@ -65,11 +68,12 @@ i18n.use(initReactI18next).init({
             corporation: corporationEn,
             settings: settingsEn,
             uploads: uploadsEn,
+            booking: bookingEn,
         },
     },
     lng: getStoredLanguage(),
     fallbackLng: 'da',
-    ns: ['common', 'nav', 'auth', 'inbox', 'customers', 'invitations', 'staff', 'corporation', 'settings', 'uploads'],
+    ns: ['common', 'nav', 'auth', 'inbox', 'customers', 'invitations', 'staff', 'corporation', 'settings', 'uploads', 'booking'],
     defaultNS: 'common',
     interpolation: { escapeValue: false }, // React already escapes.
 });
