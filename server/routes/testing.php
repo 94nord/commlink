@@ -256,7 +256,12 @@ Route::post('_test/upload-link', function () {
  * real draft, send and (optionally) booking paths, run as the firm's first
  * user, since the Playwright API context carries no session.
  *
- * One visit day ten days out, 10:00–12:00 local, one-hour visits: two times.
+ * One visit day, 10:00–12:00 local, one-hour visits: two times. Each link
+ * gets a day of its own — ten days out plus one per invitation already
+ * there — because the suite shares one inspector and one database, and a
+ * time one test booked would otherwise be gone for the next.
+ * `same_day_as_last` puts it on the previous link's day instead, for a test
+ * where two recipients compete for one time.
  * `book_first` books the first time; `then_notice_hours` then raises the
  * notice, which is how a booking ends up "within the notice";
  * `deadline_passed` and `closed` make the page read-only.
@@ -267,12 +272,15 @@ Route::post('_test/booking-link', function (Request $request) {
         'then_notice_hours' => ['nullable', 'integer'],
         'deadline_passed' => ['boolean'],
         'closed' => ['boolean'],
+        'same_day_as_last' => ['boolean'],
     ]);
 
     $corporation = Corporation::firstOrFail();
     $user = $corporation->users()->firstOrFail();
     $staff = $corporation->staff()->firstOrFail();
-    $day = CarbonImmutable::now($corporation->timezone)->addDays(10)->format('Y-m-d');
+    $day = CarbonImmutable::now($corporation->timezone)
+        ->addDays(10 + $corporation->invitations()->count() - (($validated['same_day_as_last'] ?? false) ? 1 : 0))
+        ->format('Y-m-d');
 
     $invitation = app(SaveDraft::class)->handle($corporation, null, [
         'title' => 'E2E booking',

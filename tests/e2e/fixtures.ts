@@ -91,16 +91,18 @@ export async function seedUploadLink(request: APIRequestContext): Promise<string
 
 /**
  * Send an invitation with one recipient and return their booking link's
- * token. Two free times, ten days out, 10:00 and 11:00. The options set up
+ * token. Two free times, 10:00 and 11:00, on a day of its own (the suite
+ * shares one inspector and one database). The options set up
  * the page's other states — see `_test/booking-link`.
  */
 export async function seedBookingLink(
     request: APIRequestContext,
-    options: { book_first?: boolean; then_notice_hours?: number; deadline_passed?: boolean; closed?: boolean } = {},
+    options: { book_first?: boolean; then_notice_hours?: number; deadline_passed?: boolean; closed?: boolean; same_day_as_last?: boolean } = {},
 ): Promise<string> {
-    const response = await request.post(`${API_BASE_URL}/_test/booking-link`, { data: options });
+    // Asks for JSON, so a refused send says why instead of redirecting.
+    const response = await request.post(`${API_BASE_URL}/_test/booking-link`, { data: options, headers: { Accept: 'application/json' } });
     if (!response.ok()) {
-        throw new Error(`/_test/booking-link failed: ${response.status()}`);
+        throw new Error(`/_test/booking-link failed: ${response.status()} ${await response.text()}`);
     }
 
     return (await response.json()).token;

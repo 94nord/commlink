@@ -16,8 +16,9 @@ test.describe('the invitations module', () => {
     test('is hidden from a firm that is not switched on', async ({ page }) => {
         await page.goto('/inbox');
 
-        // The sidebar's link — the breadcrumb says "Inbox" too.
-        await expect(page.locator('a[href="/inbox"]')).toBeVisible();
+        // The sidebar's link — the breadcrumb says "Inbox" too, and the logo
+        // links to /inbox as well.
+        await expect(page.locator('a[href="/inbox"]').filter({ hasText: 'Inbox' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Invitations' })).toBeHidden();
 
         // A typed-in URL lands back in the inbox rather than on a dead page.
@@ -25,7 +26,7 @@ test.describe('the invitations module', () => {
         await page.waitForURL(/\/inbox/);
     });
 
-    test('shows the menu item and an empty active list once switched on', async ({ page, request }) => {
+    test('shows the menu item and the active list once switched on', async ({ page, request }) => {
         await setModule(request, 'invitations', true);
 
         await page.goto('/inbox');
@@ -33,7 +34,9 @@ test.describe('the invitations module', () => {
         await page.waitForURL(/\/invitations$/);
 
         await expect(page.getByRole('heading', { name: 'Invitations' })).toBeVisible();
-        await expect(page.getByText('No active invitations.')).toBeVisible();
+        // Other suites send invitations into the same database, so the list
+        // is not necessarily empty — only that it is there.
+        await expect(page.getByRole('tab', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
     });
 
     test('disappears again when switched off', async ({ page, request }) => {
@@ -42,8 +45,9 @@ test.describe('the invitations module', () => {
 
         await page.goto('/inbox');
 
-        // The sidebar's link — the breadcrumb says "Inbox" too.
-        await expect(page.locator('a[href="/inbox"]')).toBeVisible();
+        // The sidebar's link — the breadcrumb says "Inbox" too, and the logo
+        // links to /inbox as well.
+        await expect(page.locator('a[href="/inbox"]').filter({ hasText: 'Inbox' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Invitations' })).toBeHidden();
     });
 });
@@ -142,7 +146,8 @@ test.describe('drafting an invitation', () => {
         await page.getByRole('tab', { name: 'Open' }).click();
         await page.getByRole('link', { name: /Sara Send/ }).click();
         await expect(page.getByText('Invitation: E2E send')).toBeVisible();
-        await expect(page.getByText('Please book a time.')).toBeVisible();
+        // In the bubble, not the list's preview of it.
+        await expect(page.locator('.rich-body').filter({ hasText: 'Please book a time.' })).toBeVisible();
     });
 
     test('marks pasted rows that are duplicates or incomplete', async ({ page }) => {

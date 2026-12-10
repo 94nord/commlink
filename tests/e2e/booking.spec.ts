@@ -48,7 +48,7 @@ test.describe('booking page', () => {
 
     test('refuses a time taken meanwhile and shows the fresh list', async ({ page, request }) => {
         const token = await seedBookingLink(request);
-        const other = await seedBookingLink(request);
+        const other = await seedBookingLink(request, { same_day_as_last: true });
         await page.goto(`/b/${token}`);
         await page.getByRole('button', { name: '10:00' }).click();
 
