@@ -10,6 +10,7 @@ import CustomersShow from '@/pages/customers/show';
 import InboxIndex from '@/pages/inbox/index';
 import InvitationForm from '@/pages/invitations/form';
 import InvitationsIndex from '@/pages/invitations/index';
+import InvitationShow from '@/pages/invitations/show';
 import Appearance from '@/pages/settings/appearance';
 import LanguageSettings from '@/pages/settings/language';
 import PasswordSettings from '@/pages/settings/password';
@@ -43,6 +44,7 @@ export function App() {
                         <Route path="/invitations" element={<InvitationsIndex />} />
                         <Route path="/invitations/new" element={<InvitationForm />} />
                         <Route path="/invitations/:id/edit" element={<InvitationForm />} />
+                        <Route path="/invitations/:id" element={<InvitationShow />} />
                     </Route>
                     <Route path="/customers" element={<CustomersIndex />} />
                     <Route path="/customers/:id" element={<CustomersShow />} />

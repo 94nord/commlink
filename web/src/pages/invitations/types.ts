@@ -116,3 +116,33 @@ export function emptyDraft(): Draft {
         recipients: [],
     };
 }
+
+/** Where one recipient's email stands. `removed`: taken off after sending. */
+export type RecipientSendStatus = 'pending' | 'sent' | 'failed' | 'removed';
+
+/** Read from their bookings: a live one, only cancelled ones, or none. */
+export type BookingState = 'booked' | 'not_answered' | 'cancelled';
+
+export interface InvitationRecipientDetail {
+    id: number;
+    customer_id: number | null;
+    /** Null once the customer has been erased. */
+    name: string | null;
+    email: string | null;
+    address: string | null;
+    status: RecipientSendStatus;
+    failure: string | null;
+    booking_state: BookingState;
+    /** Times are ISO 8601 with the invitation zone's offset. */
+    booking: { starts_at: string; ends_at: string; staff: string | null } | null;
+    conversation_id: number | null;
+}
+
+/** A sent (or closed) invitation, as its own page reads it. */
+export interface InvitationDetail extends Omit<SavedInvitation, 'recipients'> {
+    sent_at: string | null;
+    closed_at: string | null;
+    /** Null on a draft. Removed recipients are not counted. */
+    counts: { recipients: number; booked: number; not_answered: number; cancelled: number; failed: number; free: number } | null;
+    recipients: InvitationRecipientDetail[];
+}

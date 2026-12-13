@@ -35,6 +35,7 @@ class Invitation extends Model
         'deadline_at',
         'sent_at',
         'closed_at',
+        'reopened_at',
     ];
 
     /**
@@ -47,6 +48,7 @@ class Invitation extends Model
             'deadline_at' => 'immutable_datetime',
             'sent_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            'reopened_at' => 'immutable_datetime',
         ];
     }
 

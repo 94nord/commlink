@@ -8,6 +8,9 @@ return [
     'staff_not_bookable' => 'That staff member cannot be booked on this invitation.',
     'no_schedule' => 'The invitation has no schedule.',
     'not_a_draft' => 'Only a draft can be changed or deleted here.',
+    'not_sent' => 'The invitation has not been sent yet.',
+    'closed_cannot_add' => 'The invitation is closed. Reopen it to add recipients.',
+    'recipient_row_invalid' => 'The row is missing something or is invalid.',
     'ends_before_start' => 'The end time must be after the start time.',
     'deadline_after_last_day' => 'The deadline cannot be after the last visit day.',
 
@@ -28,6 +31,8 @@ return [
     'line_created' => ':name booked :time.',
     'line_changed' => ':name moved their time to :time.',
     'line_cancelled' => ':name cancelled their time :time.',
+    'line_removed' => ':actor removed :name from the invitation ":title".',
+    'line_removed_booked' => ':actor removed :name from the invitation ":title", and the time :time is cancelled.',
     'confirmation_greeting' => 'Hi :name',
     'confirmation_created' => 'Thank you for booking. We will come :time.',
     'confirmation_changed' => 'Your time has been moved. We will now come :time.',

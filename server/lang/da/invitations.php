@@ -8,6 +8,9 @@ return [
     'staff_not_bookable' => 'Medarbejderen kan ikke bookes på denne invitation.',
     'no_schedule' => 'Invitationen har ingen tidsplan.',
     'not_a_draft' => 'Kun en kladde kan ændres eller slettes her.',
+    'not_sent' => 'Invitationen er ikke sendt endnu.',
+    'closed_cannot_add' => 'Invitationen er lukket. Genåbn den for at tilføje modtagere.',
+    'recipient_row_invalid' => 'Rækken mangler noget eller er ugyldig.',
     'ends_before_start' => 'Sluttidspunktet skal ligge efter starttidspunktet.',
     'deadline_after_last_day' => 'Svarfristen kan ikke ligge efter sidste besøgsdag.',
 
@@ -28,6 +31,8 @@ return [
     'line_created' => ':name bookede :time.',
     'line_changed' => ':name flyttede sin tid til :time.',
     'line_cancelled' => ':name aflyste sin tid :time.',
+    'line_removed' => ':actor fjernede :name fra invitationen ":title".',
+    'line_removed_booked' => ':actor fjernede :name fra invitationen ":title", og tiden :time er aflyst.',
     'confirmation_greeting' => 'Hej :name',
     'confirmation_created' => 'Tak for din booking. Vi kommer :time.',
     'confirmation_changed' => 'Din tid er flyttet. Vi kommer nu :time.',

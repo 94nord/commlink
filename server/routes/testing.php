@@ -321,5 +321,5 @@ Route::post('_test/booking-link', function (Request $request) {
         $invitation->update(['status' => InvitationStatus::Closed, 'closed_at' => now()]);
     }
 
-    return response()->json(['token' => $recipient->fresh()->token]);
+    return response()->json(['token' => $recipient->fresh()->token, 'invitation_id' => $invitation->id]);
 });

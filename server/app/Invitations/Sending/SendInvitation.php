@@ -10,6 +10,7 @@ use App\Enums\InvitationStatus;
 use App\Inbox\ChannelAvailability;
 use App\Invitations\Content\InvitationRenderer;
 use App\Jobs\SendInvitationToRecipient;
+use App\Models\Corporation;
 use App\Models\Customer;
 use App\Models\Identity;
 use App\Models\Invitation;
@@ -85,15 +86,7 @@ class SendInvitation
             throw ValidationException::withMessages(['invitation' => __('invitations.already_sent')]);
         }
 
-        $corporation = $invitation->corporation;
-
-        if ($this->availability->forCorporation($corporation, AddressType::Email) !== ChannelStatus::Active) {
-            throw ValidationException::withMessages([
-                'invitation' => $corporation->primaryAddress(AddressType::Email) === null
-                    ? __('invitations.no_email_address')
-                    : __('invitations.email_not_available'),
-            ]);
-        }
+        $this->refuseWithoutEmail($invitation->corporation);
 
         $errors = [];
         $recipients = $invitation->recipients;
@@ -102,17 +95,7 @@ class SendInvitation
             $errors['recipients'][] = __('invitations.no_recipients');
         }
 
-        $withoutAddress = $recipients->filter(fn (InvitationRecipient $r) => blank($r->address))->count();
-        if ($withoutAddress > 0) {
-            $errors['recipients'][] = trans_choice('invitations.recipients_missing_address', $withoutAddress, ['count' => $withoutAddress]);
-        }
-
-        $withoutEmail = $recipients->filter(fn (InvitationRecipient $r) => $r->customer_id !== null
-            && $r->identity_id === null
-            && $r->customer?->email === null)->count();
-        if ($withoutEmail > 0) {
-            $errors['recipients'][] = trans_choice('invitations.recipients_missing_email', $withoutEmail, ['count' => $withoutEmail]);
-        }
+        $errors = array_merge_recursive($errors, $this->recipientProblems($recipients));
 
         // A placeholder that cannot be filled would reach every recipient as
         // literal braces.
@@ -136,11 +119,53 @@ class SendInvitation
     }
 
     /**
+     * Sending needs a working email channel (decision 30). Also checked when
+     * recipients are added to an invitation already out.
+     */
+    public function refuseWithoutEmail(Corporation $corporation): void
+    {
+        if ($this->availability->forCorporation($corporation, AddressType::Email) !== ChannelStatus::Active) {
+            throw ValidationException::withMessages([
+                'invitation' => $corporation->primaryAddress(AddressType::Email) === null
+                    ? __('invitations.no_email_address')
+                    : __('invitations.email_not_available'),
+            ]);
+        }
+    }
+
+    /**
+     * Recipients nobody could send to: no visit address, or a customer from
+     * the list with no email.
+     *
+     * @param  iterable<InvitationRecipient>  $recipients
+     * @return array<string, list<string>>
+     */
+    public function recipientProblems(iterable $recipients): array
+    {
+        $recipients = collect($recipients);
+        $errors = [];
+
+        $withoutAddress = $recipients->filter(fn (InvitationRecipient $r) => blank($r->address))->count();
+        if ($withoutAddress > 0) {
+            $errors['recipients'][] = trans_choice('invitations.recipients_missing_address', $withoutAddress, ['count' => $withoutAddress]);
+        }
+
+        $withoutEmail = $recipients->filter(fn (InvitationRecipient $r) => $r->customer_id !== null
+            && $r->identity_id === null
+            && $r->customer?->email === null)->count();
+        if ($withoutEmail > 0) {
+            $errors['recipients'][] = trans_choice('invitations.recipients_missing_email', $withoutEmail, ['count' => $withoutEmail]);
+        }
+
+        return $errors;
+    }
+
+    /**
      * Every recipient leaves here as a named customer with the identity the
      * email goes to (decision 8). A new person is created now and not at
      * draft time, so a draft that is deleted leaves nothing behind.
      */
-    private function resolveCustomer(Invitation $invitation, InvitationRecipient $recipient): void
+    public function resolveCustomer(Invitation $invitation, InvitationRecipient $recipient): void
     {
         if ($recipient->customer_id !== null) {
             if ($recipient->identity_id === null) {

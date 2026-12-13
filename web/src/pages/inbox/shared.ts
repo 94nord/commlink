@@ -46,7 +46,15 @@ export interface MessageItem {
      * changing or cancelling through their invitation link — shown as a line
      * in the timeline.
      */
-    bookingNotice: { kind: 'created' | 'changed' | 'cancelled'; invitationTitle: string; startsAt: string; timezone: string } | null;
+    bookingNotice: {
+        kind: 'created' | 'changed' | 'cancelled' | 'removed' | 'removed_booked';
+        invitationTitle: string;
+        /** Null when there was no booking (a recipient removed before booking). */
+        startsAt: string | null;
+        timezone: string;
+        /** The user who did it; null when the recipient did it themselves. */
+        actor: string | null;
+    } | null;
     /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
     invitation: { id: number; title: string } | null;
 }

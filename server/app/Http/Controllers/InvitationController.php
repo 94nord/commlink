@@ -7,15 +7,20 @@ use App\Enums\InvitationRecipientStatus;
 use App\Enums\InvitationStatus;
 use App\Http\Requests\InvitationDraftRequest;
 use App\Invitations\Actions\BookingAction;
+use App\Invitations\Booking\Availability;
 use App\Invitations\Content\InvitationRenderer;
 use App\Invitations\Drafts\DraftPreview;
 use App\Invitations\Drafts\SaveDraft;
+use App\Invitations\Managing\AddRecipients;
+use App\Invitations\Managing\InvitationClosing;
+use App\Invitations\Managing\RemoveRecipient;
 use App\Invitations\Sending\SendInvitation;
 use App\Models\BookingScheduleBreak;
 use App\Models\BookingScheduleDay;
 use App\Models\Invitation;
 use App\Models\InvitationRecipient;
 use App\Support\EventRecorder;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,11 +31,15 @@ use Illuminate\Validation\ValidationException;
  * Invitationer — see docs/invitations-plan.md. Every route here sits behind
  * `module:invitations`.
  *
- * So far an invitation can be drafted, saved, previewed and deleted (slice
- * 3). A draft is saved whole: the form sends everything every time.
+ * A draft is drafted, saved, previewed, sent or deleted (slices 3–4); it is
+ * saved whole: the form sends everything every time. A sent invitation is
+ * managed from its own page (slice 6): closed, reopened, recipients added
+ * and removed.
  */
 class InvitationController extends Controller
 {
+    public function __construct(private readonly Availability $availability) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -41,7 +50,7 @@ class InvitationController extends Controller
             ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->with('bookingSchedule:id,invitation_id,timezone')
             ->withCount([
-                'recipients',
+                'recipients as recipients_count' => fn ($query) => $query->where('status', '!=', InvitationRecipientStatus::Removed),
                 'recipients as failed_count' => fn ($query) => $query->where('status', InvitationRecipientStatus::Failed),
                 'bookings as booked_count' => fn ($query) => $query->whereNull('bookings.cancelled_at'),
             ])
@@ -132,6 +141,55 @@ class InvitationController extends Controller
         return response()->json(['invitation' => $this->present($invitation->refresh())]);
     }
 
+    public function close(Request $request, int $invitation, InvitationClosing $closing): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+
+        $closing->close($invitation, $request->user());
+
+        return response()->json(['invitation' => $this->present($invitation->refresh())]);
+    }
+
+    public function reopen(Request $request, int $invitation, InvitationClosing $closing): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+
+        $closing->reopen($invitation, $request->user());
+
+        return response()->json(['invitation' => $this->present($invitation->refresh())]);
+    }
+
+    /**
+     * Recipients added after sending get the invitation at once. The rows
+     * are the form's: a customer from the list, or a new person.
+     */
+    public function addRecipients(Request $request, int $invitation, AddRecipients $add): JsonResponse
+    {
+        $corporation = $request->user()->corporation;
+        $invitation = $corporation->invitations()->findOrFail($invitation);
+
+        $validated = $request->validate([
+            'recipients' => ['required', 'array', 'min:1', 'max:1000'],
+            'recipients.*.customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')->where('corporation_id', $corporation->id)->whereNull('deleted_at')],
+            'recipients.*.email' => ['required_without:recipients.*.customer_id', 'nullable', 'string', 'email', 'max:255'],
+            'recipients.*.name' => ['required_without:recipients.*.customer_id', 'nullable', 'string', 'max:200'],
+            'recipients.*.address' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $result = $add->handle($invitation, $validated['recipients'], $request->user());
+
+        return response()->json($result + ['invitation' => $this->present($invitation->refresh())]);
+    }
+
+    public function removeRecipient(Request $request, int $invitation, int $recipient, RemoveRecipient $remove): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+
+        $remove->handle($invitation->recipients()->findOrFail($recipient), $request->user());
+
+        return response()->json(['invitation' => $this->present($invitation->refresh())]);
+    }
+
     /**
      * Only a draft can be deleted (decision 23); a sent invitation is closed.
      */
@@ -159,9 +217,17 @@ class InvitationController extends Controller
      */
     private function present(Invitation $invitation): array
     {
-        $invitation->load(['bookingSchedule.staff', 'bookingSchedule.days', 'bookingSchedule.breaks', 'recipients.customer']);
+        $invitation->load([
+            'bookingSchedule.staff',
+            'bookingSchedule.days',
+            'bookingSchedule.breaks',
+            'recipients' => fn ($query) => $query->withExists(['bookings as has_cancelled' => fn ($q) => $q->whereNotNull('cancelled_at')]),
+            'recipients.customer.conversation:id,customer_id',
+            'recipients.liveBooking.staff:id,name',
+        ]);
         $schedule = $invitation->bookingSchedule;
         $timezone = $schedule?->timezone ?? $invitation->corporation->timezone;
+        $active = $invitation->recipients->where('status', '!=', InvitationRecipientStatus::Removed);
 
         return [
             'id' => $invitation->id,
@@ -193,6 +259,19 @@ class InvitationController extends Controller
                     'staff_id' => $break->staff_id,
                 ])->values(),
             ],
+            'sent_at' => $invitation->sent_at?->toIso8601String(),
+            'closed_at' => $invitation->closed_at?->toIso8601String(),
+            // What the invitation page's header shows. Removed recipients
+            // are not counted; free times are what recipients can still
+            // book (decision 18).
+            'counts' => $invitation->status === InvitationStatus::Draft || $schedule === null ? null : [
+                'recipients' => $active->count(),
+                'booked' => $active->filter(fn (InvitationRecipient $r) => $this->bookingState($r) === 'booked')->count(),
+                'not_answered' => $active->filter(fn (InvitationRecipient $r) => $this->bookingState($r) === 'not_answered')->count(),
+                'cancelled' => $active->filter(fn (InvitationRecipient $r) => $this->bookingState($r) === 'cancelled')->count(),
+                'failed' => $active->where('status', InvitationRecipientStatus::Failed)->count(),
+                'free' => $this->availability->for($schedule, CarbonImmutable::now()->addHours($schedule->notice_hours))->count(),
+            ],
             'recipients' => $invitation->recipients->map(fn (InvitationRecipient $recipient) => [
                 'id' => $recipient->id,
                 'customer_id' => $recipient->customer_id,
@@ -201,8 +280,28 @@ class InvitationController extends Controller
                 'address' => $recipient->address,
                 'status' => $recipient->status,
                 'failure' => $recipient->failure,
+                'booking_state' => $this->bookingState($recipient),
+                'booking' => $recipient->liveBooking === null ? null : [
+                    'starts_at' => $recipient->liveBooking->starts_at->setTimezone($timezone)->toIso8601String(),
+                    'ends_at' => $recipient->liveBooking->ends_at->setTimezone($timezone)->toIso8601String(),
+                    'staff' => $recipient->liveBooking->staff?->name,
+                ],
+                'conversation_id' => $recipient->customer?->conversation?->id,
             ])->values(),
         ];
+    }
+
+    /**
+     * `booked` with a live booking, `cancelled` when every booking they had
+     * was cancelled, else `not_answered`.
+     */
+    private function bookingState(InvitationRecipient $recipient): string
+    {
+        return match (true) {
+            $recipient->liveBooking !== null => 'booked',
+            (bool) $recipient->has_cancelled => 'cancelled',
+            default => 'not_answered',
+        };
     }
 
     private function timezoneOf(Invitation $invitation, Request $request): string

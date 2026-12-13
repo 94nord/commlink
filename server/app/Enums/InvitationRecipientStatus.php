@@ -15,4 +15,11 @@ enum InvitationRecipientStatus: string
 
     /** Gave up after retrying; `failure` says why. */
     case Failed = 'failed';
+
+    /**
+     * Taken off the invitation after it went out. The row stays, so the
+     * email in their conversation keeps its chip and the history its name;
+     * the link stops working and a booking is cancelled.
+     */
+    case Removed = 'removed';
 }

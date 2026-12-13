@@ -700,23 +700,66 @@ How it turned out:
   recipient's own time is struck through in the list while they choose a
   new one.
 
-### Slice 6 — Managing an invitation
+### Slice 6 — Managing an invitation (first half ✅ BUILT, suites not yet run)
 
 - [ ] The detail page: header, counts, Kalender, Modtagere, Tidsplan,
-      Indhold (see UI).
+      Indhold (see UI). *Header, counts, Modtagere and Indhold are built;
+      Kalender and Tidsplan come with the second half.*
 - [ ] Calendar: book a recipient on a free time or at a custom time and
       length; move; move to another inspector; cancel — each with "Send
       besked til beboeren", ticked by default.
 - [ ] Edit the rules after sending, with the effect shown before saving and
       the out-of-window banner after.
-- [ ] Add and remove recipients after sending.
-- [ ] Close and reopen by hand; close on its own after the last visit day
+- [x] Add and remove recipients after sending.
+- [x] Close and reopen by hand; close on its own after the last visit day
       (scheduled).
-- [ ] Erasing a customer cancels their upcoming bookings and keeps past ones
+- [x] Erasing a customer cancels their upcoming bookings and keeps past ones
       without a name.
 - [ ] Events for every admin change, shown in the recipient's conversation.
+      *Done for removing a recipient; the calendar's changes come with it.*
 
 **Verify:** `make unit`, `make test`.
+
+Split in two (2026-12-11): this first half is the page and everything on it
+except the calendar and the editable schedule. Static checks are green;
+`tests/Feature/Invitations/ManageInvitationTest.php` and
+`tests/e2e/invitation-page.spec.ts` are written but not run, and it has not
+been walked through by hand.
+
+How the first half turned out:
+- **Removing a recipient marks the row `removed`** (decided 2026-12-11)
+  rather than deleting it: their link stops working, a live booking is
+  cancelled and its time freed, and the invitation email in their
+  conversation keeps its chip. Nothing is sent to them, since the link a
+  message would carry no longer opens. A removed recipient is not counted,
+  can be added again, and is skipped by a send job still queued for them.
+  The conversation gets a line ("Sebastian fjernede Ole Madsen fra
+  invitationen …") with the user as `actor`.
+- `App\Invitations\Booking\BookingLines` is the one writer of those lines
+  now, for the recipient's own changes (`RecipientBooking`) and the firm's.
+  `channel_data.actor` names the user; `starts_at` may be null.
+- **Adding recipients** (`App\Invitations\Managing\AddRecipients`) takes
+  the form's rows and resolves them with `RecipientRows`, with the
+  invitation's current recipients put in front so someone already on it at
+  the same address is a duplicate. Each new one is sent at once with the
+  content as it stands. A closed invitation refuses; reopen it first.
+  `SendInvitation` shares its email-channel check, its recipient checks and
+  `resolveCustomer()` for this.
+- **Closing** (`InvitationClosing`): by hand, and hourly by
+  `app:close-finished-invitations` once local midnight after the last visit
+  day has passed. Reopening stores `reopened_at`, and an invitation reopened
+  after its last day is not closed again by the schedule.
+- **Erasing a customer** (`EraseCustomerFromInvitations`, called from
+  `CustomerController::destroy()` whether or not the module is on): upcoming
+  live bookings are cancelled; past ones stay. The recipient rows lose the
+  customer link, the address, the name and email, and the token.
+- The invitation API adds `counts` (recipients, booked, not answered,
+  cancelled, failed, free) and per recipient `booking_state`, `booking`
+  (times and inspector) and `conversation_id`. "Ledige tider" counts what
+  recipients can still book, from now plus the notice.
+- `web/`: `/invitations/:id`, reached from the list and from the chip on
+  the invitation email in the inbox. Tilføj modtagere reuses the form's
+  recipient step in a dialog.
 
 ### Slice 7 — The inbox side panel
 

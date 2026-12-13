@@ -15,8 +15,8 @@ import { type InvitationListItem, type InvitationStatus } from './types';
 
 /**
  * Invitationer — docs/invitations-plan.md. Active (sent), drafts and closed
- * ones on their own tabs. A draft opens its form; a sent invitation gets its
- * own page in a later slice.
+ * ones on their own tabs. A draft opens its form; a sent or closed one its
+ * own page.
  */
 export default function InvitationsIndex() {
     const { t, i18n } = useTranslation('invitations');
@@ -89,13 +89,12 @@ export default function InvitationsIndex() {
 
                             return (
                                 <li key={invitation.id}>
-                                    {invitation.status === 'draft' ? (
-                                        <Link to={`/invitations/${invitation.id}/edit`} className="hover:bg-muted/50 block">
-                                            {row}
-                                        </Link>
-                                    ) : (
-                                        row
-                                    )}
+                                    <Link
+                                        to={invitation.status === 'draft' ? `/invitations/${invitation.id}/edit` : `/invitations/${invitation.id}`}
+                                        className="hover:bg-muted/50 block"
+                                    >
+                                        {row}
+                                    </Link>
                                 </li>
                             );
                         })}

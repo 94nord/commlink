@@ -112,6 +112,7 @@ class InvitationRecipient extends Model
         $recipient = static::query()
             ->where('token_hash', static::hash($token))
             ->where('token_expires_at', '>', now())
+            ->where('status', '!=', InvitationRecipientStatus::Removed)
             ->whereHas('invitation', fn ($query) => $query->where('status', '!=', InvitationStatus::Draft))
             ->with(['invitation.corporation', 'invitation.bookingSchedule'])
             ->first();

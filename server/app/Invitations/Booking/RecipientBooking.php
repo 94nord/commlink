@@ -3,9 +3,6 @@
 namespace App\Invitations\Booking;
 
 use App\Enums\InvitationStatus;
-use App\Enums\MessageDirection;
-use App\Inbox\Actions\OpenConversation;
-use App\Invitations\Content\DanishDates;
 use App\Jobs\SendBookingConfirmation;
 use App\Models\Booking;
 use App\Models\InvitationRecipient;
@@ -36,7 +33,7 @@ class RecipientBooking
     public function __construct(
         private readonly BookTime $bookTime,
         private readonly CancelBooking $cancelBooking,
-        private readonly OpenConversation $open,
+        private readonly BookingLines $lines,
     ) {}
 
     /**
@@ -69,7 +66,7 @@ class RecipientBooking
             $booking = $this->bookTime->asRecipient($recipient, $startsAt);
             $kind = $changing ? 'changed' : 'created';
 
-            $this->line($recipient, $kind, $booking->starts_at);
+            $this->lines->write($recipient, $kind, $booking->starts_at);
             SendBookingConfirmation::dispatch($recipient->id, $kind, $booking->starts_at->toIso8601String())->afterCommit();
 
             return $booking;
@@ -91,7 +88,7 @@ class RecipientBooking
 
             $booking = $this->cancelBooking->handle($booking);
 
-            $this->line($recipient, 'cancelled', $booking->starts_at);
+            $this->lines->write($recipient, 'cancelled', $booking->starts_at);
             SendBookingConfirmation::dispatch($recipient->id, 'cancelled', $booking->starts_at->toIso8601String())->afterCommit();
 
             return $booking;
@@ -107,45 +104,5 @@ class RecipientBooking
                 'booking' => __($state === self::CLOSED ? 'invitations.booking_closed' : 'invitations.deadline_passed'),
             ]);
         }
-    }
-
-    /**
-     * What happened, in the recipient's conversation: by no channel, since
-     * nothing carried it (the upload link's mechanism), and as outbound so it
-     * is never counted unread. `channel_data` keeps the facts, so the inbox
-     * can say it in the reader's language; `body` is the Danish fallback.
-     */
-    private function line(InvitationRecipient $recipient, string $kind, CarbonImmutable $startsAt): void
-    {
-        // An erased customer has no conversation to write in.
-        if ($recipient->customer === null) {
-            return;
-        }
-
-        $invitation = $recipient->invitation;
-        $timezone = $invitation->bookingSchedule->timezone;
-        $conversation = $this->open->handle($recipient->customer);
-
-        $message = $conversation->messages()->create([
-            'corporation_id' => $invitation->corporation_id,
-            'channel' => null,
-            'direction' => MessageDirection::Outbound,
-            'body' => __('invitations.line_'.$kind, [
-                'name' => $recipient->customer->name,
-                'time' => DanishDates::visit($startsAt, $timezone),
-            ], 'da'),
-            'channel_data' => [
-                'source' => 'invitation_booking',
-                'kind' => $kind,
-                'invitation_id' => $invitation->id,
-                'invitation_title' => $invitation->title,
-                'starts_at' => $startsAt->toIso8601String(),
-                'timezone' => $timezone,
-                'address' => $recipient->address,
-            ],
-            'sent_at' => now(),
-        ]);
-
-        $conversation->showQuietly($message);
     }
 }

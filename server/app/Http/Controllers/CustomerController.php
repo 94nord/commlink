@@ -7,6 +7,7 @@ use App\Enums\CustomerKind;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Inbox\Actions\AddCustomerAddress;
+use App\Invitations\Managing\EraseCustomerFromInvitations;
 use App\Models\Customer;
 use App\Support\EventRecorder;
 use Illuminate\Http\JsonResponse;
@@ -110,10 +111,14 @@ class CustomerController extends Controller
      * message's channel_data, are a record of what the firm actually said
      * and are a separate question — see docs/inbox-plan.md.
      */
-    public function destroy(Request $request, int $customer): Response
+    public function destroy(Request $request, int $customer, EraseCustomerFromInvitations $eraseFromInvitations): Response
     {
         $corporation = $request->user()->corporation;
         $customer = $corporation->customers()->findOrFail($customer);
+
+        // Before their identities go: their bookings are cancelled and their
+        // invitation rows emptied (decision 32 of docs/invitations-plan.md).
+        $eraseFromInvitations->handle($customer, $request->user());
 
         $customer->update([
             'name' => 'Erased customer',

@@ -677,6 +677,8 @@ class ConversationController extends Controller
                 'invitationTitle' => $message->channel_data['invitation_title'],
                 'startsAt' => $message->channel_data['starts_at'],
                 'timezone' => $message->channel_data['timezone'],
+                // Who did it, when it was the firm rather than the recipient.
+                'actor' => $message->channel_data['actor'] ?? null,
             ] : null,
             // The invitation this message delivered, for the chip on it in
             // the timeline. Null on every ordinary message.

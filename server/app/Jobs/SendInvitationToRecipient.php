@@ -57,7 +57,7 @@ class SendInvitationToRecipient implements ShouldQueue
 
         // Removed since it was queued, or already out (a retry after the
         // send went through must not send it twice).
-        if ($recipient === null || $recipient->status === InvitationRecipientStatus::Sent) {
+        if ($recipient === null || in_array($recipient->status, [InvitationRecipientStatus::Sent, InvitationRecipientStatus::Removed], true)) {
             return;
         }
 
@@ -83,7 +83,7 @@ class SendInvitationToRecipient implements ShouldQueue
     {
         $recipient = InvitationRecipient::query()->with('invitation.corporation')->find($this->recipientId);
 
-        if ($recipient !== null && $recipient->status !== InvitationRecipientStatus::Sent) {
+        if ($recipient !== null && ! in_array($recipient->status, [InvitationRecipientStatus::Sent, InvitationRecipientStatus::Removed], true)) {
             $this->markFailed($recipient, __('invitations.send_failed'));
         }
     }

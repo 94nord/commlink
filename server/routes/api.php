@@ -98,6 +98,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('invitations/{invitation}/send', [InvitationController::class, 'send'])
             ->whereNumber('invitation')
             ->name('invitations.send');
+        Route::post('invitations/{invitation}/close', [InvitationController::class, 'close'])
+            ->whereNumber('invitation')
+            ->name('invitations.close');
+        Route::post('invitations/{invitation}/reopen', [InvitationController::class, 'reopen'])
+            ->whereNumber('invitation')
+            ->name('invitations.reopen');
+        Route::post('invitations/{invitation}/recipients', [InvitationController::class, 'addRecipients'])
+            ->whereNumber('invitation')
+            ->name('invitations.recipients.store');
+        Route::delete('invitations/{invitation}/recipients/{recipient}', [InvitationController::class, 'removeRecipient'])
+            ->whereNumber(['invitation', 'recipient'])
+            ->name('invitations.recipients.destroy');
         Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])
             ->whereNumber('invitation')
             ->name('invitations.destroy');

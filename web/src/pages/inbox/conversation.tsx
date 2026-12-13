@@ -787,9 +787,10 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
                     <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span>
                         {t(`booking_notice_${notice.kind}`, {
-                            day: formatLongDay(notice.startsAt, notice.timezone, i18n.language),
-                            time: formatTime(notice.startsAt, notice.timezone, i18n.language),
+                            day: notice.startsAt ? formatLongDay(notice.startsAt, notice.timezone, i18n.language) : '',
+                            time: notice.startsAt ? formatTime(notice.startsAt, notice.timezone, i18n.language) : '',
                             title: notice.invitationTitle,
+                            actor: notice.actor,
                         })}
                     </span>
                     <span className="text-neutral-400">· {formatTimestamp(message.sentAt)}</span>
@@ -819,7 +820,9 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
                         )}
                     >
                         <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">{t('invitation_chip', { title: message.invitation.title })}</span>
+                        <Link to={`/invitations/${message.invitation.id}`} className="truncate underline-offset-2 hover:underline">
+                            {t('invitation_chip', { title: message.invitation.title })}
+                        </Link>
                     </p>
                 )}
                 {/* The exchange this reply belongs to, said once at the top
