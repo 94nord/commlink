@@ -146,3 +146,44 @@ export interface InvitationDetail extends Omit<SavedInvitation, 'recipients'> {
     counts: { recipients: number; booked: number; not_answered: number; cancelled: number; failed: number; free: number } | null;
     recipients: InvitationRecipientDetail[];
 }
+
+/** A booking on this invitation, as the calendar shows it. */
+export interface CalendarBooking {
+    id: number;
+    recipient_id: number;
+    /** Null once the customer has been erased. */
+    name: string | null;
+    address: string | null;
+    conversation_id: number | null;
+    /** The user who placed it last, or null when the recipient did. */
+    booked_by: string | null;
+    starts_at: string;
+    ends_at: string;
+    /** Local to the schedule: `YYYY-MM-DD`, `HH:mm`. */
+    date: string;
+    start: string;
+    end: string;
+    minutes: number;
+}
+
+export interface CalendarColumn {
+    id: number;
+    name: string;
+    /** False for an inspector taken off the schedule who still holds bookings. */
+    on_schedule: boolean;
+    windows: { starts_at: string; ends_at: string }[];
+    breaks: { starts_at: string; ends_at: string }[];
+    bookings: CalendarBooking[];
+    /** Booked on another invitation: why there is no free time, nothing more. */
+    busy: { starts_at: string; ends_at: string; start: string; end: string }[];
+    free: { starts_at: string; start: string }[];
+}
+
+/** One day of an invitation's calendar. Clock times are local to `timezone`. */
+export interface InvitationCalendarDay {
+    date: string;
+    dates: string[];
+    timezone: string;
+    visit_minutes: number;
+    staff: CalendarColumn[];
+}

@@ -115,5 +115,8 @@
     "booking_notice_changed": "Flyttede sin tid til {{day}} kl. {{time}} · {{title}}",
     "booking_notice_cancelled": "Aflyste sin tid {{day}} kl. {{time}} · {{title}}",
     "booking_notice_removed": "{{actor}} fjernede modtageren fra {{title}}",
-    "booking_notice_removed_booked": "{{actor}} fjernede modtageren fra {{title}} · tiden {{day}} kl. {{time}} er aflyst"
+    "booking_notice_removed_booked": "{{actor}} fjernede modtageren fra {{title}} · tiden {{day}} kl. {{time}} er aflyst",
+    "booking_notice_admin_created": "{{actor}} bookede {{day}} kl. {{time}} · {{title}}",
+    "booking_notice_admin_changed": "{{actor}} flyttede tiden til {{day}} kl. {{time}} · {{title}}",
+    "booking_notice_admin_cancelled": "{{actor}} aflyste tiden {{day}} kl. {{time}} · {{title}}"
 }

@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import AddRecipientsDialog from './add-recipients-dialog';
+import CalendarTab from './calendar-tab';
 import { formatLocalDeadline, formatLongDay, formatTime } from './format';
 import { type InvitationDetail, type InvitationRecipientDetail } from './types';
 
@@ -31,9 +32,10 @@ function stateOf(recipient: InvitationRecipientDetail): Exclude<Filter, 'all'> |
 
 /**
  * An invitation after it has gone out — docs/invitations-plan.md, "After
- * sending". The header counts, the recipients and the content as sent; it
- * can be closed and reopened, and recipients added and removed. The
- * calendar and the editable schedule come in the second half of slice 6.
+ * sending". The header counts, the calendar, the recipients and the
+ * content as sent; it can be closed and reopened, recipients added and
+ * removed, and booked by hand from the calendar. The editable schedule
+ * comes with the rest of slice 6.
  */
 export default function InvitationShow() {
     const { t, i18n } = useTranslation('invitations');
@@ -159,11 +161,16 @@ export default function InvitationShow() {
                     </dl>
                 )}
 
-                <Tabs defaultValue="recipients">
+                <Tabs defaultValue="calendar">
                     <TabsList>
+                        <TabsTrigger value="calendar">{t('tab_calendar')}</TabsTrigger>
                         <TabsTrigger value="recipients">{t('tab_recipients')}</TabsTrigger>
                         <TabsTrigger value="content">{t('tab_content')}</TabsTrigger>
                     </TabsList>
+
+                    <TabsContent value="calendar" className="pt-3">
+                        <CalendarTab invitation={invitation} />
+                    </TabsContent>
 
                     <TabsContent value="recipients" className="space-y-3 pt-3">
                         <div className="flex items-center justify-between gap-2">

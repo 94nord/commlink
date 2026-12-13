@@ -12,6 +12,8 @@ use App\Invitations\Content\InvitationRenderer;
 use App\Invitations\Drafts\DraftPreview;
 use App\Invitations\Drafts\SaveDraft;
 use App\Invitations\Managing\AddRecipients;
+use App\Invitations\Managing\AdminBooking;
+use App\Invitations\Managing\InvitationCalendar;
 use App\Invitations\Managing\InvitationClosing;
 use App\Invitations\Managing\RemoveRecipient;
 use App\Invitations\Sending\SendInvitation;
@@ -19,6 +21,7 @@ use App\Models\BookingScheduleBreak;
 use App\Models\BookingScheduleDay;
 use App\Models\Invitation;
 use App\Models\InvitationRecipient;
+use App\Models\Staff;
 use App\Support\EventRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +37,7 @@ use Illuminate\Validation\ValidationException;
  * A draft is drafted, saved, previewed, sent or deleted (slices 3–4); it is
  * saved whole: the form sends everything every time. A sent invitation is
  * managed from its own page (slice 6): closed, reopened, recipients added
- * and removed.
+ * and removed, and booked by hand from its calendar.
  */
 class InvitationController extends Controller
 {
@@ -188,6 +191,111 @@ class InvitationController extends Controller
         $remove->handle($invitation->recipients()->findOrFail($recipient), $request->user());
 
         return response()->json(['invitation' => $this->present($invitation->refresh())]);
+    }
+
+    /**
+     * One day of the calendar; the first visit day from today when no date
+     * is asked for.
+     */
+    public function calendar(Request $request, int $invitation, InvitationCalendar $calendar): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+        $validated = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+
+        if ($invitation->status === InvitationStatus::Draft || $invitation->bookingSchedule === null) {
+            throw ValidationException::withMessages(['invitation' => __('invitations.not_sent')]);
+        }
+
+        return response()->json(['calendar' => $calendar->day($invitation, $validated['date'] ?? null)]);
+    }
+
+    /**
+     * Books a recipient by hand, or moves the booking they have. The time is
+     * a local date and time, read in the schedule's zone (decision 37).
+     */
+    public function book(Request $request, int $invitation, AdminBooking $admin): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+        $validated = $this->validateBooking($request, $invitation, withRecipient: true);
+
+        $recipient = $invitation->recipients()->findOrFail($validated['recipient_id']);
+        $booking = $admin->book(
+            $recipient,
+            $this->localTime($invitation, $validated),
+            $request->user(),
+            $request->boolean('notify', true),
+            $validated['minutes'] ?? null,
+            $this->staffOf($request, $validated),
+        );
+
+        return response()->json(['booking_id' => $booking->id, 'invitation' => $this->present($invitation->refresh())], 201);
+    }
+
+    /**
+     * Moves a booking — to another time, another length, another inspector.
+     */
+    public function moveBooking(Request $request, int $invitation, int $booking, AdminBooking $admin): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+        $booking = $invitation->bookings()->live()->findOrFail($booking);
+        $validated = $this->validateBooking($request, $invitation, withRecipient: false);
+
+        $admin->book(
+            $booking->recipient,
+            $this->localTime($invitation, $validated),
+            $request->user(),
+            $request->boolean('notify', true),
+            $validated['minutes'] ?? (int) round(($booking->ends_at->getTimestamp() - $booking->starts_at->getTimestamp()) / 60),
+            $this->staffOf($request, $validated) ?? $booking->staff,
+        );
+
+        return response()->json(['invitation' => $this->present($invitation->refresh())]);
+    }
+
+    public function cancelBooking(Request $request, int $invitation, int $booking, AdminBooking $admin): JsonResponse
+    {
+        $invitation = $request->user()->corporation->invitations()->findOrFail($invitation);
+        $booking = $invitation->bookings()->findOrFail($booking);
+        $request->validate(['notify' => ['sometimes', 'boolean']]);
+
+        $admin->cancel($booking, $request->user(), $request->boolean('notify', true));
+
+        return response()->json(['invitation' => $this->present($invitation->refresh())]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateBooking(Request $request, Invitation $invitation, bool $withRecipient): array
+    {
+        return $request->validate([
+            ...($withRecipient ? ['recipient_id' => ['required', 'integer']] : []),
+            'date' => ['required', 'date_format:Y-m-d'],
+            'time' => ['required', 'date_format:H:i'],
+            'minutes' => ['nullable', 'integer', 'min:5', 'max:720'],
+            'staff_id' => ['nullable', 'integer', Rule::exists('staff', 'id')->where('corporation_id', $invitation->corporation_id)],
+            'notify' => ['sometimes', 'boolean'],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function localTime(Invitation $invitation, array $validated): CarbonImmutable
+    {
+        $timezone = $invitation->bookingSchedule?->timezone ?? $invitation->corporation->timezone;
+
+        return CarbonImmutable::createFromFormat('Y-m-d H:i', $validated['date'].' '.$validated['time'], $timezone);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function staffOf(Request $request, array $validated): ?Staff
+    {
+        return isset($validated['staff_id'])
+            ? $request->user()->corporation->staff()->findOrFail($validated['staff_id'])
+            : null;
     }
 
     /**

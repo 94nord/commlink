@@ -700,12 +700,11 @@ How it turned out:
   recipient's own time is struck through in the list while they choose a
   new one.
 
-### Slice 6 — Managing an invitation (first half ✅ BUILT, suites not yet run)
+### Slice 6 — Managing an invitation (first half ✅ BUILT; calendar ✅ BUILT)
 
 - [ ] The detail page: header, counts, Kalender, Modtagere, Tidsplan,
-      Indhold (see UI). *Header, counts, Modtagere and Indhold are built;
-      Kalender and Tidsplan come with the second half.*
-- [ ] Calendar: book a recipient on a free time or at a custom time and
+      Indhold (see UI). *All built except Tidsplan, which comes last.*
+- [x] Calendar: book a recipient on a free time or at a custom time and
       length; move; move to another inspector; cancel — each with "Send
       besked til beboeren", ticked by default.
 - [ ] Edit the rules after sending, with the effect shown before saving and
@@ -715,16 +714,16 @@ How it turned out:
       (scheduled).
 - [x] Erasing a customer cancels their upcoming bookings and keeps past ones
       without a name.
-- [ ] Events for every admin change, shown in the recipient's conversation.
-      *Done for removing a recipient; the calendar's changes come with it.*
+- [x] Events for every admin change, shown in the recipient's conversation.
 
 **Verify:** `make unit`, `make test`.
 
 Split in two (2026-12-11): this first half is the page and everything on it
-except the calendar and the editable schedule. Static checks are green;
-`tests/Feature/Invitations/ManageInvitationTest.php` and
-`tests/e2e/invitation-page.spec.ts` are written but not run, and it has not
-been walked through by hand.
+except the calendar and the editable schedule. Its suites
+(`tests/Feature/Invitations/ManageInvitationTest.php`,
+`tests/e2e/invitation-page.spec.ts`) have run green, and so have the
+calendar's (`InvitationCalendarTest.php`, `invitation-calendar.spec.ts`).
+None of it has been walked through by hand.
 
 How the first half turned out:
 - **Removing a recipient marks the row `removed`** (decided 2026-12-11)
@@ -760,6 +759,28 @@ How the first half turned out:
 - `web/`: `/invitations/:id`, reached from the list and from the chip on
   the invitation email in the inbox. Tilføj modtagere reuses the form's
   recipient step in a dialog.
+
+How the calendar turned out (second half, part one):
+- `GET /invitations/{id}/calendar?date=` is one day
+  (`App\Invitations\Managing\InvitationCalendar`): a column per
+  inspector with their windows, breaks, this invitation's bookings, what
+  they are booked for on other invitations (shown as "Optaget", unnamed)
+  and their free times. Free times are the admin's — from now, without the
+  notice. Its days are the visit days plus any day this invitation has a
+  booking on, and it opens on the first of them from today. An inspector
+  taken off the schedule keeps a column on days they still hold bookings.
+- `App\Invitations\Managing\AdminBooking` books (`POST .../bookings`),
+  moves (`PUT .../bookings/{id}`, also to another inspector; the length is
+  kept unless given) and cancels (`POST .../bookings/{id}/cancel`). The time
+  is a local `date` + `time`. An admin is bound by neither notice, deadline,
+  window nor a closed invitation — only by no double booking. A removed
+  recipient cannot be booked.
+- Each change writes a line (`admin_created`/`admin_changed`/
+  `admin_cancelled`, naming the user) and, unless `notify` is false, sends
+  the same fixed confirmation a recipient gets. Moving to another inspector
+  at the same time therefore says "Din tid er flyttet" with the same time.
+- `web/`: Kalender is the page's first tab; Flyt and Skift inspektør are
+  one dialog. On a phone the grid becomes a list per inspector.
 
 ### Slice 7 — The inbox side panel
 

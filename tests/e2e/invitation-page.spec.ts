@@ -24,6 +24,7 @@ test.describe('a sent invitation', () => {
 
         await expect(page.getByRole('heading', { name: 'E2E booking' })).toBeVisible();
         await expect(page.getByText('1 / 1')).toBeVisible();
+        await page.getByRole('tab', { name: 'Recipients' }).click();
         const row = page.getByRole('list', { name: 'Recipients' }).getByRole('listitem').filter({ hasText: 'Bo Booker' });
         await expect(row.getByText('Booked')).toBeVisible();
         await expect(row.getByRole('link', { name: 'Conversation' })).toBeVisible();
@@ -44,6 +45,7 @@ test.describe('a sent invitation', () => {
     test('removes a recipient, which frees their time and kills their link', async ({ page, request }) => {
         const { token, invitationId } = await seedSentInvitation(request, { book_first: true });
         await page.goto(`/invitations/${invitationId}`);
+        await page.getByRole('tab', { name: 'Recipients' }).click();
 
         await page.getByRole('button', { name: 'Remove Bo Booker' }).click();
         await expect(page.getByRole('dialog')).toContainText('their booked time is cancelled');
