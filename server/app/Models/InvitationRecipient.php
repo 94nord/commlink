@@ -132,4 +132,22 @@ class InvitationRecipient extends Model
     {
         return $this->hasOne(Booking::class)->whereNull('cancelled_at');
     }
+
+    /**
+     * Where their booking stands, read from their bookings: `booked` with a
+     * live one, `cancelled` when every booking they had was cancelled, else
+     * `not_answered`. Loaded with `has_cancelled` (withExists) when listing
+     * many; asked of the database otherwise.
+     */
+    public function bookingState(): string
+    {
+        $cancelled = $this->has_cancelled
+            ?? $this->bookings()->whereNotNull('cancelled_at')->exists();
+
+        return match (true) {
+            $this->liveBooking !== null => 'booked',
+            (bool) $cancelled => 'cancelled',
+            default => 'not_answered',
+        };
+    }
 }

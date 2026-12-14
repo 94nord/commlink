@@ -42,6 +42,19 @@ test.describe('a sent invitation', () => {
         await expect(page.getByText('The invitation is closed.')).toBeHidden();
     });
 
+    test('the customer’s page lists the invitation and their booking', async ({ page, request }) => {
+        const { invitationId, customerId } = await seedSentInvitation(request, { book_first: true });
+        await page.goto(`/customers/${customerId}`);
+
+        const card = page.getByRole('region', { name: 'Invitations' });
+        const row = card.getByRole('listitem').filter({ hasText: 'E2E booking' });
+        await expect(row).toContainText('Booked');
+        await expect(row).toContainText('Vestergade 4, 2. tv');
+
+        await row.getByRole('link', { name: 'E2E booking' }).click();
+        await expect(page).toHaveURL(new RegExp(`/invitations/${invitationId}$`));
+    });
+
     test('removes a recipient, which frees their time and kills their link', async ({ page, request }) => {
         const { token, invitationId } = await seedSentInvitation(request, { book_first: true });
         await page.goto(`/invitations/${invitationId}`);

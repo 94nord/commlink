@@ -17,6 +17,22 @@ import { type CalendarBooking, type CalendarColumn, type InvitationCalendarDay, 
 /** Pixels per minute in the day grid. */
 const SCALE = 1.2;
 
+/** A dragged booking lands on this grid, in minutes. */
+const SNAP = 5;
+
+/** The booking being dragged, and where in it it was picked up. */
+interface Drag {
+    booking: CalendarBooking;
+    /** Minutes between the booking's start and the grab point. */
+    grab: number;
+}
+
+/** Where a dragged booking would land if dropped now. */
+interface DropTarget {
+    staffId: number;
+    start: number;
+}
+
 function minutesOf(clock: string): number {
     const [hours, minutes] = clock.split(':').map(Number);
     return hours * 60 + minutes;
@@ -51,7 +67,9 @@ function rangeOf(columns: CalendarColumn[]): [number, number] {
  * Kalender — docs/invitations-plan.md, "After sending". One day at a time,
  * one column per inspector: their bookings on this invitation as blocks,
  * free times as dashed rows, breaks and other invitations' bookings shaded.
- * Clicking a free time books someone there; clicking a booking opens it.
+ * Clicking a free time books someone there; clicking a booking opens it;
+ * dragging one to another time or inspector moves it, through the same
+ * dialog as "Flyt", so whether the customer is told is still a choice.
  * On a phone the columns become one list per inspector.
  */
 export default function CalendarTab({ invitation }: { invitation: InvitationDetail }) {
@@ -60,6 +78,8 @@ export default function CalendarTab({ invitation }: { invitation: InvitationDeta
     const [date, setDate] = useState<string | null>(null);
     const [draft, setDraft] = useState<BookingDraft | null>(null);
     const [opened, setOpened] = useState<{ booking: CalendarBooking; staff: string } | null>(null);
+    const [drag, setDrag] = useState<Drag | null>(null);
+    const [target, setTarget] = useState<DropTarget | null>(null);
 
     const { data, isLoading } = useQuery({
         queryKey: ['invitation-calendar', invitation.id, date],
@@ -86,6 +106,27 @@ export default function CalendarTab({ invitation }: { invitation: InvitationDeta
 
     const book = (staffId: number | null, time: string) =>
         setDraft({ booking: null, recipientId: null, staffId, date: calendar.date, time, minutes: calendar.visit_minutes });
+
+    const endDrag = () => {
+        setDrag(null);
+        setTarget(null);
+    };
+    const drop = (staffId: number, start: number) => {
+        if (!drag) return;
+        const { booking } = drag;
+        const from = calendar.staff.find((member) => member.bookings.some((b) => b.id === booking.id));
+        endDrag();
+        // Dropped where it already was: nothing to move.
+        if (from?.id === staffId && minutesOf(booking.start) === start) return;
+        setDraft({
+            booking,
+            recipientId: booking.recipient_id,
+            staffId,
+            date: booking.date,
+            time: clockOf(start),
+            minutes: booking.minutes,
+        });
+    };
 
     return (
         <div className="space-y-3">
@@ -143,6 +184,12 @@ export default function CalendarTab({ invitation }: { invitation: InvitationDeta
                                     visitMinutes={calendar.visit_minutes}
                                     onFree={(time) => book(column.id, time)}
                                     onBooking={(booking) => setOpened({ booking, staff: column.name })}
+                                    drag={drag}
+                                    target={target?.staffId === column.id ? target.start : null}
+                                    onDragStart={setDrag}
+                                    onDragEnd={endDrag}
+                                    onHover={(start) => setTarget(start === null ? null : { staffId: column.id, start })}
+                                    onDrop={(start) => drop(column.id, start)}
                                 />
                             ))}
                         </div>
@@ -197,6 +244,12 @@ function DayColumn({
     visitMinutes,
     onFree,
     onBooking,
+    drag,
+    target,
+    onDragStart,
+    onDragEnd,
+    onHover,
+    onDrop,
 }: {
     column: CalendarColumn;
     from: number;
@@ -204,12 +257,30 @@ function DayColumn({
     visitMinutes: number;
     onFree: (time: string) => void;
     onBooking: (booking: CalendarBooking) => void;
+    drag: Drag | null;
+    /** The start a dragged booking would land on in this column, if over it. */
+    target: number | null;
+    onDragStart: (drag: Drag) => void;
+    onDragEnd: () => void;
+    onHover: (start: number | null) => void;
+    onDrop: (start: number) => void;
 }) {
     const { t } = useTranslation('invitations');
     const place = (start: string, end: string) => ({
         top: (minutesOf(start) - from) * SCALE,
         height: Math.max((minutesOf(end) - minutesOf(start)) * SCALE, 16),
     });
+    // An inspector off the schedule cannot be booked, so nothing lands here.
+    const accepts = drag !== null && column.on_schedule;
+
+    /** The snapped start under the pointer, kept inside the day shown. */
+    const startAt = (event: React.DragEvent<HTMLDivElement>) => {
+        if (!drag) return null;
+        const offset = (event.clientY - event.currentTarget.getBoundingClientRect().top) / SCALE;
+        const raw = from + offset - drag.grab;
+        const snapped = Math.round(raw / SNAP) * SNAP;
+        return Math.min(Math.max(snapped, from), to - drag.booking.minutes);
+    };
 
     return (
         <section className="w-52 shrink-0 border-r last:border-r-0" aria-label={column.name}>
@@ -217,7 +288,26 @@ function DayColumn({
                 {column.name}
                 {!column.on_schedule && <span className="text-muted-foreground ml-1 text-xs">({t('calendar_off_schedule')})</span>}
             </h3>
-            <div className="bg-muted/40 relative" style={{ height: (to - from) * SCALE }}>
+            <div
+                className={cn('bg-muted/40 relative', accepts && 'outline-primary/40 outline-1 -outline-offset-1 outline-dashed')}
+                style={{ height: (to - from) * SCALE }}
+                onDragOver={(event) => {
+                    if (!accepts) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    const start = startAt(event);
+                    if (start !== target) onHover(start);
+                }}
+                onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onHover(null);
+                }}
+                onDrop={(event) => {
+                    if (!accepts) return;
+                    event.preventDefault();
+                    const start = startAt(event);
+                    if (start !== null) onDrop(start);
+                }}
+            >
                 {Array.from({ length: (to - from) / 60 }, (_, hour) => (
                     <div key={hour} className="absolute inset-x-0 border-t border-dashed opacity-60" style={{ top: hour * 60 * SCALE }} />
                 ))}
@@ -258,14 +348,36 @@ function DayColumn({
                     <button
                         key={booking.id}
                         type="button"
+                        draggable
+                        onDragStart={(event) => {
+                            event.dataTransfer.effectAllowed = 'move';
+                            // Firefox starts no drag without some data set.
+                            event.dataTransfer.setData('text/plain', String(booking.id));
+                            const grab = (event.clientY - event.currentTarget.getBoundingClientRect().top) / SCALE;
+                            onDragStart({ booking, grab });
+                        }}
+                        onDragEnd={onDragEnd}
                         onClick={() => onBooking(booking)}
-                        className="bg-primary text-primary-foreground focus-visible:ring-ring absolute inset-x-1 overflow-hidden rounded-md px-2 py-0.5 text-left text-xs shadow-sm focus-visible:ring-2 focus-visible:outline-none"
+                        className={cn(
+                            'bg-primary text-primary-foreground focus-visible:ring-ring absolute inset-x-1 cursor-grab overflow-hidden rounded-md px-2 py-0.5 text-left text-xs shadow-sm focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing',
+                            drag?.booking.id === booking.id && 'opacity-40',
+                        )}
                         style={place(booking.start, booking.end)}
                     >
                         <span className="font-medium">{booking.start}</span> {booking.name ?? t('erased_customer')}
                         {booking.address && <span className="block truncate opacity-80">{booking.address}</span>}
                     </button>
                 ))}
+                {drag && target !== null && (
+                    // Where it lands: drawn over the rest, never in the way of the drop.
+                    <div
+                        className="border-primary bg-primary/15 pointer-events-none absolute inset-x-1 rounded-md border-2 border-dashed px-2 py-0.5 text-xs font-medium"
+                        style={place(clockOf(target), clockOf(target + drag.booking.minutes))}
+                        aria-hidden
+                    >
+                        {clockOf(target)}
+                    </div>
+                )}
             </div>
         </section>
     );

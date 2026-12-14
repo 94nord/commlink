@@ -3,7 +3,8 @@ import { seedSentInvitation, setModule } from './fixtures';
 
 /**
  * An invitation's calendar (docs/invitations-plan.md, slice 6): booking a
- * recipient on a free time, moving the booking, cancelling it.
+ * recipient on a free time, moving the booking (by dialog and by dragging),
+ * cancelling it.
  */
 test.describe('the invitation calendar', () => {
     // The seed sends by email; the seeded firm has email off.
@@ -49,5 +50,26 @@ test.describe('the invitation calendar', () => {
 
         await expect(booking).toBeHidden();
         await expect(page.getByRole('button', { name: /^Free at 11:00/ })).toBeVisible();
+    });
+
+    test('a booking dragged to another time moves there through the move dialog', async ({ page, request }) => {
+        const { invitationId } = await seedSentInvitation(request, { book_first: true });
+        await page.goto(`/invitations/${invitationId}`);
+
+        // Seeded booked at 10:00; picked up near its top and dropped near
+        // the top of the free 11:00 slot, so it snaps to 11:00.
+        const booking = page.getByRole('button', { name: /^10:00 / });
+        await booking.dragTo(page.getByRole('button', { name: /^Free at 11:00/ }), {
+            sourcePosition: { x: 10, y: 4 },
+            targetPosition: { x: 10, y: 4 },
+        });
+
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByLabel('Time')).toHaveValue('11:00');
+        await dialog.getByRole('checkbox', { name: 'Send a message to the resident' }).uncheck();
+        await dialog.getByRole('button', { name: 'Move', exact: true }).click();
+
+        await expect(page.getByRole('button', { name: /^11:00 / })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Free at 10:00/ })).toBeVisible();
     });
 });

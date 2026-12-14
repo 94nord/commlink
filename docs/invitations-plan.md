@@ -442,9 +442,10 @@ The correspondence is found where it always is: the recipient's conversation.
 - **A reply** to the invitation email threads into the conversation, moves it
   up and lands it in Afventer — so "kan ikke den dag" is answered from the
   inbox, and the chip leads to the calendar to book them by hand.
-- **The conversation's side panel** gets an "Invitationer" card listing this
+- **The customer's page** gets an "Invitationer" card listing this
   person's invitations and their booking, with links. It is shown only with
-  the module.
+  the module. (First built as a side panel beside the conversation; moved
+  to the customer on 2026-12-14 because it took too much room there.)
 
 ## Slices
 
@@ -700,14 +701,14 @@ How it turned out:
   recipient's own time is struck through in the list while they choose a
   new one.
 
-### Slice 6 — Managing an invitation (first half ✅ BUILT; calendar ✅ BUILT)
+### Slice 6 — Managing an invitation ✅ BUILT (Tidsplan's suites not yet run)
 
 - [ ] The detail page: header, counts, Kalender, Modtagere, Tidsplan,
-      Indhold (see UI). *All built except Tidsplan, which comes last.*
+      Indhold (see UI).
 - [x] Calendar: book a recipient on a free time or at a custom time and
       length; move; move to another inspector; cancel — each with "Send
       besked til beboeren", ticked by default.
-- [ ] Edit the rules after sending, with the effect shown before saving and
+- [x] Edit the rules after sending, with the effect shown before saving and
       the out-of-window banner after.
 - [x] Add and remove recipients after sending.
 - [x] Close and reopen by hand; close on its own after the last visit day
@@ -781,13 +782,48 @@ How the calendar turned out (second half, part one):
   at the same time therefore says "Din tid er flyttet" with the same time.
 - `web/`: Kalender is the page's first tab; Flyt and Skift inspektør are
   one dialog. On a phone the grid becomes a list per inspector.
+- A booking can be dragged in the grid to another time or inspector (native
+  HTML5 drag, snapped to 5 minutes, kept inside the hours shown). The drop
+  opens the same move dialog prefilled, so the customer message is still a
+  choice; an inspector off the schedule takes no drop. Phones keep Flyt.
 
-### Slice 7 — The inbox side panel
+How Tidsplan turned out (second half, part two):
+- `PUT /invitations/{id}/schedule` (`App\Invitations\Managing\EditSchedule`)
+  saves the rules and the deadline, validated as the draft form's schedule
+  part (`InvitationScheduleRequest`); `ScheduleWriter` is the one writer of
+  a schedule's rows, for drafts too. Bookings never move.
+- `POST .../schedule/preview` answers `free_before`, `free_after` (from now
+  plus the notice, as the header counts) and the bookings that would be
+  outside; the tab shows it in a dialog before saving.
+- **Outside the window** (`OutsideWindow`): an upcoming live booking whose
+  inspector is off the schedule, that no window of theirs on that date holds
+  whole, or that runs into a break of theirs. The invitation API lists them
+  as `outside_bookings`; the page shows a banner above the tabs until they
+  are moved or the rules cover them again.
+- Moving the last visit day moves when the links expire (30 days after).
+- The deadline cannot be removed while the text uses `{deadline}`, since
+  recipients added later would get it blank.
 
-- [ ] An "Invitationer" card in the conversation's side panel: this person's
+### Slice 7 — Invitations on the customer ✅ BUILT (suites not yet run)
+
+- [x] An "Invitationer" card on the customer's page: this person's
       invitations, their booking, links to each. Only with the module.
 
 **Verify:** `make unit`, `make test`.
+
+How it turned out:
+- **On the customer, not in the inbox** (decided 2026-12-14): a side panel
+  beside the conversation was built first and took too much room, so the
+  card is a compact list under the addresses on the customer's page
+  (`web/src/pages/invitations/customer-card.tsx`). The inbox is untouched.
+- `GET /customers/{id}/invitations`
+  (`CustomerInvitationController`, behind `module:invitations`) lists
+  the person's recipient rows on sent invitations, newest first — one per
+  address, since one person can be on one invitation twice — with the
+  booking state and time. Its own endpoint, so the customer API knows
+  nothing of invitations.
+- `InvitationRecipient::bookingState()` now holds the booked / cancelled /
+  not answered rule the invitation page and the card share.
 
 ### Slice 8 — SMS
 

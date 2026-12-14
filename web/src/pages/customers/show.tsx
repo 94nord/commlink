@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 import ConfirmDialog from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import AddressesCard, { type CustomerAddress } from '@/pages/customers/addresses-card';
+import InvitationsCard from '@/pages/invitations/customer-card';
 import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
@@ -29,6 +31,7 @@ export default function CustomersShow() {
     const { id } = useParams();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const { user } = useAuth();
 
     const { data } = useQuery({
         queryKey: ['customers', id],
@@ -156,6 +159,8 @@ export default function CustomersShow() {
                 </div>
 
                 <AddressesCard customerId={id!} phones={customer.phones} emails={customer.emails} />
+
+                {user?.modules.includes('invitations') && <InvitationsCard customerId={id!} />}
 
                 <ConfirmDialog
                     open={confirmingErase}

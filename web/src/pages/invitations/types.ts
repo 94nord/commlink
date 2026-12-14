@@ -145,6 +145,18 @@ export interface InvitationDetail extends Omit<SavedInvitation, 'recipients'> {
     /** Null on a draft. Removed recipients are not counted. */
     counts: { recipients: number; booked: number; not_answered: number; cancelled: number; failed: number; free: number } | null;
     recipients: InvitationRecipientDetail[];
+    /** Upcoming bookings the rules no longer cover (decision 15). */
+    outside_bookings: OutsideBooking[];
+}
+
+/** A booking left outside the window by a rule change. It stays until moved. */
+export interface OutsideBooking {
+    id: number;
+    name: string | null;
+    starts_at: string;
+    /** Local to the schedule, `YYYY-MM-DD`. */
+    date: string;
+    staff: string | null;
 }
 
 /** A booking on this invitation, as the calendar shows it. */

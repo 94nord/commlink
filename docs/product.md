@@ -131,7 +131,7 @@ neither the mobile app nor roles are needed for launch.
   controller, with its own legal basis for contacting its recipients;
   Commlink is its processor. No consent capture is built into the product.
 
-**After launch:** invitations slice 7 (inbox side panel) and slice 8 (SMS),
+**After launch:** invitations slice 7 (invitations on the customer) and slice 8 (SMS),
 ownership, Reverb in production.
 
 ## Production deploy

@@ -13,6 +13,7 @@ use App\Http\Controllers\ConversationNoteController;
 use App\Http\Controllers\CorporationController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerEmailController;
+use App\Http\Controllers\CustomerInvitationController;
 use App\Http\Controllers\CustomerPhoneController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\InvitationController;
@@ -83,6 +84,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Invitationer (docs/invitations-plan.md), only for a firm switched on
     // for the module.
     Route::middleware('module:invitations')->group(function () {
+        Route::get('customers/{customer}/invitations', [CustomerInvitationController::class, 'index'])
+            ->whereNumber('customer')
+            ->name('customers.invitations.index');
         Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
         Route::get('invitations/options', [InvitationController::class, 'options'])->name('invitations.options');
         Route::post('invitations', [InvitationController::class, 'store'])->name('invitations.store');
@@ -110,6 +114,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('invitations/{invitation}/recipients/{recipient}', [InvitationController::class, 'removeRecipient'])
             ->whereNumber(['invitation', 'recipient'])
             ->name('invitations.recipients.destroy');
+        Route::put('invitations/{invitation}/schedule', [InvitationController::class, 'updateSchedule'])
+            ->whereNumber('invitation')
+            ->name('invitations.schedule.update');
+        Route::post('invitations/{invitation}/schedule/preview', [InvitationController::class, 'previewSchedule'])
+            ->whereNumber('invitation')
+            ->name('invitations.schedule.preview');
         Route::get('invitations/{invitation}/calendar', [InvitationController::class, 'calendar'])
             ->whereNumber('invitation')
             ->name('invitations.calendar');

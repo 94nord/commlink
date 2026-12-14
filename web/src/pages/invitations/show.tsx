@@ -18,6 +18,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import AddRecipientsDialog from './add-recipients-dialog';
 import CalendarTab from './calendar-tab';
 import { formatLocalDeadline, formatLongDay, formatTime } from './format';
+import ScheduleTab, { OutsideItem } from './schedule-tab';
 import { type InvitationDetail, type InvitationRecipientDetail } from './types';
 
 type Filter = 'all' | 'booked' | 'not_answered' | 'cancelled' | 'failed' | 'removed';
@@ -34,8 +35,8 @@ function stateOf(recipient: InvitationRecipientDetail): Exclude<Filter, 'all'> |
  * An invitation after it has gone out — docs/invitations-plan.md, "After
  * sending". The header counts, the calendar, the recipients and the
  * content as sent; it can be closed and reopened, recipients added and
- * removed, and booked by hand from the calendar. The editable schedule
- * comes with the rest of slice 6.
+ * removed, booked by hand from the calendar, and its rules edited, with a
+ * banner for bookings a rule change left outside the window.
  */
 export default function InvitationShow() {
     const { t, i18n } = useTranslation('invitations');
@@ -152,6 +153,20 @@ export default function InvitationShow() {
                     </Alert>
                 )}
 
+                {invitation.outside_bookings.length > 0 && (
+                    <Alert variant="destructive">
+                        <AlertDescription>
+                            <p className="font-medium">{t('outside_count', { count: invitation.outside_bookings.length })}</p>
+                            <ul className="list-disc pl-5">
+                                {invitation.outside_bookings.map((booking) => (
+                                    <OutsideItem key={booking.id} booking={booking} timezone={invitation.timezone} language={i18n.language} />
+                                ))}
+                            </ul>
+                            <p>{t('outside_move')}</p>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
                 {counts && (
                     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <Count label={t('count_booked')} value={`${counts.booked} / ${counts.recipients}`} />
@@ -165,6 +180,7 @@ export default function InvitationShow() {
                     <TabsList>
                         <TabsTrigger value="calendar">{t('tab_calendar')}</TabsTrigger>
                         <TabsTrigger value="recipients">{t('tab_recipients')}</TabsTrigger>
+                        <TabsTrigger value="schedule">{t('tab_schedule')}</TabsTrigger>
                         <TabsTrigger value="content">{t('tab_content')}</TabsTrigger>
                     </TabsList>
 
@@ -205,6 +221,10 @@ export default function InvitationShow() {
                                 ))}
                             </ul>
                         )}
+                    </TabsContent>
+
+                    <TabsContent value="schedule" className="pt-3">
+                        <ScheduleTab key={invitation.id} invitation={invitation} />
                     </TabsContent>
 
                     <TabsContent value="content" className="space-y-2 pt-3">

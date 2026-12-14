@@ -288,6 +288,46 @@ class ManageInvitationTest extends TestCase
         $this->actingAs($other)->deleteJson("/api/invitations/{$this->invitation->id}/recipients/{$this->ole->id}")->assertNotFound();
     }
 
+    public function test_the_customer_lists_their_invitations_and_their_booking()
+    {
+        $this->bookAsOle('2027-01-12T10:00:00+01:00');
+        // A draft to Ole is not an invitation he has been sent.
+        $this->actingAs($this->user)->postJson('/api/invitations', [
+            'title' => 'Kladde',
+            'deadline' => null,
+            'schedule' => [
+                'visit_minutes' => 60,
+                'gap_minutes' => 0,
+                'rounding_minutes' => 60,
+                'notice_hours' => 24,
+                'staff_ids' => [],
+                'days' => [],
+                'breaks' => [],
+            ],
+            'recipients' => [['customer_id' => $this->ole->customer_id, 'email' => null, 'name' => null, 'address' => 'Vestergade 4, 3. th']],
+        ])->assertCreated();
+
+        $this->actingAs($this->user)->getJson("/api/customers/{$this->ole->customer_id}/invitations")
+            ->assertOk()
+            ->assertJsonCount(1, 'invitations')
+            ->assertJsonPath('invitations.0.id', $this->invitation->id)
+            ->assertJsonPath('invitations.0.title', 'Inspektion, Vestergade 4')
+            ->assertJsonPath('invitations.0.address', 'Vestergade 4, 3. th')
+            ->assertJsonPath('invitations.0.booking_state', 'booked')
+            ->assertJsonPath('invitations.0.booking.starts_at', '2027-01-12T10:00:00+01:00')
+            ->assertJsonPath('invitations.0.booking.staff', 'Mads');
+    }
+
+    public function test_the_customers_invitations_need_the_module_and_the_firm()
+    {
+        $stranger = User::factory()->admin()->create();
+        $stranger->corporation->modules()->create(['module' => Module::Invitations]);
+        $this->actingAs($stranger)->getJson("/api/customers/{$this->ole->customer_id}/invitations")->assertNotFound();
+
+        $this->user->corporation->modules()->where('module', Module::Invitations)->delete();
+        $this->actingAs($this->user->fresh())->getJson("/api/customers/{$this->ole->customer_id}/invitations")->assertNotFound();
+    }
+
     private function bookAsOle(string $startsAt): void
     {
         $this->postJson("/api/b/{$this->ole->token}/booking", ['starts_at' => $startsAt])->assertOk();

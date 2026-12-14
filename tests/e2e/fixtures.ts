@@ -115,12 +115,12 @@ export async function seedBookingLink(
 export async function seedSentInvitation(
     request: APIRequestContext,
     options: { book_first?: boolean } = {},
-): Promise<{ token: string; invitationId: number }> {
+): Promise<{ token: string; invitationId: number; customerId: number }> {
     const response = await request.post(`${API_BASE_URL}/_test/booking-link`, { data: options, headers: { Accept: 'application/json' } });
     if (!response.ok()) {
         throw new Error(`/_test/booking-link failed: ${response.status()} ${await response.text()}`);
     }
 
     const body = await response.json();
-    return { token: body.token, invitationId: body.invitation_id };
+    return { token: body.token, invitationId: body.invitation_id, customerId: body.customer_id };
 }

@@ -5,7 +5,7 @@ namespace App\Invitations\Drafts;
 use App\Enums\InvitationStatus;
 use App\Inbox\Support\HtmlSanitizer;
 use App\Invitations\Actions\BookingAction;
-use App\Models\BookingSchedule;
+use App\Invitations\Booking\ScheduleWriter;
 use App\Models\Corporation;
 use App\Models\Invitation;
 use App\Models\User;
@@ -27,6 +27,7 @@ class SaveDraft
     public function __construct(
         private readonly RecipientRows $recipientRows,
         private readonly HtmlSanitizer $sanitizer,
+        private readonly ScheduleWriter $scheduleWriter,
     ) {}
 
     /**
@@ -57,57 +58,13 @@ class SaveDraft
                 'deadline_at' => filled($data['deadline'] ?? null) ? CarbonImmutable::parse($data['deadline'], $timezone) : null,
             ])->save();
 
-            $schedule = $this->saveSchedule($invitation, $schedule, $data['schedule']);
+            $this->scheduleWriter->write($invitation, $schedule, $data['schedule']);
             $this->saveRecipients($corporation, $invitation, $data['recipients']);
 
             EventRecorder::record($corporation, $creating ? 'invitation.created' : 'invitation.updated', subject: $invitation, actor: $user);
 
             return $invitation->fresh();
         });
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function saveSchedule(Invitation $invitation, ?BookingSchedule $schedule, array $data): BookingSchedule
-    {
-        $attributes = [
-            'visit_minutes' => $data['visit_minutes'],
-            'gap_minutes' => $data['gap_minutes'],
-            'rounding_minutes' => $data['rounding_minutes'],
-            'notice_hours' => $data['notice_hours'],
-        ];
-
-        $schedule = $schedule !== null
-            ? tap($schedule)->update($attributes)
-            : $invitation->bookingSchedule()->create($attributes);
-
-        $schedule->staff()->sync(collect($data['staff_ids'])
-            ->values()
-            ->mapWithKeys(fn ($staffId, $position) => [(int) $staffId => ['position' => $position]])
-            ->all());
-
-        $schedule->days()->delete();
-        foreach ($data['days'] as $day) {
-            $schedule->days()->create([
-                'staff_id' => $day['staff_id'] ?? null,
-                'date' => $day['date'],
-                'starts_at' => $day['starts_at'],
-                'ends_at' => $day['ends_at'],
-            ]);
-        }
-
-        $schedule->breaks()->delete();
-        foreach ($data['breaks'] as $break) {
-            $schedule->breaks()->create([
-                'staff_id' => $break['staff_id'] ?? null,
-                'date' => $break['date'] ?? null,
-                'starts_at' => $break['starts_at'],
-                'ends_at' => $break['ends_at'],
-            ]);
-        }
-
-        return $schedule;
     }
 
     /**
