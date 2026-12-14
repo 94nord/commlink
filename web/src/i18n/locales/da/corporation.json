@@ -8,5 +8,10 @@
     "logo_alt": "Virksomhedens logo",
     "replace_logo": "Udskift logo",
     "upload_logo": "Upload logo",
-    "remove": "Fjern"
+    "remove": "Fjern",
+    "email_footer": "Footer på mails",
+    "email_footer_hint": "Står under alle mails, firmaet sender: svar fra indbakken, invitationer og bekræftelser. I et svar kan den rettes eller slettes for den ene mail.",
+    "email_footer_placeholder": "Fx firmanavn, adresse, telefon og CVR",
+    "save_footer": "Gem footer",
+    "footer_saved": "Footeren er gemt."
 }

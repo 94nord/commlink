@@ -9,4 +9,13 @@ server {
     location / {
         try_files $uri $uri/ /index.html;
     }
+
+    # The outgoing emails' webfont (server: App\Inbox\Email\EmailHtml). A
+    # webmail in a browser loads it from another origin, which needs CORS;
+    # an unknown font is a 404, never the SPA.
+    location /fonts/ {
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "public, max-age=2592000";
+        try_files $uri =404;
+    }
 }

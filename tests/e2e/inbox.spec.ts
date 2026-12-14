@@ -207,6 +207,21 @@ test('unread messages are counted in the queue until the conversation is opened'
     await expect(row.getByText('2', { exact: true })).toBeHidden();
 });
 
+test('the queue tab and the open conversation survive a reload', async ({ page, request }) => {
+    await receiveSms(request, '+4582345678', 'Gemmes i adressen');
+
+    await page.goto('/inbox');
+    await page.getByRole('tab', { name: 'Open' }).click();
+    await expect(page).toHaveURL(/\/inbox\?view=open$/);
+
+    await page.getByRole('link', { name: /\+4582345678/ }).click();
+    await expect(page).toHaveURL(/\/inbox\/\d+\?view=open$/);
+
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Open' })).toHaveAttribute('aria-selected', 'true');
+    await expect(thread(page).getByText('Gemmes i adressen')).toBeVisible();
+});
+
 test.describe('as a guest', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 

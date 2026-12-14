@@ -24,6 +24,8 @@ export interface User {
     is_admin: boolean;
     /** The modules the user's corporation is switched on for. */
     modules: Module[];
+    /** The firm's footer under outgoing email (sanitized HTML), if it has one. */
+    email_footer_html: string | null;
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;

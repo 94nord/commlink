@@ -122,6 +122,21 @@ class SendInvitationTest extends TestCase
         $this->assertSame(2, Event::where('type', 'invitation.recipient_sent')->count());
     }
 
+    public function test_the_firms_footer_goes_under_the_link()
+    {
+        $this->user->corporation->update(['email_footer_html' => '<p><strong>Firma ApS</strong><br>CVR 12345678</p>']);
+        $invitation = $this->draftWith([
+            ['email' => 'ole@example.com', 'name' => 'Ole Madsen', 'address' => 'Vestergade 4, 3. th'],
+        ]);
+
+        $this->send($invitation)->assertOk();
+
+        $email = $this->transport->sent[0];
+        $this->assertStringContainsString('<strong>Firma ApS</strong>', $email->html);
+        $this->assertGreaterThan(strpos($email->html, '/b/'), strpos($email->html, 'Firma ApS'));
+        $this->assertStringContainsString('CVR 12345678', $email->text);
+    }
+
     public function test_new_people_become_named_customers_with_their_address_and_email()
     {
         $invitation = $this->draftWith([['email' => 'ole@example.com', 'name' => 'Ole Madsen', 'address' => 'Vestergade 4, 3. th']]);

@@ -181,6 +181,26 @@ class EmailChannelAdapterTest extends TestCase
         $this->assertTrue(EmailMessageId::where('message_id', $sent->messageId)->exists());
     }
 
+    public function test_a_rich_reply_goes_out_in_the_apps_typeface_and_is_stored_as_written()
+    {
+        $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk');
+
+        $user = User::factory()->for($this->corporation)->create();
+        $conversation = Conversation::sole();
+
+        $this->actingAs($user)
+            ->postJson("/api/conversations/{$conversation->id}/messages", ['body' => 'Vi kommer tirsdag', 'bodyHtml' => '<p>Vi kommer <strong>tirsdag</strong></p>'])
+            ->assertStatus(201);
+
+        $html = (string) $this->transport->sent[0]->html;
+        $this->assertStringStartsWith('<!DOCTYPE html>', $html);
+        $this->assertStringContainsString("<div style=\"font-family:'Instrument Sans',", $html);
+        $this->assertStringContainsString('/fonts/instrument-sans-latin-400-normal.woff2', $html);
+        $this->assertStringContainsString('<p>Vi kommer <strong>tirsdag</strong></p>', $html);
+
+        $this->assertSame('<p>Vi kommer <strong>tirsdag</strong></p>', Message::where('direction', 'outbound')->sole()->body_html);
+    }
+
     public function test_a_reply_to_our_own_message_lands_in_the_same_exchange()
     {
         $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk');

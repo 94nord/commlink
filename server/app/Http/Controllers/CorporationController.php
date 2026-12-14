@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Inbox\Support\HtmlSanitizer;
 use App\Support\EventRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The corporation's own settings — currently just its logo. The name is set
+ * The corporation's own settings — its logo and its email footer. The name is set
  * once, at `app:create-corporation`, and has no edit endpoint: it is what
  * identifies the firm in every text and email, so changing it is not a
  * self-service form action.
@@ -25,8 +26,31 @@ class CorporationController extends Controller
             'corporation' => [
                 'name' => $corporation->name,
                 'hasLogo' => $corporation->logo_path !== null,
+                'emailFooterHtml' => $corporation->email_footer_html,
             ],
         ]);
+    }
+
+    /**
+     * The footer under every email the firm sends. Sanitized like any email
+     * body, so it can hold what the composer can write and nothing more.
+     */
+    public function updateEmailFooter(Request $request, HtmlSanitizer $sanitizer): JsonResponse
+    {
+        $corporation = $request->user()->corporation;
+        $validated = $request->validate(['emailFooterHtml' => ['nullable', 'string', 'max:10000']]);
+
+        $html = filled($validated['emailFooterHtml'] ?? null) ? $sanitizer->sanitize($validated['emailFooterHtml']) : null;
+        // An editor left with one empty paragraph has no footer.
+        if ($html !== null && trim($sanitizer->toPlainText($html)) === '') {
+            $html = null;
+        }
+
+        $corporation->update(['email_footer_html' => $html]);
+
+        EventRecorder::record($corporation, 'corporation.email_footer_updated', subject: $corporation, actor: $request->user());
+
+        return response()->json(['emailFooterHtml' => $html]);
     }
 
     public function uploadLogo(Request $request): JsonResponse

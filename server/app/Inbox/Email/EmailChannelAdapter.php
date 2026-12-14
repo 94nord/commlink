@@ -213,7 +213,8 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
             to: $thread->identity->value,
             subject: $thread->subject ?? __('inbox.default_subject'),
             text: $message->body,
-            html: $message->body_html,
+            // Sent in the app's typeface; stored as written.
+            html: $message->body_html === null ? null : EmailHtml::wrap($message->body_html),
             messageId: $messageId,
             inReplyTo: $references === [] ? null : end($references),
             references: $references,

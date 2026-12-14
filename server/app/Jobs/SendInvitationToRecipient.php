@@ -124,7 +124,7 @@ class SendInvitationToRecipient implements ShouldQueue
                 'deadline' => $invitation->deadline_at === null ? null : DanishDates::deadline($invitation->deadline_at, $timezone),
             ], fn ($value) => $value !== null),
             FrontendUrl::to('/b/'.$recipient->token),
-        ));
+        ), $invitation->corporation->email_footer_html);
 
         DB::transaction(function () use ($recipient, $invitation, $identity, $email, $open, $send) {
             $thread = $identity->threads()->create([

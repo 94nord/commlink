@@ -71,7 +71,7 @@ class SendBookingConfirmation implements ShouldQueue
             bodyHtml: $body,
             link: FrontendUrl::to('/b/'.$recipient->token),
             linkLabel: __($this->kind === 'cancelled' ? 'invitations.confirmation_rebook_link' : 'invitations.confirmation_change_link', [], 'da'),
-        ));
+        ), $invitation->corporation->email_footer_html);
 
         try {
             $send->deliver($thread, $email['text'], $email['html'], null, quiet: true);

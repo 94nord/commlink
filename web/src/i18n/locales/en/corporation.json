@@ -8,5 +8,10 @@
     "logo_alt": "Corporation logo",
     "replace_logo": "Replace logo",
     "upload_logo": "Upload logo",
-    "remove": "Remove"
+    "remove": "Remove",
+    "email_footer": "Email footer",
+    "email_footer_hint": "Goes under every email the firm sends: inbox replies, invitations and confirmations. In a reply it can be changed or removed for that one email.",
+    "email_footer_placeholder": "E.g. company name, address, phone and VAT number",
+    "save_footer": "Save footer",
+    "footer_saved": "The footer is saved."
 }

@@ -23,6 +23,7 @@ class Corporation extends Model
         'name',
         'logo_path',
         'timezone',
+        'email_footer_html',
     ];
 
     /**

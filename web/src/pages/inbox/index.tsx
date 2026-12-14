@@ -16,7 +16,7 @@ import { type BreadcrumbItem } from '@/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 /**
  * Which slice of the queue is on screen.
@@ -28,6 +28,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
  * awaiting are the same axis.
  */
 type QueueTab = 'awaiting' | 'open' | 'archived';
+
+const QUEUE_TABS: readonly QueueTab[] = ['awaiting', 'open', 'archived'];
 
 const QUEUE_QUERY: Record<QueueTab, string> = {
     awaiting: '?awaiting=us',
@@ -85,7 +87,25 @@ export default function InboxIndex() {
     // actually judged on: who is waiting for an answer. "Åbne" is everything
     // still live, answered or not; a conversation drops out of "Afventer os"
     // the moment somebody replies to it, which is the point.
-    const [tab, setTab] = useState<QueueTab>('awaiting');
+    //
+    // The tab lives in the URL (`?view=open`), so a refresh keeps it; the
+    // default leaves the URL bare.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const viewParam = searchParams.get('view');
+    const tab: QueueTab = QUEUE_TABS.includes(viewParam as QueueTab) ? (viewParam as QueueTab) : 'awaiting';
+    const setTab = (next: QueueTab) =>
+        setSearchParams(
+            (current) => {
+                const query = new URLSearchParams(current);
+                if (next === 'awaiting') query.delete('view');
+                else query.set('view', next);
+                return query;
+            },
+            { replace: true },
+        );
+    // Into a conversation with the tab kept, and nothing else: an address or
+    // exchange picked in one conversation means nothing in the next.
+    const viewSuffix = tab === 'awaiting' ? '' : `?view=${tab}`;
 
     const { data, isLoading } = useQuery({
         // Each tab caches separately, and the socket below invalidates the
@@ -132,7 +152,7 @@ export default function InboxIndex() {
                         <StartConversationDialog
                             conversations={openData?.conversations ?? conversations}
                             availableAddressTypes={availableAddressTypes}
-                            onExisting={(id) => navigate(`/inbox/${id}`)}
+                            onExisting={(id) => navigate(`/inbox/${id}${viewSuffix}`)}
                             onDraft={({ address, customerId, label }) => {
                                 const query = new URLSearchParams({ label });
                                 if (address) query.set('address', address);
@@ -144,7 +164,7 @@ export default function InboxIndex() {
 
                     <Tabs value={tab} onValueChange={(value) => setTab(value as QueueTab)}>
                         <TabsList variant="underline">
-                            {(['awaiting', 'open', 'archived'] as const).map((value) => (
+                            {QUEUE_TABS.map((value) => (
                                 // flex-1 is this column's business, not the
                                 // variant's: three tabs sharing a 320px rail.
                                 <TabsTrigger key={value} value={value} className="flex-1 px-2">
@@ -203,7 +223,7 @@ export default function InboxIndex() {
                                     return (
                                         <li key={conversation.id}>
                                             <Link
-                                                to={`/inbox/${conversation.id}`}
+                                                to={`/inbox/${conversation.id}${viewSuffix}`}
                                                 className={cn(
                                                     'block px-4 py-3 hover:bg-neutral-100 dark:hover:bg-neutral-800',
                                                     conversation.id === selectedId && 'bg-neutral-100 dark:bg-neutral-800',

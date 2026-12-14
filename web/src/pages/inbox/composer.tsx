@@ -49,6 +49,15 @@ const Composer = forwardRef<
          */
         content?: Content;
         /**
+         * The firm's email footer, set under an empty first line the way a
+         * mail client puts a signature under a new message. It is ordinary
+         * text from then on: the writer can change or delete it for this one
+         * message, and what is sent is what is shown. A box holding nothing
+         * but the footer still counts as empty. Read once at mount, like
+         * `content`.
+         */
+        signature?: string | null;
+        /**
          * Enter sends. Left out, Enter is an ordinary new paragraph — for a
          * body that is written, not sent from the keyboard (an invitation).
          */
@@ -63,12 +72,16 @@ const Composer = forwardRef<
          */
         subject?: { value: string; placeholder: string; label: string; onChange: (value: string) => void };
     }
->(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, onSubmit, onEmptyChange, onChange, subject }, ref) => {
+>(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, signature, onSubmit, onEmptyChange, onChange, subject }, ref) => {
     const { t } = useTranslation('inbox');
 
     // StarterKit reads `undefined` as "on with defaults" and `false` as
     // "not registered at all" — there is no `true`.
     const enabled = canFormat ? undefined : (false as const);
+
+    // The text the box opened with — the footer alone — so a box nobody has
+    // written in yet is still empty.
+    const baseline = useRef('');
 
     const editor = useEditor({
         extensions: [
@@ -95,9 +108,10 @@ const Composer = forwardRef<
             }),
             Placeholder.configure({ placeholder }),
         ],
-        content,
+        content: content ?? (signature ? `<p></p>${signature}` : undefined),
         editable: !disabled,
-        autofocus: autoFocus ?? false,
+        // With a footer below, the cursor starts on the empty line above it.
+        autofocus: autoFocus ? (signature ? 'start' : true) : false,
         // TipTap 3 stopped re-rendering on every transaction for
         // performance, which leaves a toolbar reading `editor.isActive()`
         // permanently stale — the buttons never light up for the mark the
@@ -119,8 +133,12 @@ const Composer = forwardRef<
                 return true;
             },
         },
+        onCreate: ({ editor }) => {
+            baseline.current = editor.getText().trim();
+        },
         onUpdate: ({ editor }) => {
-            onEmptyChange(editor.isEmpty);
+            const text = editor.getText().trim();
+            onEmptyChange(editor.isEmpty || text === '' || (signature ? text === baseline.current : false));
             onChange?.(editor.getHTML());
         },
     });

@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, LoaderCircle, Mail, 
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatLongDay, formatTime } from '@/pages/invitations/format';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 type ConversationQueryKey = readonly ['conversations', number, number | null, number | null, number | null];
 
@@ -44,14 +45,31 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const { t } = useTranslation('inbox');
     const queryClient = useQueryClient();
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [isEmpty, setIsEmpty] = useState(true);
     const [resetKey, setResetKey] = useState(0);
     const [error, setError] = useState<string | undefined>();
     const [before, setBefore] = useState<number | null>(null);
     // What is being viewed, in two levels: an address, then one exchange on
     // it. `null` at either level means "everything below here".
-    const [identity, setIdentity] = useState<number | null>(null);
-    const [thread, setThread] = useState<number | null>(null);
+    // Both live in the URL (`?identity=`, `?thread=`), so a refresh or a
+    // shared link opens the same view.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const identity = idParam(searchParams.get('identity'));
+    const thread = idParam(searchParams.get('thread'));
+    const queueView = searchParams.get('view');
+    const setView = (next: { identity?: number | null; thread?: number | null }) =>
+        setSearchParams(
+            (current) => {
+                const query = new URLSearchParams(current);
+                for (const [key, value] of Object.entries(next)) {
+                    if (value === null || value === undefined) query.delete(key);
+                    else query.set(key, String(value));
+                }
+                return query;
+            },
+            { replace: true },
+        );
     // Which exchange a reply goes into, while the view has not decided:
     // 'new' starts one, which is the default when no thread is open.
     const [target, setTarget] = useState<number | 'new' | null>(null);
@@ -73,7 +91,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // Which conversation we have already confirmed as read with the server.
     const confirmedRead = useRef<number | null>(null);
 
-    const { data, isPlaceholderData } = useQuery({
+    const { data, isPlaceholderData, error: viewError } = useQuery({
         queryKey: ['conversations', id, before, identity, thread],
         queryFn: () => {
             const query = new URLSearchParams();
@@ -163,10 +181,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     }, [id]);
 
     // A thread id belongs to one conversation; carrying it to the next would
-    // select nothing and 404.
+    // select nothing and 404. The URL's own `identity`/`thread` are dropped
+    // by the links into another conversation, which carry only the queue view.
     useEffect(() => {
-        setIdentity(null);
-        setThread(null);
         setBefore(null);
         setTarget(null);
         setSendType(null);
@@ -193,6 +210,28 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const identities = conversation?.identities ?? [];
     const threads = conversation?.threads ?? [];
     const threadsById = new Map(threads.map((item) => [item.id, item]));
+
+    // A URL naming an address or exchange this conversation does not have —
+    // an old link, one merged away — opens the whole conversation instead
+    // of an error or an empty view.
+    const staleView =
+        ((identity !== null || thread !== null) && viewError instanceof ApiError && viewError.status === 404) ||
+        (!!conversation &&
+            !isPlaceholderData &&
+            ((identity !== null && !identities.some((item) => item.id === identity)) ||
+                (thread !== null && !threads.some((item) => item.id === thread))));
+    useEffect(() => {
+        if (!staleView) return;
+        setSearchParams(
+            (current) => {
+                const query = new URLSearchParams(current);
+                query.delete('identity');
+                query.delete('thread');
+                return query;
+            },
+            { replace: true },
+        );
+    }, [staleView, setSearchParams]);
 
     // The one view with nothing narrowed away — the only place a note
     // belongs, since it is on no address and no thread. `identity`/`thread`
@@ -386,8 +425,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // Picking an address drops any exchange chosen inside the previous one,
     // and abandons a half-named new one — both belonged to where you were.
     function selectIdentity(next: number | null) {
-        setIdentity(next);
-        setThread(null);
+        setView({ identity: next, thread: null });
         setBefore(null);
         setTarget(null);
         setSubject('');
@@ -404,7 +442,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     }
 
     function selectThread(next: number | null) {
-        setThread(next);
+        setView({ thread: next });
         setBefore(null);
         setTarget(null);
         setSubject('');
@@ -440,7 +478,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         <div className="flex min-h-0 flex-1 flex-col">
             <header className="flex items-center gap-3 border-b px-4 py-3">
                 <Button variant="ghost" size="icon" className="md:hidden" asChild>
-                    <Link to="/inbox">
+                    <Link to={queueView ? `/inbox?view=${queueView}` : '/inbox'}>
                         <ArrowLeft className="h-4 w-4" />
                         <span className="sr-only">{t('back_to_inbox')}</span>
                     </Link>
@@ -497,6 +535,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                         {t(conversation.status === 'archived' ? 'reopen' : 'archive')}
                     </Button>
                 )}
+
             </header>
 
             {/* Level one: which address. Everything below is scoped to it,
@@ -641,6 +680,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                         placeholder={t('reply_placeholder')}
                         ariaLabel={t('reply_aria')}
                         canFormat={canFormat}
+                        // Email only: canFormat follows the channel, and
+                        // the key above remounts on a channel change.
+                        signature={canFormat ? user?.email_footer_html : null}
                         disabled={!conversation}
                         onSubmit={trySend}
                         onEmptyChange={setIsEmpty}
@@ -756,6 +798,12 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
             )}
         </div>
     );
+}
+
+/** A positive id from the URL, or null for anything else. */
+function idParam(value: string | null): number | null {
+    const id = Number(value);
+    return value !== null && Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /** Stand-ins for a handful of bubbles, shaped like the real ones so the timeline doesn't jump once data arrives. */

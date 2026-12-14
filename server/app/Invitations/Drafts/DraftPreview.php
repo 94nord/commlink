@@ -74,7 +74,7 @@ class DraftPreview
                 $body,
                 $this->sampleValues($counted[0] ?? null, $deadline, $timezone),
                 FrontendUrl::to('/b/eksempel'),
-            )),
+            ), $corporation->email_footer_html),
         ];
     }
 

@@ -39,6 +39,44 @@ class CorporationControllerTest extends TestCase
         $this->assertSame($originalName, $user->corporation->fresh()->name);
     }
 
+    public function test_an_admin_sets_the_email_footer_sanitized()
+    {
+        $user = User::factory()->admin()->create();
+
+        $this->actingAs($user)
+            ->putJson('/api/corporation/email-footer', ['emailFooterHtml' => '<p><strong>Firma ApS</strong></p><script>alert(1)</script>'])
+            ->assertOk()
+            ->assertJsonPath('emailFooterHtml', '<p><strong>Firma ApS</strong></p>');
+
+        $this->assertSame('<p><strong>Firma ApS</strong></p>', $user->corporation->fresh()->email_footer_html);
+
+        // Everybody's composer reads it from the signed-in user.
+        $this->actingAs($user)->getJson('/api/user')->assertJsonPath('email_footer_html', '<p><strong>Firma ApS</strong></p>');
+        $this->actingAs($user)->getJson('/api/corporation')->assertJsonPath('corporation.emailFooterHtml', '<p><strong>Firma ApS</strong></p>');
+    }
+
+    public function test_an_empty_editor_clears_the_email_footer()
+    {
+        $user = User::factory()->admin()->create();
+        $user->corporation->update(['email_footer_html' => '<p>Gammel</p>']);
+
+        $this->actingAs($user)
+            ->putJson('/api/corporation/email-footer', ['emailFooterHtml' => '<p></p>'])
+            ->assertOk()
+            ->assertJsonPath('emailFooterHtml', null);
+
+        $this->assertNull($user->corporation->fresh()->email_footer_html);
+    }
+
+    public function test_only_an_admin_sets_the_email_footer()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->putJson('/api/corporation/email-footer', ['emailFooterHtml' => '<p>Hej</p>'])
+            ->assertForbidden();
+    }
+
     public function test_a_logo_can_be_uploaded_and_streamed()
     {
         Storage::fake();

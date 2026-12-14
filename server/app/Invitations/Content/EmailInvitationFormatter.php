@@ -12,6 +12,9 @@ use App\Inbox\Support\HtmlSanitizer;
  * The plain-text form is built alongside rather than stripped from the HTML:
  * stripping would keep the button's label and lose its address, leaving a
  * text-only mail client with "Book en tid" and nowhere to go.
+ *
+ * The firm's footer, when it has one, goes last — under the link, as under
+ * every email the firm sends.
  */
 class EmailInvitationFormatter
 {
@@ -20,8 +23,10 @@ class EmailInvitationFormatter
     /**
      * @return array{subject: string, html: string, text: string}
      */
-    public function format(RenderedInvitation $invitation): array
+    public function format(RenderedInvitation $invitation, ?string $footerHtml = null): array
     {
+        $footer = filled($footerHtml) ? '<div style="margin-top:24px">'.$footerHtml.'</div>' : '';
+
         $button = sprintf(
             '<p><a href="%s" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#18181b;color:#ffffff;text-decoration:none;font-weight:600">%s</a></p>',
             e($invitation->link),
@@ -32,8 +37,8 @@ class EmailInvitationFormatter
 
         return [
             'subject' => $invitation->subject,
-            'html' => $this->place($invitation->bodyHtml, $button),
-            'text' => $this->sanitizer->toPlainText($this->place($invitation->bodyHtml, $plainLink)),
+            'html' => $this->place($invitation->bodyHtml, $button).$footer,
+            'text' => $this->sanitizer->toPlainText($this->place($invitation->bodyHtml, $plainLink).$footer),
         ];
     }
 

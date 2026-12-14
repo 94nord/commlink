@@ -78,6 +78,8 @@ Route::middleware('auth:sanctum')->group(function () {
                 ->pluck('module')
                 ->map(fn (Module $module) => $module->value)
                 ->values(),
+            // The composer puts it under every email reply, for everyone.
+            'email_footer_html' => $user->corporation->email_footer_html,
         ];
     });
 
@@ -192,6 +194,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('staff/{staff}/invite', [StaffController::class, 'invite'])->name('staff.invite');
 
         Route::get('corporation', [CorporationController::class, 'edit'])->name('corporation.edit');
+        Route::put('corporation/email-footer', [CorporationController::class, 'updateEmailFooter'])->name('corporation.email-footer.update');
         Route::get('corporation/logo', [CorporationController::class, 'logo'])->name('corporation.logo');
         Route::post('corporation/logo', [CorporationController::class, 'uploadLogo'])->name('corporation.logo.store');
         Route::delete('corporation/logo', [CorporationController::class, 'deleteLogo'])->name('corporation.logo.destroy');

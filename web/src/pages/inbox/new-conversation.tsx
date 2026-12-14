@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
@@ -23,6 +24,7 @@ export default function NewConversationPane() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const { user } = useAuth();
     const [isEmpty, setIsEmpty] = useState(true);
     const [errors, setErrors] = useState<Record<string, string[]>>({});
     const composerRef = useRef<ComposerHandle>(null);
@@ -89,6 +91,9 @@ export default function NewConversationPane() {
                     placeholder={t('first_message_placeholder')}
                     ariaLabel={t('reply_aria')}
                     canFormat={false}
+                    // A first email gets the firm's footer too, as plain
+                    // text, since a new conversation sends no formatting yet.
+                    signature={address?.includes('@') ? user?.email_footer_html : null}
                     autoFocus
                     onSubmit={trySend}
                     onEmptyChange={setIsEmpty}

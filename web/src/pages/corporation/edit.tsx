@@ -1,9 +1,11 @@
 import { api, ApiError, apiUrl } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
+import Composer from '@/pages/inbox/composer';
 import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -12,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 interface CorporationDetail {
     name: string;
     hasLogo: boolean;
+    emailFooterHtml: string | null;
 }
 
 export default function CorporationEdit() {
@@ -19,6 +22,7 @@ export default function CorporationEdit() {
     usePageTitle(t('title'));
     const breadcrumbs: BreadcrumbItem[] = [{ title: t('title'), href: '/corporation' }];
     const queryClient = useQueryClient();
+    const { refresh } = useAuth();
     const { data } = useQuery({
         queryKey: ['corporation'],
         queryFn: () => api.get<{ corporation: CorporationDetail }>('/api/corporation'),
@@ -44,6 +48,26 @@ export default function CorporationEdit() {
         },
         onError: (err) => {
             if (err instanceof ApiError) setLogoError(err.fieldError('logo'));
+            else throw err;
+        },
+    });
+
+    // The footer as edited, until saved; null while it is untouched.
+    const [footer, setFooter] = useState<string | null>(null);
+    const [footerSaved, setFooterSaved] = useState(false);
+    const [footerError, setFooterError] = useState<string>();
+    const saveFooter = useMutation({
+        mutationFn: (html: string) => api.put<{ emailFooterHtml: string | null }>('/api/corporation/email-footer', { emailFooterHtml: html }),
+        onSuccess: () => {
+            invalidate();
+            // The composer reads the footer from the signed-in user.
+            refresh();
+            setFooter(null);
+            setFooterSaved(true);
+            setFooterError(undefined);
+        },
+        onError: (err) => {
+            if (err instanceof ApiError) setFooterError(err.fieldError('emailFooterHtml') ?? err.message);
             else throw err;
         },
     });
@@ -121,6 +145,37 @@ export default function CorporationEdit() {
                         )}
                     </div>
                     <InputError message={logoError} />
+                </div>
+
+                <div className="max-w-2xl space-y-3">
+                    <div>
+                        <Label htmlFor="email-footer">{t('email_footer')}</Label>
+                        <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('email_footer_hint')}</p>
+                    </div>
+                    <div id="email-footer">
+                        <Composer
+                            placeholder={t('email_footer_placeholder')}
+                            ariaLabel={t('email_footer')}
+                            canFormat
+                            content={corporation.emailFooterHtml ?? ''}
+                            onEmptyChange={() => {}}
+                            onChange={(html) => {
+                                setFooter(html);
+                                setFooterSaved(false);
+                            }}
+                        />
+                    </div>
+                    <InputError message={footerError} />
+                    <div className="flex items-center gap-3">
+                        <Button
+                            type="button"
+                            disabled={footer === null || saveFooter.isPending}
+                            onClick={() => footer !== null && saveFooter.mutate(footer)}
+                        >
+                            {t('save_footer')}
+                        </Button>
+                        {footerSaved && <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('footer_saved')}</span>}
+                    </div>
                 </div>
             </div>
         </AppLayout>
