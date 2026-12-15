@@ -107,7 +107,51 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
                 // is kept rather than lost.
                 'body_plain' => isset($payload['body_plain']) ? (string) $payload['body_plain'] : null,
             ], fn ($value) => $value !== null),
+            automatic: static::isAutomatic((array) ($payload['headers'] ?? [])),
         );
+    }
+
+    /**
+     * Whether the mail says nobody wrote it: an out-of-office, an automatic
+     * acknowledgement, a ticket system's receipt.
+     *
+     * `Auto-Submitted` (RFC 3834) is the standard, and anything but `no`
+     * means automatic; Exchange and Outlook send it on their out-of-office
+     * replies. `X-Autoreply` and `Precedence: auto_reply` are the older
+     * conventions some servers still use instead. Deliberately not
+     * `Precedence: bulk` or `list`: a newsletter is not a reply, and a
+     * customer writing from a mailing list is still a customer writing.
+     *
+     * @param  array<string, mixed>  $headers  name => value, any case
+     */
+    public static function isAutomatic(array $headers): bool
+    {
+        $header = function (string $name) use ($headers): ?string {
+            foreach ($headers as $key => $value) {
+                if (strcasecmp((string) $key, $name) === 0) {
+                    $value = is_array($value) ? reset($value) : $value;
+
+                    return is_scalar($value) ? strtolower(trim((string) $value)) : null;
+                }
+            }
+
+            return null;
+        };
+
+        $autoSubmitted = $header('Auto-Submitted');
+
+        // The value may carry parameters: `auto-replied; owner-email=…`.
+        if ($autoSubmitted !== null && $autoSubmitted !== '' && trim(explode(';', $autoSubmitted)[0]) !== 'no') {
+            return true;
+        }
+
+        $autoreply = $header('X-Autoreply');
+
+        if ($autoreply !== null && ! in_array($autoreply, ['', 'no', 'false', '0'], true)) {
+            return true;
+        }
+
+        return $header('Precedence') === 'auto_reply';
     }
 
     /**

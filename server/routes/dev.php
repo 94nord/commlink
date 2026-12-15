@@ -143,6 +143,8 @@ Route::post('_dev/inbound-email', function (Request $request, ChannelRegistry $c
         'subject' => $validated['subject'] ?? null,
         'text' => $validated['text'] ?? null,
         'message_id' => $validated['message_id'] ?? bin2hex(random_bytes(8)).'@dev.invalid',
+        // An `Auto-Submitted` header here plays an out-of-office.
+        'headers' => $validated['headers'] ?? [],
     ]));
 
     return response()->noContent();

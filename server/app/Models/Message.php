@@ -37,6 +37,15 @@ class Message extends Model
      *
      * @var list<string>
      */
+    /**
+     * So a message made in memory says what the column defaults to.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'automatic' => false,
+    ];
+
     protected $fillable = [
         'corporation_id',
         'thread_id',
@@ -48,6 +57,7 @@ class Message extends Model
         'body_html',
         'channel_data',
         'sent_at',
+        'automatic',
     ];
 
     /**
@@ -60,6 +70,7 @@ class Message extends Model
             'direction' => MessageDirection::class,
             'channel_data' => 'array',
             'sent_at' => 'datetime',
+            'automatic' => 'boolean',
         ];
     }
 

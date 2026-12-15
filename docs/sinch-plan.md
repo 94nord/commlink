@@ -1063,7 +1063,12 @@ Goal: a message that did not arrive says so, on both channels
       and `number_of_message_parts`.
 - [ ] Mailgun delivery webhooks (`delivered`, `permanent_fail`,
       `temporary_fail`, `complained`) onto the same columns, matched by the
-      Mailgun id in `channel_data`.
+      Mailgun id in `channel_data`. *Partly there (2026-12-15):*
+      `MailgunEventController` already takes permanent failures and
+      rejections, matched by our Message-ID, into `RecordDeliveryFailure`
+      — a line in the conversation and `message.delivery_failed` on the
+      spine, already in `BroadcastInboxUpdate::TYPES`. What is left here is
+      the columns, the other event types and the mark on the message.
 - [ ] Suppression made visible: a send refused because the address is on a
       bounce/complaint list becomes a named failure, not silence, and ops
       gets a way to clear one.

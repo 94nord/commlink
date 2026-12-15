@@ -110,6 +110,8 @@
     "waiting_hours_minutes": "waiting {{hours}} h {{minutes}} min",
     "waiting_days_one": "waiting 1 day",
     "waiting_days_other": "waiting {{count}} days",
+    "delivery_failed_notice": "The email to {{address}} did not arrive:",
+    "automatic_reply": "Automatic reply",
     "invitation_chip": "Invitation: {{title}}",
     "booking_notice_created": "Booked {{day}} at {{time}} · {{title}}",
     "booking_notice_changed": "Moved their time to {{day}} at {{time}} · {{title}}",

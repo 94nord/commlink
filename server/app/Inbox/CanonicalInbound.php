@@ -61,5 +61,14 @@ final class CanonicalInbound
          * @var list<array{url: string, contentType: string}>
          */
         public readonly array $attachments = [],
+
+        /**
+         * Nobody wrote this — an out-of-office or an automatic
+         * acknowledgement. How that is told is the channel's business; what
+         * follows from it is the core's: kept in the timeline, but it does
+         * not move the conversation, start an Afventer clock or count as
+         * unread.
+         */
+        public readonly bool $automatic = false,
     ) {}
 }

@@ -17,6 +17,7 @@ use App\Http\Controllers\CustomerInvitationController;
 use App\Http\Controllers\CustomerPhoneController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MailgunEventController;
 use App\Http\Controllers\MailgunInboundController;
 use App\Http\Controllers\PhotoUploadController;
 use App\Http\Controllers\Settings\PasswordController;
@@ -38,6 +39,14 @@ use Illuminate\Support\Facades\Route;
 Route::post('webhooks/mailgun/{token}', MailgunInboundController::class)
     ->middleware(['throttle:600,1', VerifyMailgunSignature::class])
     ->name('webhooks.mailgun.inbound');
+
+// Mailgun's delivery events — the permanent failures and rejections that
+// become a line in the conversation and a Failed invitation recipient.
+// Webhooks are set per sending domain in Mailgun, so each firm's domain
+// points here. Same signature, same unguessable path.
+Route::post('webhooks/mailgun/{token}/events', MailgunEventController::class)
+    ->middleware(['throttle:600,1', VerifyMailgunSignature::class])
+    ->name('webhooks.mailgun.events');
 
 // The customer's photo upload page. No account, no session behind it — the
 // token in the URL is the whole authority, which is why it is narrow (one

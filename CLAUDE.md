@@ -154,8 +154,16 @@ built against Mailgun but unproved against a real account: the inbound
 webhook (`MailgunInboundController`, `POST /api/webhooks/mailgun/{token}`),
 the `mailgun` transport and domain check, and address verification (DNS
 plus a forwarding round trip — firms keep their own mailbox and forward to a
-Commlink ingest address; `docs/email-plan.md` decisions 3 and 13). Still
-missing: inbound attachments, delivery status/bounces and auto-replies.
+Commlink ingest address; `docs/email-plan.md` decisions 3 and 13), and the
+delivery-event webhook (`MailgunEventController`, `…/{token}/events`).
+Auto-replies are a neutral `messages.automatic` flag the email adapter sets
+from the headers; the core keeps them out of unread, Afventer, reopening
+and ordering. A hard bounce goes through `RecordDeliveryFailure` — a quiet
+channel-less line in the conversation plus `message.delivery_failed` on the
+spine, where `FailBouncedInvitationRecipient` marks an invitation recipient
+Failed. Still missing: inbound attachments, and full delivery status
+(per-message status columns, SMS delivery reports — `docs/sinch-plan.md`
+slice 5).
 **The email provider is now decided — Mailgun, EU region**
 (2026-12-11, separately from SMS; see `docs/product.md` → "First customer
 and launch scope", which also covers auto-replies, bounces and spam). Those

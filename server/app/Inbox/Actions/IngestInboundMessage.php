@@ -62,18 +62,26 @@ class IngestInboundMessage
                 'body_html' => $bodyHtml,
                 'channel_data' => $channelData !== [] ? $channelData : null,
                 'sent_at' => $inbound->sentAt,
+                'automatic' => $inbound->automatic,
             ]);
 
             $conversation = $this->open->handle($identity->customer);
 
-            // The customer writing again is what brings an archived
-            // conversation back — the same one, never a new one, so the
-            // history the firm archived is the history it gets back.
-            if ($conversation->reopen()) {
-                EventRecorder::record($corporation, 'conversation.reopened', subject: $conversation);
-            }
+            if ($inbound->automatic) {
+                // An out-of-office is not the customer writing. It is in the
+                // timeline, but the conversation stays where it was: not
+                // reopened, not moved up, no Afventer clock.
+                $conversation->showQuietly($message);
+            } else {
+                // The customer writing again is what brings an archived
+                // conversation back — the same one, never a new one, so the
+                // history the firm archived is the history it gets back.
+                if ($conversation->reopen()) {
+                    EventRecorder::record($corporation, 'conversation.reopened', subject: $conversation);
+                }
 
-            $conversation->touchLastMessage($message);
+                $conversation->touchLastMessage($message);
+            }
 
             EventRecorder::record($corporation, 'message.received', subject: $message);
 

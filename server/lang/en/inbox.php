@@ -24,4 +24,7 @@ return [
     'not_a_supported_file' => 'That file is not something we can accept. Use a JPG, PNG, WEBP or PDF.',
     'upload_too_large' => 'That is too much to send at once — :max kilobytes in total. Send the rest in a second batch.',
 
+    'line_delivery_failed' => 'The email to :address did not arrive: :reason',
+    'delivery_failed_unknown' => 'The recipient\'s mail server refused it.',
+
 ];

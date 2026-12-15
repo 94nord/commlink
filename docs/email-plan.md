@@ -471,9 +471,33 @@ round trip against live mail is still unproved):
         kept in `channel_data`. 406 only for mail that can never be handled.
       - Credentials pinned empty in `phpunit.xml` and `app-test`.
       - PHPUnit: `MailgunWebhookTest`, `MailgunTransportTest`.
+      - Auto-replies (built 2026-12-15): `EmailChannelAdapter::isAutomatic()`
+        reads `Auto-Submitted` (anything but `no`), `X-Autoreply` and
+        `Precedence: auto_reply` — not `bulk`/`list` — into
+        `CanonicalInbound::$automatic`, stored as `messages.automatic`. The
+        core shows such a message quietly: no reopen, no move, no Afventer
+        clock, not unread, and not where a reply goes. The timeline marks it
+        "Autosvar".
+      - Bounces (built 2026-12-15): `MailgunEventController` at
+        `POST /api/webhooks/mailgun/{token}/events`, same signature check
+        (the middleware reads it nested under `signature` in the JSON).
+        `failed` + `permanent` (a hard bounce, or `suppress-bounce` for an
+        address already on Mailgun's list) and `rejected` count; temporary
+        failures and everything else are acknowledged and ignored. Matched by
+        our Message-ID via `email_message_ids`. `RecordDeliveryFailure`
+        (core, channel-neutral) writes a quiet line in the conversation and
+        records `message.delivery_failed`, which is pushed to the inbox and
+        on which `FailBouncedInvitationRecipient` sets a Sent recipient to
+        Failed with the receiving server's reason. **Webhooks are set per
+        domain in Mailgun**: each firm's sending domain needs the
+        `permanent_fail` webhook pointed at this URL — a runbook step.
+      - PHPUnit: `AutoReplyTest`, `MailgunEventsTest`, plus a bounce test
+        in `SendInvitationTest`.
       - **Not in it:** inbound attachments
-        (`docs/email-attachments-plan.md` slice 1), delivery status and
-        bounces (`docs/sinch-plan.md` slice 5), auto-replies. And the
+        (`docs/email-attachments-plan.md` slice 1), full delivery status —
+        per-message status columns and a mark on the failed message itself
+        (`docs/sinch-plan.md` slice 5); the line in the conversation stands
+        in for that for now. And the
         Mailgun side itself — the account, the ingest domain as a receiving
         domain, one `catch_all()` route forwarding to the webhook, each
         firm's domain as a sending domain — is console work for the

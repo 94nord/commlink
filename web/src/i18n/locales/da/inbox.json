@@ -110,6 +110,8 @@
     "waiting_hours_minutes": "venter {{hours}} t {{minutes}} min",
     "waiting_days_one": "venter 1 dag",
     "waiting_days_other": "venter {{count}} dage",
+    "delivery_failed_notice": "Mailen til {{address}} kom ikke frem:",
+    "automatic_reply": "Autosvar",
     "invitation_chip": "Invitation: {{title}}",
     "booking_notice_created": "Bookede {{day}} kl. {{time}} · {{title}}",
     "booking_notice_changed": "Flyttede sin tid til {{day}} kl. {{time}} · {{title}}",

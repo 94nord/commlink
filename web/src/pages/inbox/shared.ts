@@ -55,6 +55,13 @@ export interface MessageItem {
         /** The user who did it; null when the recipient did it themselves. */
         actor: string | null;
     } | null;
+    /**
+     * Set when this is not a message but the news that an earlier one never
+     * arrived (a hard bounce) — shown as a line in the timeline.
+     */
+    deliveryFailure: { address: string | null; reason: string | null } | null;
+    /** Nobody wrote it — an out-of-office. Shown, but marked: it moved nothing. */
+    automatic: boolean;
     /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
     invitation: { id: number; title: string } | null;
 }

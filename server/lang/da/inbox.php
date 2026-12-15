@@ -24,4 +24,7 @@ return [
     'not_a_supported_file' => 'Den fil kan vi ikke modtage. Brug JPG, PNG, WEBP eller PDF.',
     'upload_too_large' => 'Det er for meget at sende på én gang — højst :max kilobyte i alt. Send resten i endnu en omgang.',
 
+    'line_delivery_failed' => 'Mailen til :address kom ikke frem: :reason',
+    'delivery_failed_unknown' => 'Modtagerens mailserver afviste den.',
+
 ];

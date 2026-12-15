@@ -267,8 +267,10 @@ answers.
 The email channel is built up to the provider: corporation addresses,
 modules, threading, sanitizing and a rich composer, with outbound landing in
 Mailpit in development (`docs/email-plan.md`). Mailgun is wired in — the
-inbound webhook, sending over its API, and proving each address in both
-directions — but not yet tried against a real account.
+inbound webhook, sending over its API, proving each address in both
+directions, and the delivery-event webhook for bounces — but not yet tried
+against a real account. Auto-replies and bounces are handled as the launch
+list below says.
 
 Conversations group by **person**, and a person is reached at addresses: a
 phone number is one address whether the customer texts it, sends a picture

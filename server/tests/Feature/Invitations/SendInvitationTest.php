@@ -248,6 +248,41 @@ class SendInvitationTest extends TestCase
             ->assertJsonPath('invitations.0.failed_count', 1);
     }
 
+    public function test_a_bounce_marks_the_recipient_failed_with_the_reason()
+    {
+        config([
+            'inbox.email.mailgun.webhook_signing_key' => 'whsec-test',
+            'inbox.email.webhook_token' => 'path-secret',
+        ]);
+        $this->send($this->draftWith([['email' => 'ole@example.com', 'name' => 'Ole Madsen', 'address' => 'Vestergade 4']]))->assertOk();
+        $recipient = InvitationRecipient::sole();
+        $timestamp = (string) now()->getTimestamp();
+
+        $this->withoutHeader('Origin')->postJson('/api/webhooks/mailgun/path-secret/events', [
+            'signature' => [
+                'timestamp' => $timestamp,
+                'token' => 'mailgun-token',
+                'signature' => hash_hmac('sha256', $timestamp.'mailgun-token', 'whsec-test'),
+            ],
+            'event-data' => [
+                'event' => 'failed',
+                'severity' => 'permanent',
+                'recipient' => 'ole@example.com',
+                'message' => ['headers' => ['message-id' => $recipient->message->channel_data['message_id']]],
+                'delivery-status' => ['code' => 550, 'description' => '550 5.1.1 User unknown'],
+            ],
+        ])->assertNoContent();
+
+        $recipient->refresh();
+        $this->assertSame(InvitationRecipientStatus::Failed, $recipient->status);
+        $this->assertSame('550 5.1.1 User unknown', $recipient->failure);
+        $this->assertTrue(Event::where('type', 'invitation.recipient_failed')->where('subject_id', $recipient->id)->exists());
+
+        // The line is in Ole's conversation too.
+        $this->assertSame(1, $recipient->customer->conversation->messages()->whereNull('channel')
+            ->get()->filter(fn ($line) => ($line->channel_data['source'] ?? null) === 'delivery_failure')->count());
+    }
+
     public function test_sending_is_refused_without_recipients()
     {
         $this->send($this->draftWith([]))->assertUnprocessable()->assertJsonValidationErrors('recipients');

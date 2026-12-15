@@ -18,6 +18,9 @@ class BroadcastInboxUpdate
 {
     private const TYPES = [
         'message.received', 'message.sent',
+        // Arrives minutes after the send, long after the request that made
+        // it returned — the line it writes only shows up if it is pushed.
+        'message.delivery_failed',
         'note.created', 'note.updated', 'note.deleted',
         // Archiving moves a conversation between two lists, so everyone
         // else's queue is wrong until they hear about it.
@@ -37,7 +40,7 @@ class BroadcastInboxUpdate
             // directly; every other one is reached through its address.
             $conversation = $subject->hasNoChannel()
                 ? $subject->conversation
-                : $subject->thread->identity->customer->conversation;
+                : $subject->thread?->identity?->customer?->conversation;
         } elseif ($subject instanceof ConversationNote) {
             $conversation = $subject->conversation;
         } elseif ($subject instanceof Conversation) {

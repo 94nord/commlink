@@ -215,6 +215,8 @@ class Conversation extends Model
         return $this->timeline()
             ->reorder()
             ->where('direction', MessageDirection::Inbound)
+            // An out-of-office is not somebody waiting for an answer.
+            ->where('automatic', false)
             // Ordering here is by (sent_at, id) — a merge can bring older
             // messages in under newer ids — so "after the last answer" is
             // that same pair compared as one.
@@ -267,6 +269,9 @@ class Conversation extends Model
         $latestInbound = Message::query()
             ->whereIn('thread_id', $threadIds)
             ->where('direction', MessageDirection::Inbound)
+            // An out-of-office on some old exchange must not pull the reply
+            // over there.
+            ->where('automatic', false)
             ->orderByDesc('sent_at')
             ->orderByDesc('id')
             ->first();
@@ -323,6 +328,8 @@ class Conversation extends Model
 
     /**
      * How many messages *from the customer* this person has not seen.
+     * Automatic replies are not counted: nobody has to catch up on an
+     * out-of-office.
      *
      * Only inbound: a colleague's reply is not something you have to catch
      * up on, and counting it would leave the whole firm looking behind
@@ -338,6 +345,7 @@ class Conversation extends Model
         return $this->timeline()
             ->reorder()
             ->where('direction', MessageDirection::Inbound)
+            ->where('automatic', false)
             ->when($marker !== null, fn ($query) => $query->where('messages.id', '>', $marker))
             ->count();
     }

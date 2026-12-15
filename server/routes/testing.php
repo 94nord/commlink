@@ -186,7 +186,8 @@ Route::post('_test/inbound-email', function (Request $request, ChannelRegistry $
         // Where the provider actually delivered it — after a forward, the
         // ingest alias rather than `to` (docs/email-plan.md decision 3).
         'recipient' => ['nullable', 'string'],
-        // Read only by the forwarding check, as the webhook will pass them.
+        // Read by the forwarding check and the auto-reply test, as the
+        // webhook passes them.
         'headers' => ['nullable', 'array'],
         'spam' => ['nullable', 'boolean'],
     ]);
@@ -216,6 +217,7 @@ Route::post('_test/inbound-email', function (Request $request, ChannelRegistry $
         'message_id' => $validated['message_id'] ?? bin2hex(random_bytes(8)).'@test.invalid',
         'in_reply_to' => $validated['in_reply_to'] ?? null,
         'references' => $validated['references'] ?? null,
+        'headers' => $validated['headers'] ?? [],
     ]));
 
     return response()->noContent();

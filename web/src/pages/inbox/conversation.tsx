@@ -22,7 +22,7 @@ import {
 } from '@/pages/inbox/shared';
 import UploadLinkDialog from '@/pages/inbox/upload-link-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CircleAlert, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatLongDay, formatTime } from '@/pages/invitations/format';
@@ -847,6 +847,24 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
         );
     }
 
+    // Nor this: an earlier message bounced. Said as a line, in red, because
+    // the firm otherwise believes the customer was told.
+    if (message.deliveryFailure) {
+        const failure = message.deliveryFailure;
+        return (
+            <li className="flex justify-center">
+                <p className="flex max-w-[90%] items-start gap-1.5 rounded-2xl border border-red-200 px-3 py-1 text-xs text-red-700 dark:border-red-900 dark:text-red-400">
+                    <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span className="break-words">
+                        {t('delivery_failed_notice', { address: failure.address ?? '' })}
+                        {failure.reason ? ` ${failure.reason}` : ''}
+                    </span>
+                    <span className="shrink-0 text-red-400">· {formatTimestamp(message.sentAt)}</span>
+                </p>
+            </li>
+        );
+    }
+
     const images = message.attachments.filter((attachment) => attachment.contentType.startsWith('image/'));
     const files = message.attachments.filter((attachment) => !attachment.contentType.startsWith('image/'));
 
@@ -924,6 +942,10 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
                         {message.author ? `${message.author.name} · ` : ''}
                         {formatTimestamp(message.sentAt)}
                     </span>
+                    {/* An out-of-office stays in the timeline but moved
+                        nothing — said here, so nobody wonders why it is not
+                        in Afventer. */}
+                    {message.automatic && <span>· {t('automatic_reply')}</span>}
                 </div>
             </div>
         </li>

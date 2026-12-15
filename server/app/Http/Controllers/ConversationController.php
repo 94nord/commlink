@@ -119,11 +119,13 @@ class ConversationController extends Controller
             ->whereNull('identities.deleted_at')
             ->whereNull('threads.deleted_at')
             ->where('messages.direction', MessageDirection::Inbound->value)
+            ->where('messages.automatic', false)
             ->select('conversations.id as conversation_id', 'messages.id as message_id');
 
         $viaConversation = DB::table('messages')
             ->whereIn('messages.conversation_id', $conversationIds)
             ->where('messages.direction', MessageDirection::Inbound->value)
+            ->where('messages.automatic', false)
             ->select('messages.conversation_id as conversation_id', 'messages.id as message_id');
 
         return DB::query()
@@ -540,6 +542,7 @@ class ConversationController extends Controller
             ->whereIn('threads.identity_id', $identityIds)
             ->whereNull('threads.deleted_at')
             ->where('messages.direction', MessageDirection::Inbound->value)
+            ->where('messages.automatic', false)
             ->when($lastRead !== null, fn ($query) => $query->where('messages.id', '>', $lastRead))
             ->groupBy('threads.identity_id')
             ->selectRaw('threads.identity_id as identity_id, count(messages.id) as unread')
@@ -680,6 +683,15 @@ class ConversationController extends Controller
                 // Who did it, when it was the firm rather than the recipient.
                 'actor' => $message->channel_data['actor'] ?? null,
             ] : null,
+            // An outbound message that never arrived, as a line in the
+            // timeline (RecordDeliveryFailure). The facts, as above.
+            'deliveryFailure' => ($message->channel_data['source'] ?? null) === 'delivery_failure' ? [
+                'address' => $message->channel_data['address'] ?? null,
+                'reason' => $message->channel_data['reason'] ?? null,
+            ] : null,
+            // Nobody wrote it — an out-of-office. Shown, but marked, since it
+            // moved nothing.
+            'automatic' => $message->automatic,
             // The invitation this message delivered, for the chip on it in
             // the timeline. Null on every ordinary message.
             'invitation' => $message->invitationRecipient?->invitation === null ? null : [

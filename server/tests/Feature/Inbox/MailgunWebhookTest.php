@@ -97,6 +97,13 @@ class MailgunWebhookTest extends TestCase
         $this->assertSame(1, $this->corporation->messages()->count());
     }
 
+    public function test_an_out_of_office_is_recognised_from_the_headers_mailgun_hands_over()
+    {
+        $this->deliver([], ['Auto-Submitted' => 'auto-replied'])->assertNoContent();
+
+        $this->assertTrue($this->corporation->messages()->sole()->automatic);
+    }
+
     public function test_an_unsigned_request_is_refused()
     {
         $this->deliver(['signature' => str_repeat('0', 64)])->assertUnauthorized();
