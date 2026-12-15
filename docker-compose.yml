@@ -267,6 +267,10 @@ services:
       SMS_TRANSPORT: log
       EMAIL_TRANSPORT: log
       EMAIL_DOMAIN_VERIFIER: manual
+      MAILGUN_API_KEY: ""
+      MAILGUN_WEBHOOK_SIGNING_KEY: ""
+      INBOX_EMAIL_WEBHOOK_TOKEN: ""
+      INBOX_EMAIL_DEV_ALLOWED_RECIPIENTS: ""
       # Same reason: no Reverb server runs in the test stack (see reverb-dev
       # under dev), so a live "reverb" connection here would fail every
       # request that broadcasts.

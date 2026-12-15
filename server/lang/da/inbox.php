@@ -15,6 +15,8 @@ return [
     'channel_has_one_thread' => 'Denne kanal har én samtale per adresse, så der er ikke en ny at starte.',
     'module_not_enabled' => 'Denne virksomhed er ikke tilmeldt :module, så der kan ikke sendes noget der. Tidligere beskeder kan stadig læses.',
     'no_email_address' => 'Denne virksomhed har endnu ikke en e-mailadresse og kan derfor ikke sende mails. Tilføj en med `php artisan app:attach-address --type=email`.',
+    'email_recipient_not_allowed' => 'Ikke sendt: uden for produktion sendes der kun til adresser på INBOX_EMAIL_DEV_ALLOWED_RECIPIENTS, og :address er ikke en af dem.',
+    'email_send_refused' => 'Mailudbyderen afviste beskeden: :reason',
     'default_subject' => 'Besked fra din håndværker',
     'no_sms_number' => 'Denne virksomhed har endnu ikke et sms-nummer og kan derfor ikke sende beskeder. Tilføj et med `php artisan app:attach-address`.',
     'no_address_to_reply_to' => 'Der er ingen adresse tilbage i denne samtale at svare på.',

@@ -999,6 +999,14 @@ Goal: customers' texts arrive through Sinch.
 
 ### Slice 4 — Mailgun: outbound, inbound, DNS verification
 
+**Built 2026-12-15, except the last two items** — see `docs/email-plan.md`
+slice 4 for what landed. Changes from the list below: the firm forwards its
+own mailbox rather than moving a subdomain's MX (decision 5 is superseded),
+`app:verify-email-dns` became `app:verify-email-address` (domain *and*
+forwarding round trip), and inbound attachments stay with
+`docs/email-attachments-plan.md`. The Mailgun console set-up (catch-all
+route, ingest domain) and the manual round trip need a real account.
+
 Goal: the three provider-shaped holes left open in `docs/email-plan.md`
 slice 4 are filled and email works against real mail.
 

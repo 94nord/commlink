@@ -39,17 +39,18 @@ return [
     |
     | transport: how email leaves the building. "log" writes it to the log,
     | so development and the test suite send nothing to anybody. "mail" goes
-    | through Laravel's own mailer, which means Mailpit in development and
-    | the provider's SMTP relay in production — no provider SDK either way,
-    | just MAIL_* configured per environment.
+    | through Laravel's own mailer, which means Mailpit in development.
+    | "mailgun" posts to Mailgun's HTTP API — production's transport, since
+    | Mailgun issues SMTP credentials per domain and we send from one domain
+    | per firm (docs/sinch-plan.md decision 3).
     |
     | Defaults to "log" for the same reason SMS does: a developer should have
     | to opt in before anything can reach a real mailbox.
     |
-    | webhook_token: the shared secret in the inbound webhook's URL. The
-    | inbound endpoint itself is not built yet — it needs the provider's
-    | verification scheme, and the provider is not chosen. Kept here so the
-    | shape of the config does not change when it lands.
+    | webhook_token: a secret path segment on the inbound webhook's URL, so
+    | the endpoint is not guessable. It is not the authentication — Mailgun's
+    | signature is (VerifyMailgunSignature) — but a second fence costs
+    | nothing.
     |
     */
 
@@ -76,6 +77,31 @@ return [
         'ingest_domain' => env('INBOX_EMAIL_INGEST_DOMAIN', 'ingest.localhost'),
         'forwarding_check_sender' => env('INBOX_EMAIL_FORWARDING_CHECK_SENDER'),
         'domain_verifier' => env('EMAIL_DOMAIN_VERIFIER', 'manual'),
+
+        /*
+         | Mailgun, EU region (docs/product.md → "First customer and launch
+         | scope"). Used by EMAIL_TRANSPORT=mailgun, EMAIL_DOMAIN_VERIFIER=
+         | mailgun and the inbound webhook.
+         |
+         | api_key and webhook_signing_key are two different credentials —
+         | Mailgun's dashboard shows both, and signing webhooks with the API
+         | key is the classic mistake. Both are pinned empty in tests.
+         |
+         | allowed_recipients: outside production, the Mailgun transport
+         | refuses any recipient not on this comma-separated list (exact
+         | addresses, or "@domain" for a whole domain), so a developer
+         | testing against a real account can never mail a real customer.
+         | Empty means nobody. Ignored in production.
+         */
+        'mailgun' => [
+            'endpoint' => env('MAILGUN_ENDPOINT', 'https://api.eu.mailgun.net'),
+            'api_key' => env('MAILGUN_API_KEY'),
+            'webhook_signing_key' => env('MAILGUN_WEBHOOK_SIGNING_KEY'),
+            'allowed_recipients' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) env('INBOX_EMAIL_DEV_ALLOWED_RECIPIENTS', '')),
+            ))),
+        ],
     ],
 
     /*

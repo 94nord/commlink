@@ -15,6 +15,8 @@ return [
     'channel_has_one_thread' => 'This channel keeps one conversation per address, so there is no new one to start.',
     'module_not_enabled' => 'This corporation is not switched on for :module, so nothing can be sent there. Existing messages stay readable.',
     'no_email_address' => 'This corporation has no email address yet, so it cannot send mail. Attach one with `php artisan app:attach-address --type=email`.',
+    'email_recipient_not_allowed' => 'Not sent: outside production, mail only goes to addresses on INBOX_EMAIL_DEV_ALLOWED_RECIPIENTS, and :address is not one of them.',
+    'email_send_refused' => 'The mail provider refused this message: :reason',
     'default_subject' => 'Message from your tradesperson',
     'no_sms_number' => 'This corporation has no SMS number yet, so it cannot send texts. Attach one with `php artisan app:attach-address`.',
     'no_address_to_reply_to' => 'There is no address left in this conversation to reply to.',

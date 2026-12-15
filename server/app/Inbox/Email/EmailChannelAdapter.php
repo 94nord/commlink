@@ -101,6 +101,11 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
                 'to' => $payload['to'] ?? null,
                 'message_id' => $this->trimId($payload['message_id'] ?? null),
                 'body_html' => $html === null ? null : $this->sanitizer->sanitize($html),
+                // The whole plain part, quoted chain and all, when `text` is
+                // a provider's guess at just the new words. That guess can
+                // be wrong, and `body` is what search reads, so the original
+                // is kept rather than lost.
+                'body_plain' => isset($payload['body_plain']) ? (string) $payload['body_plain'] : null,
             ], fn ($value) => $value !== null),
         );
     }

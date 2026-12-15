@@ -45,6 +45,10 @@
         <env name="SMS_TRANSPORT" value="log"/>
         <env name="EMAIL_TRANSPORT" value="log"/>
         <env name="EMAIL_DOMAIN_VERIFIER" value="manual"/>
+        <env name="MAILGUN_API_KEY" value=""/>
+        <env name="MAILGUN_WEBHOOK_SIGNING_KEY" value=""/>
+        <env name="INBOX_EMAIL_WEBHOOK_TOKEN" value=""/>
+        <env name="INBOX_EMAIL_DEV_ALLOWED_RECIPIENTS" value=""/>
         <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5173"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>

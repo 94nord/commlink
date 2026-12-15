@@ -17,10 +17,12 @@ use App\Http\Controllers\CustomerInvitationController;
 use App\Http\Controllers\CustomerPhoneController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MailgunInboundController;
 use App\Http\Controllers\PhotoUploadController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\UploadLinkController;
+use App\Http\Middleware\VerifyMailgunSignature;
 use App\Models\CorporationModule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +31,13 @@ use Illuminate\Support\Facades\Route;
 // one arrives in slice 3 of docs/sinch-plan.md. Until then a text can only
 // be simulated, through `_test/inbound-sms` or `_dev/inbound-sms`, both of
 // which run the real adapter and the real ingest.
+
+// Inbound email from Mailgun's one catch-all route. Authenticated by
+// Mailgun's signature; the path segment only keeps the URL unguessable.
+// Throttled generously: Mailgun delivers in bursts, a stranger should not.
+Route::post('webhooks/mailgun/{token}', MailgunInboundController::class)
+    ->middleware(['throttle:600,1', VerifyMailgunSignature::class])
+    ->name('webhooks.mailgun.inbound');
 
 // The customer's photo upload page. No account, no session behind it — the
 // token in the URL is the whole authority, which is why it is narrow (one

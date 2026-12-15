@@ -8,7 +8,9 @@ use App\Inbox\Email\EmailChannelAdapter;
 use App\Inbox\Email\Transport\EmailTransport;
 use App\Inbox\Email\Transport\LogEmailTransport;
 use App\Inbox\Email\Transport\MailEmailTransport;
+use App\Inbox\Email\Transport\MailgunEmailTransport;
 use App\Inbox\Email\Verification\DomainVerifier;
+use App\Inbox\Email\Verification\MailgunDomainVerifier;
 use App\Inbox\Email\Verification\ManualDomainVerifier;
 use App\Inbox\Sms\SmsChannelAdapter;
 use App\Inbox\Sms\Transport\LogSmsTransport;
@@ -20,6 +22,7 @@ use App\Models\UploadLink;
 use App\Support\FrontendUrl;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
@@ -48,17 +51,29 @@ class AppServiceProvider extends ServiceProvider
             return match ($transport) {
                 'log' => new LogEmailTransport,
                 'mail' => new MailEmailTransport($this->app->make('mailer')),
+                'mailgun' => new MailgunEmailTransport(
+                    $this->app->make(HttpFactory::class),
+                    (string) config('inbox.email.mailgun.endpoint'),
+                    config('inbox.email.mailgun.api_key'),
+                    $this->app->isProduction(),
+                    config('inbox.email.mailgun.allowed_recipients'),
+                ),
                 default => throw new InvalidArgumentException("Unknown email transport [{$transport}]."),
             };
         });
 
-        // Who answers "may we send as this domain?" — the provider's domain
-        // API once it is wired up; until then nobody, honestly.
+        // Who answers "may we send as this domain?" — Mailgun's domain API,
+        // or "manual" where there is no account to ask (dev, tests).
         $this->app->singleton(DomainVerifier::class, function (): DomainVerifier {
             $verifier = config('inbox.email.domain_verifier');
 
             return match ($verifier) {
                 'manual' => new ManualDomainVerifier,
+                'mailgun' => new MailgunDomainVerifier(
+                    $this->app->make(HttpFactory::class),
+                    (string) config('inbox.email.mailgun.endpoint'),
+                    config('inbox.email.mailgun.api_key'),
+                ),
                 default => throw new InvalidArgumentException("Unknown email domain verifier [{$verifier}]."),
             };
         });

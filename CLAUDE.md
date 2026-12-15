@@ -150,10 +150,13 @@ simulator — see Commands above); slice 4's provider-independent half is
 done too (`App\Inbox\Email\*` adapter, transports, threading, sanitizer —
 dev outbound already lands in Mailpit, dev inbound is exercised via both
 `_test/inbound-email` and `devtools/`'s `_dev/inbound-email`). What's
-genuinely missing: the real inbound webhook, address verification (DNS plus
-a forwarding round trip — firms keep their own mailbox and forward to a
-Commlink ingest address; `docs/email-plan.md` decisions 3 and 13), and prod
-sending credentials. **The email provider is now decided — Mailgun, EU region**
+built against Mailgun but unproved against a real account: the inbound
+webhook (`MailgunInboundController`, `POST /api/webhooks/mailgun/{token}`),
+the `mailgun` transport and domain check, and address verification (DNS
+plus a forwarding round trip — firms keep their own mailbox and forward to a
+Commlink ingest address; `docs/email-plan.md` decisions 3 and 13). Still
+missing: inbound attachments, delivery status/bounces and auto-replies.
+**The email provider is now decided — Mailgun, EU region**
 (2026-12-11, separately from SMS; see `docs/product.md` → "First customer
 and launch scope", which also covers auto-replies, bounces and spam). Those
 pieces are launch work, built when their slice is asked for. The SMS

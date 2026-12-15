@@ -411,9 +411,10 @@ webhook lands. SendGrid names below are placeholders.
       `Message-ID`, `In-Reply-To` and `References` — checked on the wire via
       Mailpit's API, not just in the log transport.
 
-**Blocked on the provider, and deliberately not stubbed:**
+**Provider edges — Mailgun, built 2026-12-15** (no real account yet, so the
+round trip against live mail is still unproved):
 
-- [ ] The inbound webhook controller and its verification scheme. The
+- [x] The inbound webhook controller and its verification scheme. The
       adapter's `receive()` already takes a flat, provider-neutral payload
       (`from`/`to`/`subject`/`text`/`html`/`message_id`/`in_reply_to`/
       `references`), so whoever is chosen needs one controller that renames
@@ -447,11 +448,36 @@ webhook lands. SendGrid names below are placeholders.
         stamps with `--dns-verified`. `--status` re-reports without a new
         test.
       - PHPUnit: `tests/Feature/Inbox/EmailAddressVerificationTest.php`.
-- [ ] Mailgun half of the above: a `DomainVerifier` reading Mailgun's
-      domain API (and printing the DNS records the firm must add), and the
-      webhook controller calling `ForwardingCheck::intercept()` with
-      Mailgun's `recipient`, headers and spam flag before ingest. Any API
-      key gets pinned empty in `phpunit.xml` and `app-test`.
+- [x] Mailgun half of the above (2026-12-15):
+      - `MailgunEmailTransport` (`EMAIL_TRANSPORT=mailgun`): HTTP API, EU
+        endpoint, domain from the From address, our `Message-Id` /
+        `In-Reply-To` / `References` and extra headers as `h:` fields,
+        tracking off. A 4xx is a named refusal to the sender, anything else
+        throws for a retry. Outside production it mails only
+        `INBOX_EMAIL_DEV_ALLOWED_RECIPIENTS` (empty = nobody).
+      - `MailgunDomainVerifier` (`EMAIL_DOMAIN_VERIFIER=mailgun`):
+        `GET /v4/domains/{domain}`; `active` = verified, otherwise the
+        sending records still not valid are printed; unknown domain = a
+        failure telling ops to add it.
+      - `VerifyMailgunSignature`: HMAC of timestamp+token with the webhook
+        signing key (not the API key), fail-closed, 9-hour age limit to
+        cover Mailgun's retry schedule, a token marked only after a
+        successful response so retries of a failed delivery still pass.
+      - `MailgunInboundController` at
+        `POST /api/webhooks/mailgun/{INBOX_EMAIL_WEBHOOK_TOKEN}`: firm by
+        `recipient`; forwarding check, then spam (`X-Mailgun-Sflag`), then
+        module swallow, then ingest. Threading headers come from
+        `message-headers`; `stripped-text` is the body with `body-plain`
+        kept in `channel_data`. 406 only for mail that can never be handled.
+      - Credentials pinned empty in `phpunit.xml` and `app-test`.
+      - PHPUnit: `MailgunWebhookTest`, `MailgunTransportTest`.
+      - **Not in it:** inbound attachments
+        (`docs/email-attachments-plan.md` slice 1), delivery status and
+        bounces (`docs/sinch-plan.md` slice 5), auto-replies. And the
+        Mailgun side itself — the account, the ingest domain as a receiving
+        domain, one `catch_all()` route forwarding to the webhook, each
+        firm's domain as a sending domain — is console work for the
+        runbook.
 - [ ] Ops runbook, Danish, one page per provider kind (Microsoft 365,
       Google Workspace, Danish web hosts): the DNS records, how to set up a
       server-side redirect to the ingest address, and the failure messages
