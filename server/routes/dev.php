@@ -5,6 +5,8 @@ use App\Enums\Channel;
 use App\Enums\MessageDirection;
 use App\Inbox\Actions\IngestInboundMessage;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Email\Verification\ForwardingCheck;
+use App\Inbox\Email\Verification\IngestAddresses;
 use App\Models\CorporationAddress;
 use App\Models\Message;
 use Illuminate\Http\Request;
@@ -111,26 +113,36 @@ Route::post('_dev/inbound-sms', function (Request $request, ChannelRegistry $cha
  * Pretend a customer emailed in. Same pipeline as `_test/inbound-email`,
  * `to` required for the same reason as above.
  */
-Route::post('_dev/inbound-email', function (Request $request, ChannelRegistry $channels, IngestInboundMessage $ingest) {
+Route::post('_dev/inbound-email', function (Request $request, ChannelRegistry $channels, IngestInboundMessage $ingest, IngestAddresses $ingestAddresses, ForwardingCheck $forwardingCheck) {
     $validated = $request->validate([
         'to' => ['required', 'string'],
         'from' => ['required', 'string'],
         'subject' => ['nullable', 'string'],
         'text' => ['nullable', 'string'],
+        // Optional, for playing a forward by hand: the ingest alias it was
+        // delivered to, and what the forwarding check reads.
+        'recipient' => ['nullable', 'string'],
+        'message_id' => ['nullable', 'string'],
+        'headers' => ['nullable', 'array'],
+        'spam' => ['nullable', 'boolean'],
     ]);
 
     $adapter = $channels->for(Channel::Email);
 
-    $address = CorporationAddress::where('address_type', AddressType::Email)
-        ->where('value', $adapter->normalizeAddress($validated['to']))
-        ->firstOrFail();
+    $address = $ingestAddresses->resolve($validated['recipient'] ?? $validated['to']);
+
+    if ($forwardingCheck->intercept($validated, $address)) {
+        return response()->noContent();
+    }
+
+    abort_if($address === null, 404);
 
     $ingest->handle($address->corporation, $adapter, $adapter->receive([
         'from' => $validated['from'],
         'to' => $address->value,
         'subject' => $validated['subject'] ?? null,
         'text' => $validated['text'] ?? null,
-        'message_id' => bin2hex(random_bytes(8)).'@dev.invalid',
+        'message_id' => $validated['message_id'] ?? bin2hex(random_bytes(8)).'@dev.invalid',
     ]));
 
     return response()->noContent();

@@ -44,6 +44,7 @@
              pinned here and in docker-compose.yml's app-test service. -->
         <env name="SMS_TRANSPORT" value="log"/>
         <env name="EMAIL_TRANSPORT" value="log"/>
+        <env name="EMAIL_DOMAIN_VERIFIER" value="manual"/>
         <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5173"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>

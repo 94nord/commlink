@@ -37,7 +37,7 @@ test.describe('the invitation calendar', () => {
         await booking.click();
         await expect(page.getByRole('dialog')).toContainText('Booked by');
         await page.getByRole('button', { name: 'Move or change inspector' }).click();
-        await page.getByRole('dialog').getByLabel('Time').fill('11:00');
+        await page.getByRole('dialog').getByLabel('Time', { exact: true }).fill('11:00');
         await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click();
 
         await expect(booking).toContainText('11:00');
@@ -65,7 +65,7 @@ test.describe('the invitation calendar', () => {
         });
 
         const dialog = page.getByRole('dialog');
-        await expect(dialog.getByLabel('Time')).toHaveValue('11:00');
+        await expect(dialog.getByLabel('Time', { exact: true })).toHaveValue('11:00');
         await dialog.getByRole('checkbox', { name: 'Send a message to the resident' }).uncheck();
         await dialog.getByRole('button', { name: 'Move', exact: true }).click();
 

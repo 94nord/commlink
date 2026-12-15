@@ -150,8 +150,10 @@ simulator — see Commands above); slice 4's provider-independent half is
 done too (`App\Inbox\Email\*` adapter, transports, threading, sanitizer —
 dev outbound already lands in Mailpit, dev inbound is exercised via both
 `_test/inbound-email` and `devtools/`'s `_dev/inbound-email`). What's
-genuinely missing: the real inbound webhook, DNS verification, and prod
-SMTP credentials. **The email provider is now decided — Mailgun, EU region**
+genuinely missing: the real inbound webhook, address verification (DNS plus
+a forwarding round trip — firms keep their own mailbox and forward to a
+Commlink ingest address; `docs/email-plan.md` decisions 3 and 13), and prod
+sending credentials. **The email provider is now decided — Mailgun, EU region**
 (2026-12-11, separately from SMS; see `docs/product.md` → "First customer
 and launch scope", which also covers auto-replies, bounces and spam). Those
 pieces are launch work, built when their slice is asked for. The SMS
@@ -228,6 +230,11 @@ and nobody else's. That is what keeps a provider swap to one controller. Each
 firm's number is bought in the provider's console and attached with
 `php artisan app:attach-address` (`app:detach-address` gives one up) —
 inbound texts are routed back to the firm by the number they were sent to.
+A mailbox is attached the same way (`--type=email`), which mints its random
+ingest alias; inbound email routes by the envelope recipient (that alias),
+never `To:`. It can send only after `php artisan app:verify-email-address`
+has proved both directions (`App\Inbox\Email\Verification\*`); a forwarding
+test mail is intercepted before ingest and never becomes a conversation.
 
 **A firm's own addresses are rows, not a column.** `corporation_addresses`
 holds every number (later mailbox) a firm is reachable at, keyed by

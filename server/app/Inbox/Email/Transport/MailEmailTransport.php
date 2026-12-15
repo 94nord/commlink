@@ -48,6 +48,10 @@ class MailEmailTransport implements EmailTransport
             $headers->addIdHeader('References', $email->references);
         }
 
+        foreach ($email->headers as $name => $value) {
+            $headers->addTextHeader($name, $value);
+        }
+
         $this->mailer->getSymfonyTransport()->send($message);
 
         return $email->messageId;

@@ -37,6 +37,12 @@ class CorporationAddress extends Model
         'value',
         'is_primary',
         'verified_at',
+        'inbound_alias',
+        'dns_verified_at',
+        'forwarding_verified_at',
+        'forwarding_check_token',
+        'forwarding_check_sent_at',
+        'forwarding_check_result',
     ];
 
     /**
@@ -48,6 +54,10 @@ class CorporationAddress extends Model
             'address_type' => AddressType::class,
             'is_primary' => 'boolean',
             'verified_at' => 'datetime',
+            'dns_verified_at' => 'datetime',
+            'forwarding_verified_at' => 'datetime',
+            'forwarding_check_sent_at' => 'datetime',
+            'forwarding_check_result' => 'array',
         ];
     }
 

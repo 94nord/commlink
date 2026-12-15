@@ -266,6 +266,7 @@ services:
       # provider credential added to .env must be pinned here too.
       SMS_TRANSPORT: log
       EMAIL_TRANSPORT: log
+      EMAIL_DOMAIN_VERIFIER: manual
       # Same reason: no Reverb server runs in the test stack (see reverb-dev
       # under dev), so a live "reverb" connection here would fail every
       # request that broadcasts.

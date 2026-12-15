@@ -7,6 +7,8 @@ use App\Enums\InvitationStatus;
 use App\Enums\Module;
 use App\Inbox\Actions\IngestInboundMessage;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Email\Verification\ForwardingCheck;
+use App\Inbox\Email\Verification\IngestAddresses;
 use App\Invitations\Booking\RecipientBooking;
 use App\Invitations\Drafts\SaveDraft;
 use App\Invitations\Sending\SendInvitation;
@@ -171,7 +173,7 @@ Route::post('_test/inbound-sms', function (Request $request, ChannelRegistry $ch
  * yet. Everything downstream is genuinely exercised, including which
  * exchange the message lands in.
  */
-Route::post('_test/inbound-email', function (Request $request, ChannelRegistry $channels, IngestInboundMessage $ingest) {
+Route::post('_test/inbound-email', function (Request $request, ChannelRegistry $channels, IngestInboundMessage $ingest, IngestAddresses $ingestAddresses, ForwardingCheck $forwardingCheck) {
     $validated = $request->validate([
         'to' => ['nullable', 'string'],
         'from' => ['required', 'string'],
@@ -181,16 +183,29 @@ Route::post('_test/inbound-email', function (Request $request, ChannelRegistry $
         'message_id' => ['nullable', 'string'],
         'in_reply_to' => ['nullable', 'string'],
         'references' => ['nullable', 'string'],
+        // Where the provider actually delivered it — after a forward, the
+        // ingest alias rather than `to` (docs/email-plan.md decision 3).
+        'recipient' => ['nullable', 'string'],
+        // Read only by the forwarding check, as the webhook will pass them.
+        'headers' => ['nullable', 'array'],
+        'spam' => ['nullable', 'boolean'],
     ]);
 
     $adapter = $channels->for(Channel::Email);
 
-    $address = CorporationAddress::where('address_type', AddressType::Email)
-        ->when(
-            isset($validated['to']),
-            fn ($query) => $query->where('value', $adapter->normalizeAddress($validated['to'])),
-        )
-        ->firstOrFail();
+    $deliveredTo = $validated['recipient'] ?? $validated['to'] ?? null;
+
+    $address = $deliveredTo === null
+        ? CorporationAddress::where('address_type', AddressType::Email)->first()
+        : $ingestAddresses->resolve($deliveredTo);
+
+    // A forwarding test is judged here and never becomes a conversation —
+    // the same step the real webhook takes before ingest.
+    if ($forwardingCheck->intercept($validated, $address)) {
+        return response()->noContent();
+    }
+
+    abort_if($address === null, 404);
 
     $ingest->handle($address->corporation, $adapter, $adapter->receive([
         'from' => $validated['from'],

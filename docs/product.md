@@ -113,7 +113,11 @@ neither the mobile app nor roles are needed for launch.
 - Email provider: **Mailgun, EU region**, decided separately from SMS — the
   inbound webhook, DNS verification and production SMTP. Each firm's domain
   is added and verified by an **operator command**, like
-  `app:attach-address`, not a settings screen.
+  `app:attach-address`, not a settings screen. The firm keeps its own
+  mailbox: it forwards its address to a Commlink ingest address, and we send
+  as that address with DKIM on its domain. An address can send only once a
+  test mail has made the round trip intact and the domain is verified
+  (`docs/email-plan.md` decisions 3 and 13).
 - **Auto-replies**: inbound mail marked automatic (`Auto-Submitted` other
   than `no`, `X-Autoreply`, `Precedence: auto_reply`) lands in the timeline
   but does not move the conversation, put it in Afventer, or count as unread.

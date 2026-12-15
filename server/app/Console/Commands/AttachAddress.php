@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ResolvesCorporations;
 use App\Enums\AddressType;
+use App\Inbox\Email\Verification\IngestAddresses;
 use App\Models\Corporation;
 use App\Models\CorporationAddress;
 use App\Support\EventRecorder;
@@ -31,7 +32,7 @@ class AttachAddress extends Command
      */
     protected $signature = 'app:attach-address
         {--corporation= : Corporation id or exact name}
-        {--type=phone : Kind of address — phone}
+        {--type=phone : Kind of address — phone or email}
         {--address= : The address, e.g. +4520123456}
         {--primary : Start new exchanges of this kind from this address}
         {--verified : Mark it already proved — for kinds that need proving}';
@@ -46,7 +47,7 @@ class AttachAddress extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): int
+    public function handle(IngestAddresses $ingest): int
     {
         $reference = $this->option('corporation') ?? text('Corporation id or name', required: true);
         $corporation = $this->resolveCorporation($reference);
@@ -90,7 +91,7 @@ class AttachAddress extends Command
         // firm has an address it can never start an exchange from.
         $primary = $this->option('primary') || $corporation->primaryAddress($type) === null;
 
-        DB::transaction(function () use ($corporation, $type, $value, $primary) {
+        $address = DB::transaction(function () use ($corporation, $type, $value, $primary, $ingest) {
             $address = $corporation->addresses()->firstOrNew([
                 'address_type' => $type,
                 'value' => $value,
@@ -100,12 +101,24 @@ class AttachAddress extends Command
 
             // A number is ours the moment the provider hands it over; there
             // is nothing to check. A mailbox on the firm's own domain has to
-            // prove itself through DNS — which is what `--verified` overrides
-            // by hand, for development and for an ops person who has already
-            // checked. Until an address is proved, the channel reads as
-            // unavailable and nothing will send from it.
+            // prove both directions — app:verify-email-address — which is
+            // what `--verified` overrides by hand, for development and for
+            // an ops person who has already checked. Until an address is
+            // proved, the channel reads as unavailable and nothing will send
+            // from it.
             $stampNow = $type === AddressType::Phone || $this->option('verified');
             $address->verified_at ??= $stampNow ? now() : null;
+
+            if ($type === AddressType::Email) {
+                // Somewhere for the firm to forward its mailbox to.
+                $address->inbound_alias ??= $ingest->mintAlias();
+
+                if ($this->option('verified')) {
+                    $address->dns_verified_at ??= now();
+                    $address->forwarding_verified_at ??= now();
+                }
+            }
+
             $address->save();
 
             if ($attaching) {
@@ -120,9 +133,17 @@ class AttachAddress extends Command
             if ($primary && ! $address->is_primary) {
                 $this->promote($corporation, $address);
             }
+
+            return $address;
         });
 
         $this->info("Attached {$value} to '{$corporation->name}'.");
+
+        if ($type === AddressType::Email && $address->verified_at === null) {
+            $this->line("Have the firm forward {$value} (server-side redirect) to:");
+            $this->line('  '.$ingest->for($address));
+            $this->line("Then run: php artisan app:verify-email-address {$value}");
+        }
 
         return self::SUCCESS;
     }

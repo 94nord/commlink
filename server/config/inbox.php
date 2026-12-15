@@ -56,6 +56,26 @@ return [
     'email' => [
         'transport' => env('EMAIL_TRANSPORT', 'log'),
         'webhook_token' => env('INBOX_EMAIL_WEBHOOK_TOKEN'),
+
+        /*
+         | ingest_domain: the domain our ingest addresses live on. A firm
+         | keeps its own mailbox and forwards it to `<random alias>@` this
+         | domain (docs/email-plan.md decision 3), so it has to be one the
+         | provider receives for. Not a secret.
+         |
+         | forwarding_check_sender: who the forwarding round trip's test mail
+         | comes from (decision 13). It must survive the forward unchanged,
+         | which is one of the things the check looks at.
+         |
+         | domain_verifier: who answers "may we send as this domain?".
+         | "manual" says it cannot tell, and leaves the stamp to an operator
+         | who has looked in the provider's console
+         | (app:verify-email-address --dns-verified). The provider's own
+         | domain API slots in here when it is wired up.
+         */
+        'ingest_domain' => env('INBOX_EMAIL_INGEST_DOMAIN', 'ingest.localhost'),
+        'forwarding_check_sender' => env('INBOX_EMAIL_FORWARDING_CHECK_SENDER'),
+        'domain_verifier' => env('EMAIL_DOMAIN_VERIFIER', 'manual'),
     ],
 
     /*

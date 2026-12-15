@@ -57,7 +57,9 @@ class ChannelAvailability
         // from: mail from an unauthenticated domain is spam-filed or
         // rejected outright, which looks to the firm like silence. A number
         // is verified the moment the provider hands it over; a mailbox on
-        // the firm's own domain has to prove itself through DNS.
+        // the firm's own domain has to prove both directions — its domain
+        // authenticated and its forwarding intact
+        // (app:verify-email-address).
         return $address->verified_at === null
             ? ChannelStatus::Unavailable
             : ChannelStatus::Active;

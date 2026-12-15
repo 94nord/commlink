@@ -12,26 +12,56 @@ the bottom — none block slice 1.
 
 ## Binding decisions
 
-1. **Provider: TBD — supplier search in progress.** SendGrid was
-   provisionally picked to keep invoicing with Twilio, but that premise is
-   shaky (separate billing, divestiture reports) and its Inbound Parse
-   doesn't sign webhooks. Slice 4 is blocked until a provider is chosen;
-   SendGrid specifics in that slice are placeholders. Slices 1–3, 5–6 are
-   provider-independent. The adapter + transport seam keeps the eventual
-   choice contained to `App\Inbox\Email\*` + one webhook controller.
+1. **Provider: Mailgun, EU region** (decided 2026-12-11, separately from
+   SMS — see `docs/product.md` → "First customer and launch scope").
+   SendGrid was the provisional pick and is dropped; SendGrid names left in
+   slice 4's done items describe what was built provider-neutrally, not a
+   dependency. The adapter + transport seam keeps Mailgun contained to
+   `App\Inbox\Email\*` + one webhook controller.
 2. **Per-corporation addressing**, not per-case. A corporation owns one or
    more email addresses (on its own domain, DNS-authenticated); the customer
    is resolved by their from-address — exactly mirroring SMS. The per-case
    address idea in `docs/product.md` is deferred until the Ordrestyring sync
    exists (there are no cases to address yet); update product.md when
    slice 3 lands.
-3. **Firms use their own domain** (option: DNS authentication, not OAuth
-   mailbox connection, not plain forwarding). SPF/DKIM via SendGrid domain
-   authentication, done manually in the SendGrid console per firm — same
-   convention as buying a Twilio number in the Twilio console. Inbound: the
-   firm points MX for the chosen subdomain/address at SendGrid Inbound Parse.
-   Known process risk (accepted): if staff keep reading that mailbox in a
-   normal mail client, replies can happen outside the shared inbox.
+3. **Firms keep their own mailbox and domain; inbound arrives by
+   forwarding, outbound is DNS-authenticated** (revised 2026-12-15 — the
+   earlier "point MX at the provider" design is dropped). This is what
+   Zendesk, Help Scout, Intercom, Trengo and Freshdesk all do, and it is the
+   only shape that leaves a firm's existing mail (Microsoft 365, Google,
+   one.com …) untouched — a domain has one MX set, so taking it over would
+   break everybody's normal mail.
+   - **Outbound**: From is the firm's public address (`booking@firma.dk`),
+     sent through Mailgun with the firm's domain added as a Mailgun
+     *sending* domain: DKIM record + Mailgun in their existing SPF record.
+     MX is never touched.
+   - **Inbound**: the firm forwards the public address, server-side, to a
+     **unique ingest address** we hand them (`<random>@<ingest domain>`,
+     received by a Mailgun route). The local part is random, never the
+     firm's name — a guessable ingest address is an open door into a
+     firm's inbox. Routing is by Mailgun's envelope `recipient` against
+     that alias, never by the `To:` header, which still says
+     `booking@firma.dk` after forwarding.
+   - **Recommended forwarding shape**, per provider, in the ops runbook: a
+     mailbox nobody reads (or a forward-only alias at Danish web hosts) with
+     server-side redirect. Distribution groups / Google Groups often work
+     but rewrite headers — Zendesk and Intercom refuse to support them — so
+     they are allowed only if the forwarding check (decision 13) passes.
+     Microsoft 365 blocks external auto-forwarding by default; the firm's
+     admin has to allow it.
+   - **Variant — subdomain**: a firm without a mail admin, or that wants no
+     forwarding, gets an address on a subdomain (`booking@post.firma.dk`)
+     whose MX points at Mailgun. Then the public address *is* the ingest
+     address, so routing matches on the address itself. Same table, same
+     checks.
+   - No OAuth/IMAP mailbox connection (Front, Superchat): it leaves the
+     mail living in Outlook, which is the side-reply problem this product
+     exists to end.
+   - Known process risk (accepted): if the forwarded-from mailbox is one
+     staff also read, replies can happen outside the shared inbox. The
+     runbook says to use a mailbox nobody logs into.
+   - Per-firm domain setup in Mailgun is an operator step, like attaching a
+     number — no settings screen (`docs/product.md`).
 4. **Modules are opt-in for everything.** No module is enabled at
    corporation creation; ops enables each one explicitly (no self-serve UI).
    Presence of a row = enabled. Opting out later freezes, never deletes:
@@ -93,6 +123,48 @@ the bottom — none block slice 1.
     rather than accepted and failed at the send; that judgement comes from
     slice 2's `ChannelAvailability`, never re-derived in the browser.
 
+13. **An address is proved before it sends.** An email address is usable
+    only when **both** directions are proved, by an operator command, not
+    asserted:
+    - **Sending**: Mailgun reports the firm's domain as verified (DKIM +
+      SPF found). Stamped `dns_verified_at`.
+    - **Receiving**: a round trip. The command sends a test mail from our
+      own domain to the public address, carrying a one-off token in a
+      header and in the subject. The firm's forwarding delivers it to the
+      ingest address; the webhook recognises the token **before ingest**
+      (it never becomes a conversation) and stamps
+      `forwarding_verified_at`. Arrival alone is not enough: the check
+      also fails if forwarding mangled what threading and routing depend on
+      — `From` rewritten to the firm's own mailbox (an Outlook "Forward"
+      instead of a redirect), `Message-ID` replaced, the token header
+      stripped — or if Mailgun flagged the test as spam, since the
+      inbound webhook drops spam (`docs/product.md`). Each failure is
+      reported by name, so the operator can tell the firm what to fix.
+    - `verified_at` — which `ChannelAvailability` already requires — is set
+      only when both stamps are present, and cleared if either check is
+      re-run and fails. So an unproved address cannot be chosen to send
+      from: the guard already exists, this decision only defines what
+      earns the stamp. `app:attach-address --verified` stays as the dev
+      override.
+    - The command waits a short while for the test to arrive and reports;
+      if it does not arrive, it says so (most often: forwarding not set
+      up, external forwarding blocked in Microsoft 365, or the test sitting
+      in the firm's quarantine) and can be re-run to check again.
+      Every outcome is an event (`corporation.address_verified`,
+      `corporation.address_verification_failed`).
+
+    **How a thread behaves across the two addresses.** The customer only
+    ever sees the public address: our mail comes From it, and their reply
+    goes to it. The ingest address exists only between the firm's mail
+    server and Mailgun. Threading is header-based (decision 6), and a
+    server-side redirect keeps `Message-ID` / `In-Reply-To` / `References`
+    intact, so a reply threads exactly as if it had arrived directly. Our
+    minted `Message-ID`s are on the public address's domain. The thread
+    binds to the `corporation_addresses` row (decision 5), and inbound
+    resolves the same row via its ingest alias, so both directions meet on
+    one record. What *can* break it is a forwarding that rewrites headers,
+    which is exactly what the round-trip check refuses.
+
 ## Data model changes
 
 ```
@@ -107,6 +179,11 @@ corporation_addresses   corporation_id · address_type (phone|email) · value
                           → an address belongs to one corporation
                         Replaces corporations.sms_number (data migrated,
                         column dropped).
+                        + inbound_alias nullable (email only: the ingest
+                          address's random local part; partial unique
+                          where deleted_at is null) · dns_verified_at ·
+                          forwarding_verified_at — decisions 3 and 13.
+                          verified_at stays the one flag the core reads.
 
 corporation_modules     corporation_id · module (sms|email) · timestamps
                         unique (corporation_id, module) — presence = enabled.
@@ -295,7 +372,7 @@ Goal: a firm with a verified address receives real email into the inbox and
 sends replies out. ⚠️ Only the provider-specific edges are blocked on the
 supplier pick (open question 1): the concrete inbound webhook controller +
 its verification scheme, prod SMTP credentials, and the expected DNS values
-for `app:verify-email-dns`. Everything else — adapter, transports (dev
+for `app:verify-email-address`. Everything else — adapter, transports (dev
 outbound goes to Mailpit via the Laravel mailer), threading, sanitizer,
 `email_message_ids` — is provider-independent and buildable now; inbound is
 exercised through the `_test`/`_dev` simulation routes until the real
@@ -342,11 +419,43 @@ webhook lands. SendGrid names below are placeholders.
       `references`), so whoever is chosen needs one controller that renames
       their fields into that shape and one middleware that checks their
       signature. Nothing else moves.
-- [ ] `app:verify-email-dns`. The mechanism is provider-independent but the
-      expected MX/SPF/DKIM *values* are not, and inventing them would be
-      worse than leaving it out. Until it exists, `app:attach-address
-      --verified` is the manual stamp — which is what dev uses.
-- [ ] Ops runbook naming the provider's domain-authentication steps.
+      With forwarding (decision 3) the controller resolves the firm by
+      Mailgun's envelope `recipient` — `inbound_alias`, or the address
+      itself for the subdomain variant — never by `To:`. A recipient
+      carrying a pending verification token is answered by the
+      verification check (decision 13) and never reaches ingest.
+- [x] ~~`app:verify-email-dns`~~ → `app:verify-email-address`, per
+      decision 13 — **provider-neutral half done (2026-12-15)**, in
+      `App\Inbox\Email\Verification\*`:
+      - `app:attach-address --type=email` mints `inbound_alias` and prints
+        the ingest address (`INBOX_EMAIL_INGEST_DOMAIN`) and the next step.
+        The migration backfills aliases, and reads an already-verified
+        mailbox as both halves proved so nothing stops sending.
+      - `IngestAddresses::resolve()` routes by envelope recipient: an
+        alias on the ingest domain, else the address itself (subdomain
+        variant). `_test`/`_dev/inbound-email` use it and take an optional
+        `recipient`.
+      - `ForwardingCheck` sends the test (token in `X-Commlink-Forwarding-
+        Check`, the `Message-ID` and the subject) and `intercept()` judges
+        it before ingest: wrong ingest address, rewritten From, replaced
+        Message-ID, stripped header, spam. It reads two optional neutral
+        payload keys, `headers` and `spam`.
+      - `AddressVerification::settle()` is the one place `verified_at` is
+        derived from `dns_verified_at` + `forwarding_verified_at`.
+      - The domain half sits behind `DomainVerifier`; the only
+        implementation, `manual`, says it cannot tell, and the operator
+        stamps with `--dns-verified`. `--status` re-reports without a new
+        test.
+      - PHPUnit: `tests/Feature/Inbox/EmailAddressVerificationTest.php`.
+- [ ] Mailgun half of the above: a `DomainVerifier` reading Mailgun's
+      domain API (and printing the DNS records the firm must add), and the
+      webhook controller calling `ForwardingCheck::intercept()` with
+      Mailgun's `recipient`, headers and spam flag before ingest. Any API
+      key gets pinned empty in `phpunit.xml` and `app-test`.
+- [ ] Ops runbook, Danish, one page per provider kind (Microsoft 365,
+      Google Workspace, Danish web hosts): the DNS records, how to set up a
+      server-side redirect to the ingest address, and the failure messages
+      the verify command can print with what each means.
 
 **Decided while building:** `ChannelAvailability` now requires
 `verified_at` on the sending address, per this slice's own note. Mail from an
@@ -501,7 +610,9 @@ with a UI, touching no real recipient.
 
 ## Open questions — status
 
-1. **Provider: OPEN — supplier search in progress** (blocks slice 4 only).
+1. **Provider: DECIDED — Mailgun, EU region (2026-12-11)** for email; the
+   SMS provider is still open. The history below is kept as the record of
+   how the search went.
    *Superseded in part (2026-12-09): Sinch is ruled out for the phone side
    (no Danish number), and `docs/provider-analysis.md` is the current
    evidence — inMobile for SMS, Mailgun or Bird for email. The notes below

@@ -20,6 +20,7 @@ class LogEmailTransport implements EmailTransport
             'subject' => $email->subject,
             'message_id' => $email->messageId,
             'in_reply_to' => $email->inReplyTo,
+            'headers' => $email->headers,
             'body' => $email->text,
         ]);
 

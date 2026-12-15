@@ -41,7 +41,7 @@ test.describe('a sent invitation’s schedule', () => {
         await page.getByRole('tab', { name: 'Calendar' }).click();
         await page.getByRole('button', { name: /Bo Booker/ }).click();
         await page.getByRole('button', { name: 'Move or change inspector' }).click();
-        await page.getByRole('dialog').getByLabel('Time').fill('11:00');
+        await page.getByRole('dialog').getByLabel('Time', { exact: true }).fill('11:00');
         await page.getByRole('dialog').getByRole('checkbox', { name: 'Send a message to the resident' }).uncheck();
         await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click();
 

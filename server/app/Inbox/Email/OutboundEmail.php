@@ -29,5 +29,12 @@ final class OutboundEmail
          * @var list<string>
          */
         public readonly array $references = [],
+        /**
+         * Extra headers, name => value. Only our own machinery uses them —
+         * the forwarding check's token travels in one.
+         *
+         * @var array<string, string>
+         */
+        public readonly array $headers = [],
     ) {}
 }

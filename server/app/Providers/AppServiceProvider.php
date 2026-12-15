@@ -8,6 +8,8 @@ use App\Inbox\Email\EmailChannelAdapter;
 use App\Inbox\Email\Transport\EmailTransport;
 use App\Inbox\Email\Transport\LogEmailTransport;
 use App\Inbox\Email\Transport\MailEmailTransport;
+use App\Inbox\Email\Verification\DomainVerifier;
+use App\Inbox\Email\Verification\ManualDomainVerifier;
 use App\Inbox\Sms\SmsChannelAdapter;
 use App\Inbox\Sms\Transport\LogSmsTransport;
 use App\Inbox\Sms\Transport\SmsTransport;
@@ -47,6 +49,17 @@ class AppServiceProvider extends ServiceProvider
                 'log' => new LogEmailTransport,
                 'mail' => new MailEmailTransport($this->app->make('mailer')),
                 default => throw new InvalidArgumentException("Unknown email transport [{$transport}]."),
+            };
+        });
+
+        // Who answers "may we send as this domain?" — the provider's domain
+        // API once it is wired up; until then nobody, honestly.
+        $this->app->singleton(DomainVerifier::class, function (): DomainVerifier {
+            $verifier = config('inbox.email.domain_verifier');
+
+            return match ($verifier) {
+                'manual' => new ManualDomainVerifier,
+                default => throw new InvalidArgumentException("Unknown email domain verifier [{$verifier}]."),
             };
         });
 

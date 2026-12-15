@@ -402,6 +402,17 @@ modules, `ChannelAvailability`, the whole of `web/` — is untouched.
    and leaves the firm's Google Workspace alone. **This is the single most
    dangerous step in the whole onboarding** and belongs in the runbook in
    capitals.
+
+   **Superseded 2026-12-15 — the subdomain is now the variant, not the
+   default.** `docs/email-plan.md` decisions 3 and 13: the firm keeps
+   `firma.dk` and its mailbox; `firma.dk` is added to Mailgun as a
+   *sending* domain only (DKIM on `firma.dk` itself, so alignment holds —
+   the problem above was signing with a *different* domain, and MX is still
+   never touched), and inbound arrives by the firm forwarding its address
+   to a random ingest alias on our own Mailgun receiving domain. The route
+   in decision 6 is unchanged — `recipient` now names the alias. The
+   subdomain set-up above stays as the option for a firm that cannot or will
+   not forward.
 6. **One Mailgun route for every firm, not one per firm.** A `catch_all()`
    route forwarding to our one inbound webhook, with the corporation
    resolved from the `recipient` field — which is the mirror of how inbound
