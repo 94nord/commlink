@@ -42,7 +42,7 @@ class MailgunDomainVerifier implements DomainVerifier
         }
 
         if ($response->notFound()) {
-            return new DomainStatus(false, "{$domain} is not added to Mailgun (EU) yet. Add it as a sending domain in the Mailgun console, then re-run.");
+            return new DomainStatus(false, "{$domain} is not added to Mailgun yet (asked at {$this->endpoint}). Add it as a sending domain in the Mailgun console — in the region MAILGUN_ENDPOINT points at — then re-run.");
         }
 
         if (! $response->successful()) {

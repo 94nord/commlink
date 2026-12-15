@@ -26,21 +26,25 @@ export default function NewConversationPane() {
     const queryClient = useQueryClient();
     const { user } = useAuth();
     const [isEmpty, setIsEmpty] = useState(true);
+    const [subject, setSubject] = useState('');
     const [errors, setErrors] = useState<Record<string, string[]>>({});
     const composerRef = useRef<ComposerHandle>(null);
 
     const address = params.get('address') ?? undefined;
     const customerId = params.get('customerId') ? Number(params.get('customerId')) : undefined;
     const label = params.get('label') ?? address ?? t('new_conversation_label');
+    // An email starts a named exchange and carries formatting, like a new
+    // thread in the reply pane; a text message is one plain exchange.
+    const isEmail = address?.includes('@') ?? false;
 
     const send = useMutation({
         mutationFn: () =>
             api.post<{ conversation: ConversationSummary }>('/api/conversations', {
                 // Which channel this goes out on follows from the address,
-                // and the server decides that — nothing here needs to know.
-                // Plain text either way until a channel that carries
-                // formatting can actually send.
+                // and the server decides that. Email sends its HTML too (the
+                // server derives the plain body from it) and its subject.
                 body: composerRef.current!.getText(),
+                ...(isEmail ? { bodyHtml: composerRef.current!.getHTML(), subject } : {}),
                 ...(address ? { address } : {}),
                 ...(customerId ? { customerId } : {}),
             }),
@@ -55,7 +59,7 @@ export default function NewConversationPane() {
     });
 
     const trySend = () => {
-        if (!isEmpty) send.mutate();
+        if (!isEmpty && !(isEmail && subject.trim() === '')) send.mutate();
     };
 
     const submit: FormEventHandler = (e) => {
@@ -90,17 +94,27 @@ export default function NewConversationPane() {
                     ref={composerRef}
                     placeholder={t('first_message_placeholder')}
                     ariaLabel={t('reply_aria')}
-                    canFormat={false}
-                    // A first email gets the firm's footer too, as plain
-                    // text, since a new conversation sends no formatting yet.
-                    signature={address?.includes('@') ? user?.email_footer_html : null}
+                    canFormat={isEmail}
+                    // A first email gets the firm's footer, formatted, as a
+                    // reply does.
+                    signature={isEmail ? user?.email_footer_html : null}
+                    subject={
+                        isEmail
+                            ? {
+                                  value: subject,
+                                  placeholder: t('subject_placeholder'),
+                                  label: t('subject_label'),
+                                  onChange: setSubject,
+                              }
+                            : undefined
+                    }
                     autoFocus
                     onSubmit={trySend}
                     onEmptyChange={setIsEmpty}
                 />
-                <InputError message={errors.body?.[0] ?? errors.address?.[0] ?? errors.customerId?.[0]} className="mt-2" />
+                <InputError message={errors.body?.[0] ?? errors.subject?.[0] ?? errors.address?.[0] ?? errors.customerId?.[0]} className="mt-2" />
                 <div className="mt-2 flex justify-end">
-                    <Button disabled={send.isPending || isEmpty}>
+                    <Button disabled={send.isPending || isEmpty || (isEmail && subject.trim() === '')}>
                         {send.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
                         {t('send')}
                     </Button>

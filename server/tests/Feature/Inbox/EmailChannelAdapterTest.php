@@ -179,6 +179,60 @@ class EmailChannelAdapterTest extends TestCase
 
         // Ours is remembered too, so their reply to it threads back here.
         $this->assertTrue(EmailMessageId::where('message_id', $sent->messageId)->exists());
+        $this->assertNull($sent->sendingDomain);
+    }
+
+    public function test_a_first_email_goes_out_formatted_under_its_own_subject()
+    {
+        $user = User::factory()->for($this->corporation)->create();
+
+        $this->actingAs($user)->postJson('/api/conversations', [
+            'address' => 'anna@customer.dk',
+            'body' => 'Hej Anna',
+            'bodyHtml' => '<p>Hej <strong>Anna</strong></p><script>x</script>',
+            'subject' => '  Inspektion af Vestergade 4 ',
+        ])->assertCreated();
+
+        $sent = $this->transport->sent[0];
+        $this->assertSame('Inspektion af Vestergade 4', $sent->subject);
+        $this->assertStringContainsString('<strong>Anna</strong>', (string) $sent->html);
+        $this->assertStringNotContainsString('<script>', (string) $sent->html);
+
+        $message = Message::sole();
+        $this->assertSame('Inspektion af Vestergade 4', $message->thread->subject);
+        $this->assertNotNull($message->thread->external_key);
+        $this->assertStringContainsString('<strong>Anna</strong>', (string) $message->body_html);
+    }
+
+    public function test_a_second_first_email_to_the_same_address_is_its_own_exchange()
+    {
+        $user = User::factory()->for($this->corporation)->create();
+
+        foreach (['Inspektion', 'Faktura'] as $subject) {
+            $this->actingAs($user)->postJson('/api/conversations', [
+                'address' => 'anna@customer.dk',
+                'body' => 'Hej',
+                'subject' => $subject,
+            ])->assertCreated();
+        }
+
+        $this->assertSame(['Inspektion', 'Faktura'], Thread::query()->orderBy('id')->pluck('subject')->all());
+    }
+
+    public function test_a_reply_goes_out_through_the_addresses_own_sending_domain()
+    {
+        $this->corporation->addresses()->update(['sending_domain' => 'mg.firma.dk']);
+        $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk');
+
+        $user = User::factory()->for($this->corporation)->create();
+
+        $this->actingAs($user)
+            ->postJson('/api/conversations/'.Conversation::sole()->id.'/messages', ['body' => 'Vi kommer tirsdag'])
+            ->assertStatus(201);
+
+        $sent = $this->transport->sent[0];
+        $this->assertSame('kontakt@firma.dk', $sent->from);
+        $this->assertSame('mg.firma.dk', $sent->sendingDomain);
     }
 
     public function test_a_rich_reply_goes_out_in_the_apps_typeface_and_is_stored_as_written()

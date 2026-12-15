@@ -296,6 +296,8 @@ class ConversationController extends Controller
             address: $address,
             customer: $customer,
             author: $request->user(),
+            bodyHtml: $request->validated('bodyHtml'),
+            subject: $request->validated('subject'),
         );
 
         $conversation = $message->thread->identity->customer->conversation->fresh(['customer.identities', 'lastMessage.attachments']);

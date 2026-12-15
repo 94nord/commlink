@@ -32,9 +32,16 @@ the bottom — none block slice 1.
    one.com …) untouched — a domain has one MX set, so taking it over would
    break everybody's normal mail.
    - **Outbound**: From is the firm's public address (`booking@firma.dk`),
-     sent through Mailgun with the firm's domain added as a Mailgun
-     *sending* domain: DKIM record + Mailgun in their existing SPF record.
-     MX is never touched.
+     sent through Mailgun with a Mailgun *sending* domain for the firm.
+     **Normally `mg.firma.dk`, as Mailgun itself recommends** (revised
+     2026-12-16): DKIM, SPF and the bounce address live on the subdomain,
+     so the firm's own domain — its MX and its SPF for Microsoft 365 or
+     Google — is not touched at all, and DMARC still passes on the shared
+     organisational domain (relaxed alignment, the default; a firm with
+     strict `adkim=s`/`aspf=s` would need its root domain added instead).
+     Stored per address as `corporation_addresses.sending_domain`, set with
+     `app:attach-address --sending-domain=mg.firma.dk`; null means the
+     address's own domain sends. MX is never touched.
    - **Inbound**: the firm forwards the public address, server-side, to a
      **unique ingest address** we hand them (`<random>@<ingest domain>`,
      received by a Mailgun route). The local part is random, never the
@@ -126,8 +133,9 @@ the bottom — none block slice 1.
 13. **An address is proved before it sends.** An email address is usable
     only when **both** directions are proved, by an operator command, not
     asserted:
-    - **Sending**: Mailgun reports the firm's domain as verified (DKIM +
-      SPF found). Stamped `dns_verified_at`.
+    - **Sending**: Mailgun reports the address's sending domain
+      (`mg.firma.dk`, or the address's own) as verified (DKIM + SPF found).
+      Stamped `dns_verified_at`; changing the sending domain clears it.
     - **Receiving**: a round trip. The command sends a test mail from our
       own domain to the public address, carrying a one-off token in a
       header and in the subject. The firm's forwarding delivers it to the
@@ -491,6 +499,12 @@ round trip against live mail is still unproved):
         Failed with the receiving server's reason. **Webhooks are set per
         domain in Mailgun**: each firm's sending domain needs the
         `permanent_fail` webhook pointed at this URL — a runbook step.
+      - Sending domain per address (2026-12-16, decision 3):
+        `corporation_addresses.sending_domain`, set by
+        `app:attach-address --sending-domain`. The adapter puts it on
+        `OutboundEmail::$sendingDomain`; the transport posts to
+        `/v3/{sending domain}/messages` with From still the public address;
+        `app:verify-email-address` checks that domain at Mailgun.
       - PHPUnit: `AutoReplyTest`, `MailgunEventsTest`, plus a bounce test
         in `SendInvitationTest`.
       - **Not in it:** inbound attachments

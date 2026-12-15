@@ -192,6 +192,61 @@ class CorporationAddressCommandTest extends TestCase
         $this->assertSame('+4533221100', $this->primaryPhone($corporation));
     }
 
+    public function test_a_mailbox_can_be_given_the_mailgun_domain_it_sends_through()
+    {
+        $corporation = Corporation::factory()->create(['name' => 'Jensen VVS']);
+
+        $this->artisan('app:attach-address', [
+            '--corporation' => 'Jensen VVS',
+            '--type' => 'email',
+            '--address' => 'kontakt@jensenvvs.dk',
+            '--sending-domain' => 'MG.jensenvvs.dk',
+        ])->assertSuccessful();
+
+        $address = $corporation->addresses()->sole();
+        $this->assertSame('mg.jensenvvs.dk', $address->sending_domain);
+        $this->assertSame('mg.jensenvvs.dk', $address->sendingDomain());
+    }
+
+    public function test_without_a_sending_domain_the_address_sends_through_its_own()
+    {
+        $address = new CorporationAddress(['address_type' => AddressType::Email, 'value' => 'kontakt@jensenvvs.dk']);
+
+        $this->assertSame('jensenvvs.dk', $address->sendingDomain());
+    }
+
+    public function test_changing_the_sending_domain_takes_away_the_dns_proof()
+    {
+        $corporation = Corporation::factory()->create(['name' => 'Jensen VVS']);
+        $this->artisan('app:attach-address', [
+            '--corporation' => 'Jensen VVS', '--type' => 'email', '--address' => 'kontakt@jensenvvs.dk', '--verified' => true,
+        ])->assertSuccessful();
+
+        $this->artisan('app:attach-address', [
+            '--corporation' => 'Jensen VVS', '--type' => 'email', '--address' => 'kontakt@jensenvvs.dk', '--sending-domain' => 'mg.jensenvvs.dk',
+        ])->assertSuccessful();
+
+        $address = $corporation->addresses()->sole();
+        $this->assertNull($address->dns_verified_at);
+        $this->assertNull($address->verified_at);
+        $this->assertNotNull($address->forwarding_verified_at);
+    }
+
+    public function test_a_sending_domain_is_refused_on_a_number_and_when_it_is_not_a_domain()
+    {
+        Corporation::factory()->create(['name' => 'Jensen VVS']);
+
+        $this->artisan('app:attach-address', [
+            '--corporation' => 'Jensen VVS', '--address' => '33 22 11 00', '--sending-domain' => 'mg.jensenvvs.dk',
+        ])->assertFailed();
+
+        $this->artisan('app:attach-address', [
+            '--corporation' => 'Jensen VVS', '--type' => 'email', '--address' => 'kontakt@jensenvvs.dk', '--sending-domain' => 'not a domain',
+        ])->assertFailed();
+
+        $this->assertSame(0, CorporationAddress::count());
+    }
+
     public function test_one_firm_cannot_hold_two_primaries_of_the_same_kind()
     {
         $corporation = Corporation::factory()->withPhone('+4533221100')->create();

@@ -36,5 +36,11 @@ final class OutboundEmail
          * @var array<string, string>
          */
         public readonly array $headers = [],
+        /**
+         * The provider domain to send through, when it is not the From
+         * address's own — `mg.firma.dk` sending as `kontakt@firma.dk`.
+         * Null means the From's domain.
+         */
+        public readonly ?string $sendingDomain = null,
     ) {}
 }

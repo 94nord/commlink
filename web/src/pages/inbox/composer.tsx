@@ -1,11 +1,13 @@
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Toggle } from '@/components/ui/toggle';
+import { LINE_HEIGHTS, LineHeight } from '@/lib/line-height';
 import { cn } from '@/lib/utils';
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Content } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { Bold, Italic, Link as LinkIcon, List, ListOrdered, Underline as UnderlineIcon } from 'lucide-react';
+import { Bold, ChevronRight, Italic, Link as LinkIcon, List, ListOrdered, MoveVertical, Underline as UnderlineIcon, X } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -49,17 +51,17 @@ const Composer = forwardRef<
          */
         content?: Content;
         /**
-         * The firm's email footer, set under an empty first line the way a
-         * mail client puts a signature under a new message. It is ordinary
-         * text from then on: the writer can change or delete it for this one
-         * message, and what is sent is what is shown. A box holding nothing
-         * but the footer still counts as empty. Read once at mount, like
-         * `content`.
+         * The firm's email footer. Not in the text box — a footer typed out
+         * under every reply crowds the box and gets edited by accident —
+         * but under it, folded to one line that opens to show it in full,
+         * and removable for this one message. It is added to `getHTML()`
+         * when the message is sent, the way helpdesks append a signature on
+         * send rather than in the editor. Read once at mount.
          */
         signature?: string | null;
         /**
-         * Enter sends. Left out, Enter is an ordinary new paragraph — for a
-         * body that is written, not sent from the keyboard (an invitation).
+         * Cmd/Ctrl+Enter sends. Enter on its own is always a new line — a
+         * message is written, and a stray Enter must never send half of it.
          */
         onSubmit?: () => void;
         onEmptyChange: (empty: boolean) => void;
@@ -73,15 +75,17 @@ const Composer = forwardRef<
         subject?: { value: string; placeholder: string; label: string; onChange: (value: string) => void };
     }
 >(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, signature, onSubmit, onEmptyChange, onChange, subject }, ref) => {
-    const { t } = useTranslation('inbox');
+    const { t, i18n } = useTranslation('inbox');
 
     // StarterKit reads `undefined` as "on with defaults" and `false` as
     // "not registered at all" — there is no `true`.
     const enabled = canFormat ? undefined : (false as const);
 
-    // The text the box opened with — the footer alone — so a box nobody has
-    // written in yet is still empty.
-    const baseline = useRef('');
+    // The footer goes out unless it is taken off this message; folded to a
+    // line until somebody wants to read it.
+    const [includeFooter, setIncludeFooter] = useState(true);
+    const [footerOpen, setFooterOpen] = useState(false);
+    const footer = signature && signature.trim() !== '' ? signature : null;
 
     const editor = useEditor({
         extensions: [
@@ -107,11 +111,14 @@ const Composer = forwardRef<
                 link: canFormat ? { openOnClick: false } : false,
             }),
             Placeholder.configure({ placeholder }),
+            // Only where formatting goes out — on SMS there is nothing to
+            // space.
+            ...(canFormat ? [LineHeight] : []),
         ],
-        content: content ?? (signature ? `<p></p>${signature}` : undefined),
+        content,
         editable: !disabled,
         // With a footer below, the cursor starts on the empty line above it.
-        autofocus: autoFocus ? (signature ? 'start' : true) : false,
+        autofocus: autoFocus ?? false,
         // TipTap 3 stopped re-rendering on every transaction for
         // performance, which leaves a toolbar reading `editor.isActive()`
         // permanently stale — the buttons never light up for the mark the
@@ -121,30 +128,24 @@ const Composer = forwardRef<
         editorProps: {
             attributes: { role: 'textbox', 'aria-label': ariaLabel },
             handleKeyDown: (_view, event) => {
-                if (event.key !== 'Enter' || !editor || !onSubmit) return false;
-
-                if (event.shiftKey || event.altKey) {
-                    editor.chain().focus().setHardBreak().run();
-                    return true;
-                }
+                // Only Cmd/Ctrl+Enter sends; plain Enter is left to the
+                // editor, which makes a new paragraph.
+                if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || !onSubmit) return false;
 
                 event.preventDefault();
                 onSubmit();
                 return true;
             },
         },
-        onCreate: ({ editor }) => {
-            baseline.current = editor.getText().trim();
-        },
         onUpdate: ({ editor }) => {
-            const text = editor.getText().trim();
-            onEmptyChange(editor.isEmpty || text === '' || (signature ? text === baseline.current : false));
+            onEmptyChange(editor.isEmpty || editor.getText().trim() === '');
             onChange?.(editor.getHTML());
         },
     });
 
     useImperativeHandle(ref, () => ({
-        getHTML: () => editor?.getHTML() ?? '',
+        // With the footer under it, as it is sent.
+        getHTML: () => (editor?.getHTML() ?? '') + (footer && includeFooter ? footer : ''),
         getText: () => editor?.getText() ?? '',
         insertText: (text: string) => {
             editor?.chain().focus().insertContent(text).run();
@@ -258,6 +259,37 @@ const Composer = forwardRef<
                     >
                         <ListOrdered className="h-4 w-4" />
                     </Toggle>
+                    {/* Per paragraph, like a word processor: it applies to
+                        the paragraphs the selection touches. */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" aria-label={t('format_line_height')}>
+                                <MoveVertical className="h-4 w-4" />
+                                <span className="text-xs tabular-nums">
+                                    {formatLineHeight(editor?.getAttributes('paragraph').lineHeight ?? null, i18n.language, t)}
+                                </span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                            <DropdownMenuRadioGroup
+                                value={editor?.getAttributes('paragraph').lineHeight ?? 'default'}
+                                onValueChange={(value) =>
+                                    editor
+                                        ?.chain()
+                                        .focus()
+                                        .updateAttributes('paragraph', { lineHeight: value === 'default' ? null : value })
+                                        .run()
+                                }
+                            >
+                                <DropdownMenuRadioItem value="default">{t('line_height_default')}</DropdownMenuRadioItem>
+                                {LINE_HEIGHTS.map((value) => (
+                                    <DropdownMenuRadioItem key={value} value={value}>
+                                        {formatLineHeight(value, i18n.language, t)}
+                                    </DropdownMenuRadioItem>
+                                ))}
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                     <div className="relative">
                         <Toggle
                             size="sm"
@@ -328,10 +360,69 @@ const Composer = forwardRef<
                     '[&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]',
                 )}
             />
+            {/* The footer, folded to its first line so it does not take over
+                the box on every reply. It opens to show exactly what will go
+                out, and can be left off this one message. */}
+            {footer && (
+                <div className="border-t px-3 py-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                    {includeFooter ? (
+                        <>
+                            <div className="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setFooterOpen((open) => !open)}
+                                    aria-expanded={footerOpen}
+                                    className="flex min-w-0 flex-1 items-center gap-1 text-left hover:text-neutral-700 dark:hover:text-neutral-200"
+                                >
+                                    <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', footerOpen && 'rotate-90')} aria-hidden />
+                                    <span className="shrink-0 font-medium">{t('footer_label')}</span>
+                                    {!footerOpen && <span className="truncate">· {footerPreview(footer)}</span>}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIncludeFooter(false)}
+                                    className="shrink-0 rounded p-0.5 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
+                                    aria-label={t('footer_remove')}
+                                    title={t('footer_remove')}
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                            {footerOpen && (
+                                // Saved through the server's sanitizer, so
+                                // safe to render as it will be sent.
+                                <div className="rich-body mt-1.5 pl-[18px] text-sm text-neutral-600 dark:text-neutral-300" dangerouslySetInnerHTML={{ __html: footer }} />
+                            )}
+                        </>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setIncludeFooter(true)}
+                            className="hover:text-neutral-700 hover:underline dark:hover:text-neutral-200"
+                        >
+                            {t('footer_restore')}
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 });
 
 Composer.displayName = 'Composer';
+
+/** The footer's words on one line, for the folded row. */
+function footerPreview(html: string): string {
+    const text = new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+
+    return text.replace(/\s+/g, ' ').trim();
+}
+
+/** `1.5` as the reader writes it — "1,5" in Danish — with one decimal at least. */
+function formatLineHeight(value: string | null, language: string, t: (key: string) => string): string {
+    if (value === null) return t('line_height_default');
+
+    return Number(value).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+}
 
 export default Composer;

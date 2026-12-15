@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * One address the firm itself is reachable at — the number customers text,
@@ -43,6 +44,7 @@ class CorporationAddress extends Model
         'forwarding_check_token',
         'forwarding_check_sent_at',
         'forwarding_check_result',
+        'sending_domain',
     ];
 
     /**
@@ -64,5 +66,14 @@ class CorporationAddress extends Model
     public function corporation(): BelongsTo
     {
         return $this->belongsTo(Corporation::class);
+    }
+
+    /**
+     * The provider domain mail from this address goes out through: the
+     * configured one (`mg.firma.dk`), or the address's own domain.
+     */
+    public function sendingDomain(): string
+    {
+        return $this->sending_domain ?: Str::lower(Str::after($this->value, '@'));
     }
 }

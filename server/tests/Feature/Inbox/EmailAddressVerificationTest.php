@@ -8,6 +8,8 @@ use App\Enums\Module;
 use App\Inbox\ChannelAvailability;
 use App\Inbox\Email\OutboundEmail;
 use App\Inbox\Email\Transport\EmailTransport;
+use App\Inbox\Email\Verification\DomainStatus;
+use App\Inbox\Email\Verification\DomainVerifier;
 use App\Inbox\Email\Verification\ForwardingCheck;
 use App\Inbox\Email\Verification\IngestAddresses;
 use App\Models\Corporation;
@@ -221,6 +223,29 @@ class EmailAddressVerificationTest extends TestCase
             ->assertFailed();
 
         $this->assertNull($address->refresh()->verified_at);
+    }
+
+    public function test_the_domain_check_asks_about_the_sending_domain_when_there_is_one()
+    {
+        $address = $this->mailbox();
+        $address->update(['sending_domain' => 'mg.firma.dk']);
+        $asked = new class implements DomainVerifier
+        {
+            public ?string $domain = null;
+
+            public function check(string $domain): DomainStatus
+            {
+                $this->domain = $domain;
+
+                return new DomainStatus(true, 'ok');
+            }
+        };
+        $this->app->instance(DomainVerifier::class, $asked);
+
+        $this->artisan('app:verify-email-address', ['address' => 'booking@firma.dk', '--status' => true])
+            ->expectsOutputToContain('mg.firma.dk');
+
+        $this->assertSame('mg.firma.dk', $asked->domain);
     }
 
     public function test_a_late_copy_of_a_superseded_test_is_dropped_unjudged()

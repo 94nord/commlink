@@ -35,7 +35,8 @@ class AttachAddress extends Command
         {--type=phone : Kind of address — phone or email}
         {--address= : The address, e.g. +4520123456}
         {--primary : Start new exchanges of this kind from this address}
-        {--verified : Mark it already proved — for kinds that need proving}';
+        {--verified : Mark it already proved — for kinds that need proving}
+        {--sending-domain= : Email only: the Mailgun domain it sends through, e.g. mg.firma.dk (default: its own)}';
 
     /**
      * The console command description.
@@ -76,6 +77,21 @@ class AttachAddress extends Command
             return self::FAILURE;
         }
 
+        $sendingDomain = $this->option('sending-domain');
+        $sendingDomain = $sendingDomain === null ? null : strtolower(trim((string) $sendingDomain));
+
+        if ($sendingDomain !== null && $type !== AddressType::Email) {
+            $this->error('--sending-domain is for email addresses only.');
+
+            return self::FAILURE;
+        }
+
+        if ($sendingDomain !== null && preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/', $sendingDomain) !== 1) {
+            $this->error("'{$sendingDomain}' is not a domain.");
+
+            return self::FAILURE;
+        }
+
         $takenBy = CorporationAddress::where('address_type', $type)
             ->where('value', $value)
             ->where('corporation_id', '!=', $corporation->getKey())
@@ -91,7 +107,7 @@ class AttachAddress extends Command
         // firm has an address it can never start an exchange from.
         $primary = $this->option('primary') || $corporation->primaryAddress($type) === null;
 
-        $address = DB::transaction(function () use ($corporation, $type, $value, $primary, $ingest) {
+        $address = DB::transaction(function () use ($corporation, $type, $value, $primary, $ingest, $sendingDomain) {
             $address = $corporation->addresses()->firstOrNew([
                 'address_type' => $type,
                 'value' => $value,
@@ -112,6 +128,19 @@ class AttachAddress extends Command
             if ($type === AddressType::Email) {
                 // Somewhere for the firm to forward its mailbox to.
                 $address->inbound_alias ??= $ingest->mintAlias();
+
+                // Re-running with it on an attached address changes it: the
+                // command is also how ops corrects one.
+                if ($sendingDomain !== null) {
+                    $address->sending_domain = $sendingDomain;
+
+                    // A different domain sends now, so the old DNS proof says
+                    // nothing about it: it has to be checked again.
+                    if ($address->exists && $address->isDirty('sending_domain') && ! $this->option('verified')) {
+                        $address->dns_verified_at = null;
+                        $address->verified_at = null;
+                    }
+                }
 
                 if ($this->option('verified')) {
                     $address->dns_verified_at ??= now();

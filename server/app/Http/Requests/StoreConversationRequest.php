@@ -21,6 +21,12 @@ class StoreConversationRequest extends FormRequest
     {
         return [
             'body' => ['required', 'string'],
+            // Where the channel carries formatting (email); the plain body is
+            // then derived from it, as on a reply.
+            'bodyHtml' => ['nullable', 'string'],
+            // Names the exchange on a channel that threads (email). Left out,
+            // the address's default exchange is used, as on SMS.
+            'subject' => ['nullable', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:255', 'required_without:customerId'],
             'customerId' => [
                 'nullable',

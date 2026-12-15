@@ -245,8 +245,8 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
         // The address the exchange was started on wins over the firm's
         // current primary: changing where new exchanges start must not move
         // one already under way.
-        $from = $thread->corporationAddress?->value
-            ?? $this->sendingAddressFor($thread->identity)?->value;
+        $sender = $thread->corporationAddress ?? $this->sendingAddressFor($thread->identity);
+        $from = $sender?->value;
 
         if ($from === null) {
             throw ValidationException::withMessages([
@@ -267,6 +267,7 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
             messageId: $messageId,
             inReplyTo: $references === [] ? null : end($references),
             references: $references,
+            sendingDomain: $sender->sending_domain,
         ));
 
         // Ours now too, so the customer's reply to it threads back here.

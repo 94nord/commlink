@@ -15,7 +15,10 @@ use RuntimeException;
  * HTTP rather than SMTP because Mailgun issues SMTP credentials per sending
  * domain and we send from one domain per firm; the API takes one key and
  * names the domain in the path (`docs/sinch-plan.md` decision 3). The
- * sending domain is simply the From address's.
+ * sending domain is the From address's, unless the address names another
+ * (`corporation_addresses.sending_domain`): Mailgun has firms add
+ * `mg.firma.dk`, which then sends as `kontakt@firma.dk` (DMARC aligns
+ * relaxed on the shared organisational domain).
  *
  * Our own `Message-ID` goes out as `h:Message-Id` and is what we return, so
  * threading is identical to every other transport. Tracking is switched off
@@ -52,7 +55,7 @@ class MailgunEmailTransport implements EmailTransport
             ]);
         }
 
-        $domain = Str::lower(Str::after($email->from, '@'));
+        $domain = Str::lower($email->sendingDomain ?: Str::after($email->from, '@'));
 
         $fields = [
             'from' => $email->from,

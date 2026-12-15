@@ -35,6 +35,13 @@ class HtmlSanitizer
     private const RAW_TEXT_ELEMENTS = ['style', 'title', 'head'];
 
     /**
+     * The line spacings a paragraph may keep — the composer's choices. Inline
+     * styles are otherwise stripped wholesale; this one property on `<p>`
+     * survives, and only at these values, so no other CSS ever gets through.
+     */
+    public const LINE_HEIGHTS = ['1', '1.15', '1.5', '2'];
+
+    /**
      * Where one block of text ends and the next begins. Used only to derive
      * the plain-text form; without them a message reads as
      * "Hi thereWe will come on Tuesday".
@@ -57,7 +64,9 @@ class HtmlSanitizer
             // element *including its children* — turns a perfectly ordinary
             // email into an empty message.
             ->defaultAction(HtmlSanitizerAction::Block)
-            ->allowElement('p')
+            // Carries a vetted line spacing through the sanitizer; turned
+            // back into `style` afterwards (see withLineHeights()).
+            ->allowElement('p', ['data-line-height'])
             ->allowElement('br')
             ->allowElement('strong')
             ->allowElement('b')
@@ -95,7 +104,9 @@ class HtmlSanitizer
      */
     public function sanitize(string $html): string
     {
-        return trim($this->sanitizer->sanitize($this->withoutRawTextElements($html)));
+        $clean = $this->sanitizer->sanitize($this->lineHeightsMarked($this->withoutRawTextElements($html)));
+
+        return trim($this->withLineHeights($clean));
     }
 
     /**
@@ -129,6 +140,55 @@ class HtmlSanitizer
         $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
 
         return trim($text);
+    }
+
+    /**
+     * Before sanitizing: a paragraph's `line-height`, if it is one of ours,
+     * moved into a data attribute the sanitizer lets through. Any data
+     * attribute already there is dropped first, so only a value read off a
+     * real style can arrive.
+     */
+    private function lineHeightsMarked(string $html): string
+    {
+        return preg_replace_callback('#<p\b([^>]*)>#i', function (array $match): string {
+            $attributes = preg_replace('#\sdata-line-height\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $match[1]) ?? '';
+
+            if (preg_match('#\sstyle\s*=\s*("([^"]*)"|\'([^\']*)\')#i', $attributes, $style) === 1
+                && preg_match('#(?:^|;)\s*line-height\s*:\s*([0-9.]+)\s*(?:;|$)#i', ($style[2] ?? '') !== '' ? $style[2] : ($style[3] ?? ''), $value) === 1
+                && ($canonical = $this->lineHeight($value[1])) !== null) {
+                $attributes .= ' data-line-height="'.$canonical.'"';
+            }
+
+            return '<p'.$attributes.'>';
+        }, $html) ?? $html;
+    }
+
+    /**
+     * After sanitizing: the marker back into the inline style a mail client
+     * reads — checked again, since this is the last word on what goes out.
+     */
+    private function withLineHeights(string $html): string
+    {
+        return preg_replace_callback('#\sdata-line-height="([^"]*)"#', function (array $match): string {
+            $canonical = $this->lineHeight($match[1]);
+
+            return $canonical === null ? '' : ' style="line-height: '.$canonical.'"';
+        }, $html) ?? $html;
+    }
+
+    private function lineHeight(string $value): ?string
+    {
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        foreach (self::LINE_HEIGHTS as $allowed) {
+            if (abs((float) $value - (float) $allowed) < 0.001) {
+                return $allowed;
+            }
+        }
+
+        return null;
     }
 
     private function withoutRawTextElements(string $html): string

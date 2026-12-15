@@ -12,7 +12,6 @@ use App\Models\CorporationAddress;
 use App\Support\EventRecorder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Sleep;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -100,7 +99,9 @@ class VerifyEmailAddress extends Command
 
     private function checkDomain(CorporationAddress $address, DomainVerifier $domains, AddressVerification $verification): void
     {
-        $domain = Str::after($address->value, '@');
+        // The domain that actually sends — `mg.firma.dk` when the firm was
+        // set up that way, otherwise the address's own.
+        $domain = $address->sendingDomain();
 
         if ($this->option('dns-verified')) {
             $address->dns_verified_at ??= now();

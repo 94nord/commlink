@@ -149,6 +149,25 @@ class MailgunTransportTest extends TestCase
     /**
      * @param  list<string>  $allowed
      */
+    public function test_an_address_with_its_own_sending_domain_sends_through_it_as_the_parent_domain()
+    {
+        Http::fake(['*' => Http::response(['id' => '<x@mg.firma.dk>'])]);
+
+        $email = $this->email();
+        $this->transport(true)->send(new OutboundEmail(
+            from: $email->from,
+            to: $email->to,
+            subject: $email->subject,
+            text: $email->text,
+            html: $email->html,
+            messageId: $email->messageId,
+            sendingDomain: 'mg.firma.dk',
+        ));
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.eu.mailgun.net/v3/mg.firma.dk/messages'
+            && $request['from'] === 'booking@firma.dk');
+    }
+
     private function transport(bool $production, array $allowed = []): MailgunEmailTransport
     {
         return new MailgunEmailTransport(app(Factory::class), 'https://api.eu.mailgun.net', 'key-test', $production, $allowed);

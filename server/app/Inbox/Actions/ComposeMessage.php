@@ -6,6 +6,7 @@ use App\Enums\AddressType;
 use App\Enums\ChannelStatus;
 use App\Enums\CustomerKind;
 use App\Inbox\ChannelAvailability;
+use App\Inbox\ChannelRegistry;
 use App\Models\Corporation;
 use App\Models\Customer;
 use App\Models\Identity;
@@ -13,6 +14,7 @@ use App\Models\Message;
 use App\Models\Thread;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -35,6 +37,7 @@ class ComposeMessage
         private readonly OpenConversation $open,
         private readonly SendOutboundMessage $send,
         private readonly ChannelAvailability $availability,
+        private readonly ChannelRegistry $channels,
     ) {}
 
     /**
@@ -49,6 +52,8 @@ class ComposeMessage
         ?string $address = null,
         ?Customer $customer = null,
         ?User $author = null,
+        ?string $bodyHtml = null,
+        ?string $subject = null,
     ): Message {
         if ($address === null && $customer === null) {
             throw ValidationException::withMessages([
@@ -70,18 +75,23 @@ class ComposeMessage
         // One transaction over resolution *and* the send: if the message
         // cannot go out, the person and address it would have invented must
         // not be left behind.
-        return DB::transaction(function () use ($corporation, $addressType, $body, $address, $customer, $author): Message {
+        return DB::transaction(function () use ($corporation, $addressType, $body, $address, $customer, $author, $bodyHtml, $subject): Message {
             $identity = $address === null
                 ? $this->addressOf($customer, $addressType)
                 : $this->resolveAddress($corporation, $addressType, $address, $customer);
 
-            $thread = $this->defaultThread($identity);
+            $subject = $subject === null ? null : trim($subject);
+
+            $thread = $subject !== null && $subject !== '' && $this->threads($addressType)
+                ? $this->namedThread($identity, $subject)
+                : $this->defaultThread($identity);
 
             // There is an exchange now, so there is something to keep team
             // state about.
             $this->open->handle($identity->customer);
 
-            return $this->send->handle($thread, $body, $author);
+            // A channel without formatting drops the HTML in the send itself.
+            return $this->send->handle($thread, $body, $author, $bodyHtml);
         });
     }
 
@@ -144,6 +154,30 @@ class ComposeMessage
             'corporation_id' => $corporation->id,
             'address_type' => $addressType,
             'value' => $address,
+        ]);
+    }
+
+    /**
+     * Whether this kind of address carries several named exchanges — the
+     * adapter's say, so the core never asks "is this email?".
+     */
+    private function threads(AddressType $addressType): bool
+    {
+        return $this->channels->for($addressType->defaultChannel())->capabilities()->threadsByKey;
+    }
+
+    /**
+     * A new exchange with a name of its own, the way a first email starts
+     * one — never folded into an earlier exchange on the same address.
+     */
+    private function namedThread(Identity $identity, string $subject): Thread
+    {
+        return $identity->threads()->create([
+            'corporation_id' => $identity->corporation_id,
+            'external_key' => (string) Str::uuid(),
+            'subject' => $subject,
+            'corporation_address_id' => $identity->corporation
+                ->primaryAddress($identity->address_type)?->id,
         ]);
     }
 

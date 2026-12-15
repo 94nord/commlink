@@ -243,7 +243,9 @@ firm's number is bought in the provider's console and attached with
 inbound texts are routed back to the firm by the number they were sent to.
 A mailbox is attached the same way (`--type=email`), which mints its random
 ingest alias; inbound email routes by the envelope recipient (that alias),
-never `To:`. It can send only after `php artisan app:verify-email-address`
+never `To:`. Mailgun normally sends for it through a subdomain
+(`--sending-domain=mg.firma.dk`, stored per address) with From still the
+public address. It can send only after `php artisan app:verify-email-address`
 has proved both directions (`App\Inbox\Email\Verification\*`); a forwarding
 test mail is intercepted before ingest and never becomes a conversation.
 

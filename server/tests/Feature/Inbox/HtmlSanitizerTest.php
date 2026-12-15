@@ -109,4 +109,34 @@ class HtmlSanitizerTest extends TestCase
     {
         $this->assertSame('', $this->sanitizer->sanitize('<style>p{color:red}<p>never rendered'));
     }
+
+    public function test_a_paragraphs_line_spacing_survives_at_the_composers_values()
+    {
+        $this->assertSame('<p style="line-height: 1.5">a</p>', $this->sanitizer->sanitize('<p style="line-height: 1.5">a</p>'));
+        $this->assertSame('<p style="line-height: 1.15">b</p>', $this->sanitizer->sanitize("<p style='line-height:1.15;'>b</p>"));
+    }
+
+    public function test_line_spacing_keeps_nothing_else_from_the_style()
+    {
+        $this->assertSame(
+            '<p style="line-height: 2">a</p>',
+            $this->sanitizer->sanitize('<p style="color:red; background:url(javascript:x); line-height: 2">a</p>'),
+        );
+    }
+
+    public function test_a_spacing_the_composer_does_not_offer_is_dropped()
+    {
+        $this->assertSame('<p>a</p>', $this->sanitizer->sanitize('<p style="line-height: 3">a</p>'));
+        $this->assertSame('<p>b</p>', $this->sanitizer->sanitize('<p style="line-height: 24px">b</p>'));
+    }
+
+    public function test_a_smuggled_marker_attribute_is_not_trusted()
+    {
+        $this->assertSame('<p>a</p>', $this->sanitizer->sanitize('<p data-line-height="1.5">a</p>'));
+    }
+
+    public function test_line_spacing_is_kept_only_on_paragraphs()
+    {
+        $this->assertSame('<ul><li>a</li></ul>', $this->sanitizer->sanitize('<ul><li style="line-height: 2">a</li></ul>'));
+    }
 }
