@@ -80,7 +80,10 @@ export function AppSidebar() {
 
             <SidebarHeader>
                 <SidebarMenu>
-                    <SidebarMenuItem>
+                    {/* Folded, the lg button shrinks from h-12 to size-8; a fixed
+                        h-12 row keeps it centred where it was, so the logo stays
+                        level with the round menu button above. */}
+                    <SidebarMenuItem className="flex h-12 items-center">
                         <SidebarMenuButton size="lg" asChild>
                             <Link to="/inbox">
                                 <AppLogo />
