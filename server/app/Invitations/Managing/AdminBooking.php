@@ -23,7 +23,8 @@ use Illuminate\Validation\ValidationException;
  *
  * BookTime and CancelBooking hold the rules; an admin is bound by none of
  * the recipient's limits — not the notice, the deadline or a closed
- * invitation (decision 15) — only by nobody being in two places at once.
+ * invitation (decision 15) — only by nobody being in two places at once,
+ * and by time itself: nothing is booked or moved to a start already past.
  * Each change is a line in the recipient's conversation naming who did it,
  * and, when $notify is on (decision 26, ticked by default), the same fixed
  * confirmation the recipient would get had they done it themselves.
@@ -49,6 +50,10 @@ class AdminBooking
         ?Staff $staff = null,
     ): Booking {
         $this->refuseUnlessBookable($recipient);
+
+        if ($startsAt->lessThanOrEqualTo(CarbonImmutable::now())) {
+            throw ValidationException::withMessages(['starts_at' => __('invitations.in_the_past')]);
+        }
 
         $booking = DB::transaction(function () use ($recipient, $startsAt, $user, $notify, $minutes, $staff) {
             $current = $recipient->liveBooking()->first();

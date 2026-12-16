@@ -158,6 +158,25 @@ class InvitationCalendarTest extends TestCase
             ->assertJsonPath('calendar.staff.0.bookings.0.start', '08:00');
     }
 
+    public function test_an_admin_cannot_book_or_move_a_time_that_has_passed()
+    {
+        // The clock stands at 09:00 on 5 January.
+        $this->bookAs($this->ole, ['date' => '2027-01-05', 'time' => '08:30', 'notify' => false])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['starts_at']);
+        $this->assertSame(0, Booking::count());
+
+        $this->bookAs($this->ole, ['date' => '2027-01-12', 'time' => '10:00', 'notify' => false])->assertCreated();
+        $booking = Booking::sole();
+
+        $this->actingAs($this->user)->putJson("/api/invitations/{$this->invitation->id}/bookings/{$booking->id}", [
+            'date' => '2027-01-04',
+            'time' => '10:00',
+            'notify' => false,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['starts_at']);
+        $this->assertSame('2027-01-12 09:00:00', $booking->fresh()->starts_at->utc()->format('Y-m-d H:i:s'));
+    }
+
     public function test_moving_to_another_inspector_keeps_the_time_and_length()
     {
         $this->bookAs($this->ole, ['date' => '2027-01-12', 'time' => '10:30', 'minutes' => 45, 'staff_id' => $this->mads->id, 'notify' => false]);

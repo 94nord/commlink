@@ -1,17 +1,29 @@
 import { api, ApiError } from '@/api/client';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMutation } from '@tanstack/react-query';
+import { format, startOfToday } from 'date-fns';
+import { da, enGB } from 'date-fns/locale';
+import { CalendarIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatFullDay } from './format';
+import { DurationField, TimeField } from './time-field';
 import { type CalendarBooking, type InvitationDetail } from './types';
 
 const ANY_STAFF = 'any';
+
+/** `YYYY-MM-DD` as a local Date for the calendar, and back. */
+function toDate(value: string): Date | undefined {
+    const [year, month, day] = value.split('-').map(Number);
+    return year ? new Date(year, month - 1, day) : undefined;
+}
 
 /** What the dialog opens with: a free time clicked, "Book custom tid", or a booking to move. */
 export interface BookingDraft {
@@ -43,8 +55,9 @@ export default function BookingDialog({
     onOpenChange: (open: boolean) => void;
     onDone: (result: { invitation: InvitationDetail }) => void;
 }) {
-    const { t } = useTranslation('invitations');
+    const { t, i18n } = useTranslation('invitations');
     const [form, setForm] = useState<BookingDraft | null>(initial);
+    const [datePickerOpen, setDatePickerOpen] = useState(false);
     const [notify, setNotify] = useState(true);
     const [errors, setErrors] = useState<Record<string, string[]>>({});
 
@@ -150,27 +163,45 @@ export default function BookingDialog({
                         <InputError message={errors.staff_id?.[0]} />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="booking-date">{t('calendar_date')}</Label>
-                            <Input id="booking-date" type="date" required value={form.date} onChange={(e) => set({ date: e.target.value })} />
-                        </div>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="booking-date">{t('calendar_date')}</Label>
+                        <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                            <PopoverTrigger asChild>
+                                <Button id="booking-date" type="button" variant="outline" className="w-full justify-start font-normal">
+                                    <CalendarIcon className="text-muted-foreground" />
+                                    {form.date ? (
+                                        <span className="first-letter:uppercase">{formatFullDay(form.date, i18n.language)}</span>
+                                    ) : (
+                                        <span className="text-muted-foreground">{t('calendar_pick_date')}</span>
+                                    )}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-3" align="start">
+                                <Calendar
+                                    mode="single"
+                                    required
+                                    locale={i18n.language.startsWith('da') ? da : enGB}
+                                    selected={toDate(form.date)}
+                                    defaultMonth={toDate(form.date)}
+                                    // Days gone are greyed out; a time already past today is refused by the server.
+                                    disabled={{ before: startOfToday() }}
+                                    onSelect={(day) => {
+                                        set({ date: format(day, 'yyyy-MM-dd') });
+                                        setDatePickerOpen(false);
+                                    }}
+                                />
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                             <Label htmlFor="booking-time">{t('calendar_time')}</Label>
-                            <Input id="booking-time" type="time" required value={form.time} onChange={(e) => set({ time: e.target.value })} />
+                            <TimeField id="booking-time" value={form.time} onChange={(time) => set({ time })} />
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="booking-minutes">{t('calendar_minutes')}</Label>
-                            <Input
-                                id="booking-minutes"
-                                type="number"
-                                min={5}
-                                max={720}
-                                step={5}
-                                required
-                                value={form.minutes}
-                                onChange={(e) => set({ minutes: Number(e.target.value) })}
-                            />
+                            <DurationField id="booking-minutes" value={form.minutes} onChange={(minutes) => set({ minutes })} />
                         </div>
                     </div>
                     <InputError message={errors.date?.[0] ?? errors.time?.[0] ?? errors.minutes?.[0]} />

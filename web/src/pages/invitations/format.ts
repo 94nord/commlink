@@ -23,6 +23,13 @@ export function formatDay(date: string, language: string): string {
     );
 }
 
+/** "torsdag 17. december 2026" — a wall-clock date (YYYY-MM-DD) as written, in full. */
+export function formatFullDay(date: string, language: string): string {
+    return new Intl.DateTimeFormat(locale(language), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(`${date}T12:00:00Z`),
+    );
+}
+
 /** A wall-clock deadline (YYYY-MM-DDTHH:mm) as written. */
 export function formatLocalDeadline(local: string, language: string): string {
     return new Intl.DateTimeFormat(locale(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(
