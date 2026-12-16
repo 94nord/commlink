@@ -21,11 +21,22 @@ import {
     type NoteItem,
 } from '@/pages/inbox/shared';
 import UploadLinkDialog from '@/pages/inbox/upload-link-dialog';
+import { formatLongDay, formatTime } from '@/pages/invitations/format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CircleAlert, LoaderCircle, Mail, MessageSquare, Paperclip, StickyNote } from 'lucide-react';
+import {
+    Archive,
+    ArchiveRestore,
+    ArrowLeft,
+    CalendarCheck,
+    CircleAlert,
+    LoaderCircle,
+    Mail,
+    MessageSquare,
+    Paperclip,
+    StickyNote,
+} from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatLongDay, formatTime } from '@/pages/invitations/format';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 type ConversationQueryKey = readonly ['conversations', number, number | null, number | null, number | null];
@@ -77,6 +88,11 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // wherever the customer last wrote.
     const [sendType, setSendType] = useState<string | null>(null);
     const [subject, setSubject] = useState('');
+    // Whether the reply box is unfolded. Folded, it is a single line so the
+    // timeline keeps the room while somebody is only reading; anything
+    // written, a subject typed or an exchange picked keeps it open.
+    const [engaged, setEngaged] = useState(false);
+    const formRef = useRef<HTMLFormElement>(null);
     // What the note box at the bottom is holding: 'new' for one being
     // written, an existing note when its pencil was clicked, null when the
     // reply box has the floor. Notes have no channel or thread, so they only
@@ -91,7 +107,11 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // Which conversation we have already confirmed as read with the server.
     const confirmedRead = useRef<number | null>(null);
 
-    const { data, isPlaceholderData, error: viewError } = useQuery({
+    const {
+        data,
+        isPlaceholderData,
+        error: viewError,
+    } = useQuery({
         queryKey: ['conversations', id, before, identity, thread],
         queryFn: () => {
             const query = new URLSearchParams();
@@ -407,6 +427,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         },
         onSuccess: () => {
             setIsEmpty(true);
+            setEngaged(false);
             setResetKey((key) => key + 1);
             setError(undefined);
             setTarget(null);
@@ -462,6 +483,30 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setSubject('');
     }
 
+    const expanded = engaged || !isEmpty || subject !== '' || target !== null || error !== undefined;
+
+    // Folds back up when the box is left with nothing in it: a click
+    // outside, or Escape. Everything it unfolds is drawn inside the form
+    // (native selects, no portals), so using it never counts as leaving.
+    useEffect(() => {
+        if (!engaged) return;
+
+        function onPointerDown(event: PointerEvent) {
+            const target_ = event.target as Element;
+            // Menus and dialogs opened from the box (line spacing, upload
+            // link) render outside it, in portals; using them is not leaving.
+            if (target_.closest?.('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]')) return;
+
+            if (formRef.current && !formRef.current.contains(target_) && isEmpty && subject === '' && target === null) {
+                setEngaged(false);
+            }
+        }
+
+        document.addEventListener('pointerdown', onPointerDown);
+
+        return () => document.removeEventListener('pointerdown', onPointerDown);
+    }, [engaged, isEmpty, subject, target]);
+
     const trySend = () => {
         // A new exchange needs a name before it can go anywhere.
         if (isEmpty || (startingNew && subject.trim() === '')) return;
@@ -473,6 +518,30 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         e.preventDefault();
         trySend();
     };
+
+    // Note, upload link and Send: beside the folded line, or at the end of
+    // the addressing row once unfolded.
+    const replyActions = (
+        <div className="flex shrink-0 items-center gap-1">
+            {showsAllView && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setNoteTarget('new')}
+                    aria-label={t('add_note')}
+                    title={t('add_note')}
+                >
+                    <StickyNote className="h-4 w-4" />
+                </Button>
+            )}
+            <UploadLinkDialog conversationId={id} />
+            <Button disabled={!conversation || reply.isPending || isEmpty || (startingNew && subject.trim() === '')}>
+                {reply.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                {t('send')}
+            </Button>
+        </div>
+    );
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -527,78 +596,81 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                         disabled={setStatus.isPending}
                         onClick={() => setStatus.mutate(conversation.status === 'archived' ? 'open' : 'archived')}
                     >
-                        {conversation.status === 'archived' ? (
-                            <ArchiveRestore className="h-4 w-4" />
-                        ) : (
-                            <Archive className="h-4 w-4" />
-                        )}
+                        {conversation.status === 'archived' ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                         {t(conversation.status === 'archived' ? 'reopen' : 'archive')}
                     </Button>
                 )}
-
             </header>
 
-            {/* Level one: which address. Everything below is scoped to it,
-                because threads only mean something under one address — a
-                number is one unbroken exchange, a mailbox carries several. */}
-            {identities.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto border-b px-4 py-2" role="group" aria-label={t('addresses_label')}>
-                    <Button variant={identity === null ? 'default' : 'outline'} size="sm" className="shrink-0" onClick={() => selectIdentity(null)}>
-                        {t('all_addresses')}
-                    </Button>
-                    {identities.map((item) => (
-                        <Button
-                            key={item.id}
-                            variant={identity === item.id ? 'default' : 'outline'}
-                            size="sm"
-                            className="shrink-0 gap-1.5"
-                            onClick={() => selectIdentity(item.id)}
-                            title={item.status === 'active' ? undefined : t('channel_read_only')}
-                        >
-                            {item.addressType === 'email' ? (
-                                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            ) : (
-                                <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            )}
-                            {item.value}
-                            {item.unreadCount > 0 && (
-                                <span className="ml-1 text-xs opacity-70" aria-label={t('unread_on_address', { count: item.unreadCount })}>
-                                    {item.unreadCount}
-                                </span>
-                            )}
-                        </Button>
-                    ))}
-                </div>
-            )}
+            {/* One row for both levels of the view: which address on the
+                left, which exchange on it on the right. They were two rows
+                once, and every row up here is a row the timeline loses.
 
-            {/* Level two: which exchange on that address, on its own row
-                underneath the one above. Only channels that thread have
-                anything to offer here.
-
-                The trigger names the open exchange, so nothing below has to
-                repeat it as a title. Starting a new one still belongs next to
-                the composer, with the rest of the addressing. */}
-            {threadsByKey && identityThreads.length > 0 && (
+                Threads only mean something under one address — a number is
+                one unbroken exchange, a mailbox carries several — so the
+                exchange picker is drawn only for an address that threads.
+                Its trigger names the open exchange, so nothing below has to
+                repeat it as a title. */}
+            {(identities.length > 1 || (threadsByKey && identityThreads.length > 0)) && (
                 <div className="flex items-center gap-2 border-b px-4 py-2">
-                    <Select
-                        value={thread === null ? ALL_THREADS : String(thread)}
-                        onValueChange={(value) => selectThread(value === ALL_THREADS ? null : Number(value))}
-                    >
-                        <SelectTrigger className="h-8 w-auto max-w-[20rem] shrink-0" aria-label={t('threads_label')}>
-                            <SelectValue />
-                        </SelectTrigger>
-                        {/* Named as well as the trigger: the composer's own
-                            "Regarding" select lists these same subjects, so
-                            the open list needs to be tellable from it. */}
-                        <SelectContent aria-label={t('threads_label')}>
-                            <SelectItem value={ALL_THREADS}>{t('all_threads')}</SelectItem>
-                            {identityThreads.map((item) => (
-                                <SelectItem key={item.id} value={String(item.id)}>
-                                    {item.subject ?? t('untitled_thread')}
-                                </SelectItem>
+                    {identities.length > 1 && (
+                        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto" role="group" aria-label={t('addresses_label')}>
+                            <Button
+                                variant={identity === null ? 'default' : 'outline'}
+                                size="sm"
+                                className="shrink-0"
+                                onClick={() => selectIdentity(null)}
+                            >
+                                {t('all_addresses')}
+                            </Button>
+                            {identities.map((item) => (
+                                <Button
+                                    key={item.id}
+                                    variant={identity === item.id ? 'default' : 'outline'}
+                                    size="sm"
+                                    className="shrink-0 gap-1.5"
+                                    onClick={() => selectIdentity(item.id)}
+                                    title={item.status === 'active' ? undefined : t('channel_read_only')}
+                                >
+                                    {item.addressType === 'email' ? (
+                                        <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    ) : (
+                                        <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    {item.value}
+                                    {item.unreadCount > 0 && (
+                                        <span className="ml-1 text-xs opacity-70" aria-label={t('unread_on_address', { count: item.unreadCount })}>
+                                            {item.unreadCount}
+                                        </span>
+                                    )}
+                                </Button>
                             ))}
-                        </SelectContent>
-                    </Select>
+                        </div>
+                    )}
+
+                    {threadsByKey && identityThreads.length > 0 && (
+                        <div className={cn('min-w-0', identities.length > 1 ? 'shrink-0' : 'flex-1')}>
+                            <Select
+                                value={thread === null ? ALL_THREADS : String(thread)}
+                                onValueChange={(value) => selectThread(value === ALL_THREADS ? null : Number(value))}
+                            >
+                                <SelectTrigger className="h-8 w-auto max-w-[20rem] shrink-0" aria-label={t('threads_label')}>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                {/* Named as well as the trigger: the composer's own
+                                    "Regarding" select lists these same subjects, so
+                                    the open list needs to be tellable from it. */}
+                                <SelectContent aria-label={t('threads_label')}>
+                                    <SelectItem value={ALL_THREADS}>{t('all_threads')}</SelectItem>
+                                    {identityThreads.map((item) => (
+                                        <SelectItem key={item.id} value={String(item.id)}>
+                                            {item.subject ?? t('untitled_thread')}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -666,134 +738,150 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     onCancel={() => setNoteTarget(null)}
                 />
             ) : (
-                <form onSubmit={submit} className="border-t p-4">
-                    <Composer
-                        // canFormat is in the key too: it changes StarterKit's
-                        // extension set inside Composer, and TipTap only
-                        // reads that at mount — switching from an SMS thread
-                        // to an email one otherwise left the same editor
-                        // instance behind, built without the bold/list/link
-                        // marks at all, so the toolbar looked live but every
-                        // button was a silent no-op.
-                        key={`${id}:${resetKey}:${canFormat}`}
-                        ref={composerRef}
-                        placeholder={t('reply_placeholder')}
-                        ariaLabel={t('reply_aria')}
-                        canFormat={canFormat}
-                        // Email only: canFormat follows the channel, and
-                        // the key above remounts on a channel change.
-                        signature={canFormat ? user?.email_footer_html : null}
-                        disabled={!conversation}
-                        onSubmit={trySend}
-                        onEmptyChange={setIsEmpty}
-                        subject={
-                            startingNew
-                                ? {
-                                      value: subject,
-                                      placeholder: t('subject_placeholder'),
-                                      label: t('subject_label'),
-                                      onChange: setSubject,
-                                  }
-                                : undefined
+                <form
+                    ref={formRef}
+                    onSubmit={submit}
+                    onKeyDown={(e) => {
+                        // Escape folds an empty box back to its single line.
+                        if (e.key === 'Escape' && isEmpty && subject === '' && target === null) {
+                            setEngaged(false);
+                            (document.activeElement as HTMLElement | null)?.blur();
                         }
-                    />
-                    <InputError message={error} className="mt-2" />
-
-                    {/* Where this reply is going, in the order the decision
-                        is actually made: which channel, which of that
-                        person's addresses, which exchange on it. Only the
-                        parts with something to choose are drawn. */}
-                    {(showsChannelButtons || showsReceiver || showsThreadSelector) && (
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                            {showsChannelButtons && (
-                                <div className="flex items-center gap-2">
-                                    <span id="send-as-label" className="text-xs text-neutral-600 dark:text-neutral-400">
-                                        {t('send_on_label')}
-                                    </span>
-                                    <div className="flex items-center gap-1" role="group" aria-labelledby="send-as-label">
-                                        {sendableTypes.map((type) => (
-                                            <Button
-                                                key={type}
-                                                type="button"
-                                                size="sm"
-                                                className="h-8"
-                                                variant={effectiveType === type ? 'default' : 'outline'}
-                                                disabled={addressLocked}
-                                                onClick={() => selectSendType(type)}
-                                            >
-                                                {t(type === 'phone' ? 'channel_sms' : 'channel_email')}
-                                            </Button>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {showsReceiver && (
-                                <div className="flex items-center gap-2">
-                                    <label htmlFor="reply-receiver" className="text-xs text-neutral-600 dark:text-neutral-400">
-                                        {t('receiver_label')}
-                                    </label>
-                                    <select
-                                        id="reply-receiver"
-                                        value={String(sendIdentity?.id ?? '')}
-                                        disabled={addressLocked}
-                                        onChange={(e) => selectIdentity(Number(e.target.value))}
-                                        className="border-input bg-background h-8 min-w-0 rounded-md border px-2 text-sm disabled:opacity-60"
-                                    >
-                                        {receivers.map((item) => (
-                                            <option key={item.id} value={item.id}>
-                                                {item.value}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
-                            {showsThreadSelector && (
-                                <div className="flex min-w-0 flex-1 items-center gap-2">
-                                    <label htmlFor="reply-target" className="shrink-0 text-xs text-neutral-600 dark:text-neutral-400">
-                                        {t('reply_target')}
-                                    </label>
-                                    <select
-                                        id="reply-target"
-                                        value={lockedToThread ? String(thread) : targetedId ? String(targetedId) : 'new'}
-                                        disabled={lockedToThread}
-                                        onChange={(e) => setTarget(e.target.value === 'new' ? 'new' : Number(e.target.value))}
-                                        className="border-input bg-background h-8 min-w-0 flex-1 truncate rounded-md border px-2 text-sm disabled:opacity-60"
-                                    >
-                                        {/* Default, because "all exchanges" is
-                                            not somewhere a message can go. */}
-                                        <option value="new">{t('new_thread')}</option>
-                                        {sendThreads.map((item) => (
-                                            <option key={item.id} value={item.id}>
-                                                {item.subject ?? t('untitled_thread')}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
+                    }}
+                    className={cn('border-t', expanded ? 'p-4' : 'px-4 py-3')}
+                >
+                    {/* Folded: the text line and the actions side by side.
+                        Unfolded: the full box, then one row holding where
+                        the reply goes on the left and the actions on the
+                        right — two rows' worth of controls in one. */}
+                    <div className={cn(!expanded && 'flex items-center gap-2')}>
+                        <div className={cn(!expanded && 'min-w-0 flex-1')}>
+                            <Composer
+                                // canFormat is in the key too: it changes StarterKit's
+                                // extension set inside Composer, and TipTap only
+                                // reads that at mount — switching from an SMS thread
+                                // to an email one otherwise left the same editor
+                                // instance behind, built without the bold/list/link
+                                // marks at all, so the toolbar looked live but every
+                                // button was a silent no-op.
+                                key={`${id}:${resetKey}:${canFormat}`}
+                                ref={composerRef}
+                                placeholder={t('reply_placeholder')}
+                                ariaLabel={t('reply_aria')}
+                                canFormat={canFormat}
+                                // Email only: canFormat follows the channel, and
+                                // the key above remounts on a channel change.
+                                signature={canFormat ? user?.email_footer_html : null}
+                                disabled={!conversation}
+                                onSubmit={trySend}
+                                onEmptyChange={setIsEmpty}
+                                compact={!expanded}
+                                onFocus={() => setEngaged(true)}
+                                subject={
+                                    startingNew
+                                        ? {
+                                              value: subject,
+                                              placeholder: t('subject_placeholder'),
+                                              label: t('subject_label'),
+                                              onChange: setSubject,
+                                          }
+                                        : undefined
+                                }
+                            />
                         </div>
-                    )}
-
-                    {showsNoReplyWarning && (
-                        <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                            {t('channel_no_reply_warning', { channel: t(effectiveType === 'phone' ? 'channel_sms' : 'channel_email') })}
-                        </p>
-                    )}
-
-                    <div className="mt-2 flex items-center justify-end gap-2">
-                        {showsAllView && (
-                            <Button type="button" variant="outline" onClick={() => setNoteTarget('new')}>
-                                <StickyNote className="h-4 w-4" />
-                                {t('add_note')}
-                            </Button>
-                        )}
-                        <UploadLinkDialog conversationId={id} />
-                        <Button disabled={!conversation || reply.isPending || isEmpty || (startingNew && subject.trim() === '')}>
-                            {reply.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                            {t('send')}
-                        </Button>
+                        {!expanded && replyActions}
                     </div>
+
+                    {expanded && (
+                        <>
+                            <InputError message={error} className="mt-2" />
+
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                                {/* Where this reply is going, in the order the decision
+                                is actually made: which channel, which of that
+                                person's addresses, which exchange on it. Only the
+                                parts with something to choose are drawn. */}
+                                {(showsChannelButtons || showsReceiver || showsThreadSelector) && (
+                                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                                        {showsChannelButtons && (
+                                            <div className="flex items-center gap-2">
+                                                <span id="send-as-label" className="text-xs text-neutral-600 dark:text-neutral-400">
+                                                    {t('send_on_label')}
+                                                </span>
+                                                <div className="flex items-center gap-1" role="group" aria-labelledby="send-as-label">
+                                                    {sendableTypes.map((type) => (
+                                                        <Button
+                                                            key={type}
+                                                            type="button"
+                                                            size="sm"
+                                                            className="h-8"
+                                                            variant={effectiveType === type ? 'default' : 'outline'}
+                                                            disabled={addressLocked}
+                                                            onClick={() => selectSendType(type)}
+                                                        >
+                                                            {t(type === 'phone' ? 'channel_sms' : 'channel_email')}
+                                                        </Button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {showsReceiver && (
+                                            <div className="flex items-center gap-2">
+                                                <label htmlFor="reply-receiver" className="text-xs text-neutral-600 dark:text-neutral-400">
+                                                    {t('receiver_label')}
+                                                </label>
+                                                <select
+                                                    id="reply-receiver"
+                                                    value={String(sendIdentity?.id ?? '')}
+                                                    disabled={addressLocked}
+                                                    onChange={(e) => selectIdentity(Number(e.target.value))}
+                                                    className="border-input bg-background h-8 min-w-0 rounded-md border px-2 text-sm disabled:opacity-60"
+                                                >
+                                                    {receivers.map((item) => (
+                                                        <option key={item.id} value={item.id}>
+                                                            {item.value}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
+
+                                        {showsThreadSelector && (
+                                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                                                <label htmlFor="reply-target" className="shrink-0 text-xs text-neutral-600 dark:text-neutral-400">
+                                                    {t('reply_target')}
+                                                </label>
+                                                <select
+                                                    id="reply-target"
+                                                    value={lockedToThread ? String(thread) : targetedId ? String(targetedId) : 'new'}
+                                                    disabled={lockedToThread}
+                                                    onChange={(e) => setTarget(e.target.value === 'new' ? 'new' : Number(e.target.value))}
+                                                    className="border-input bg-background h-8 min-w-0 flex-1 truncate rounded-md border px-2 text-sm disabled:opacity-60"
+                                                >
+                                                    {/* Default, because "all exchanges" is
+                                                    not somewhere a message can go. */}
+                                                    <option value="new">{t('new_thread')}</option>
+                                                    {sendThreads.map((item) => (
+                                                        <option key={item.id} value={item.id}>
+                                                            {item.subject ?? t('untitled_thread')}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                                {replyActions}
+                            </div>
+
+                            {showsNoReplyWarning && (
+                                <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                                    {t('channel_no_reply_warning', { channel: t(effectiveType === 'phone' ? 'channel_sms' : 'channel_email') })}
+                                </p>
+                            )}
+                        </>
+                    )}
                 </form>
             )}
         </div>

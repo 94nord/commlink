@@ -159,6 +159,59 @@ class EmailChannelAdapterTest extends TestCase
         $this->assertSame("Hej\nKommer I?", $message->body);
     }
 
+    public function test_a_gmail_reply_keeps_only_what_was_written_above_the_quote()
+    {
+        $this->receive(
+            subject: 'SV: Utæt radiator',
+            messageId: 'a@customer.dk',
+            html: '<div dir="ltr">Tirsdag passer fint</div><br><div class="gmail_quote"><div class="gmail_attr">ons. 16. dec. 2026 kl. 12.08 skrev &lt;kontakt@firma.dk&gt;:<br></div><blockquote class="gmail_quote"><p>Kan vi komme tirsdag?</p></blockquote></div>',
+            text: "Tirsdag passer fint\n\nons. 16. dec. 2026 kl. 12.08 skrev <kontakt@firma.dk>:\n\n> Kan vi komme tirsdag?\n",
+        );
+
+        $message = Message::sole();
+        $this->assertSame('Tirsdag passer fint', $message->body);
+        $this->assertStringContainsString('Tirsdag passer fint', (string) $message->body_html);
+        $this->assertStringNotContainsString('Kan vi komme', (string) $message->body_html);
+        $this->assertStringNotContainsString('skrev', (string) $message->body_html);
+    }
+
+    public function test_an_outlook_reply_loses_its_header_and_everything_under_it()
+    {
+        $this->receive(
+            subject: 'SV: Utæt radiator',
+            messageId: 'a@customer.dk',
+            html: '<div>Ja tak</div><hr><div id="divRplyFwdMsg"><b>Fra:</b> Firma</div><div>Kan vi komme tirsdag?</div>',
+        );
+
+        $this->assertStringNotContainsString('Kan vi komme', (string) Message::sole()->body_html);
+        $this->assertStringContainsString('Ja tak', (string) Message::sole()->body_html);
+    }
+
+    public function test_a_mail_that_is_only_a_quote_is_kept_whole()
+    {
+        // A bare forward: stripping the quote would leave nothing to read.
+        $this->receive(subject: 'VS: Tilbud', messageId: 'a@customer.dk', html: '<blockquote type="cite"><p>Tilbuddet er vedhæftet</p></blockquote>');
+
+        $this->assertStringContainsString('Tilbuddet er vedhæftet', (string) Message::sole()->body_html);
+    }
+
+    public function test_a_last_line_ending_in_a_colon_is_not_taken_for_an_attribution()
+    {
+        $this->receive(subject: 'Aftale', messageId: 'a@customer.dk', text: "Tak for hjælpen\nVi ses, husk at tage med:");
+
+        $this->assertSame("Tak for hjælpen\nVi ses, husk at tage med:", Message::sole()->body);
+    }
+
+    public function test_a_senders_date_in_their_own_zone_is_stored_as_the_same_moment()
+    {
+        // A Danish mail client writes local time with its offset. Stored
+        // without converting, 12:09 +0100 became 12:09 in the app's zone —
+        // shown an hour late.
+        $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk', date: 'Wed, 16 Dec 2026 12:09:11 +0100');
+
+        $this->assertSame('2026-12-16T11:09:11+00:00', Message::sole()->sent_at->utc()->toIso8601String());
+    }
+
     public function test_a_reply_goes_out_on_the_exchanges_own_chain()
     {
         $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk');
@@ -289,6 +342,8 @@ class EmailChannelAdapterTest extends TestCase
         ?string $inReplyTo = null,
         ?string $references = null,
         ?string $html = null,
+        ?string $date = null,
+        ?string $text = null,
     ): void {
         $adapter = app(ChannelRegistry::class)->for(Channel::Email);
 
@@ -296,11 +351,12 @@ class EmailChannelAdapterTest extends TestCase
             'from' => $from,
             'to' => 'kontakt@firma.dk',
             'subject' => $subject,
-            'text' => $html === null ? 'Some words' : null,
+            'text' => $text ?? ($html === null ? 'Some words' : null),
             'html' => $html,
             'message_id' => $messageId,
             'in_reply_to' => $inReplyTo,
             'references' => $references,
+            'date' => $date,
         ], fn ($value) => $value !== null)));
     }
 }

@@ -206,31 +206,3 @@ export function formatTimestamp(iso: string | null): string {
 export function formatExact(iso: string): string {
     return new Date(iso).toLocaleString(activeLocale());
 }
-
-/**
- * How long the firm has owed a reply — the number the queue is sorted by, said
- * in the coarsest unit that still means something. Minutes matter inside the
- * first hour and stop mattering after a day, so the shape changes with the
- * scale rather than always showing the same three fields.
- */
-export function formatWaitingAge(iso: string | null): string | null {
-    if (!iso) return null;
-
-    // A clock skewed slightly ahead of the server would otherwise read as a
-    // negative wait; nobody has been waiting less than no time.
-    const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
-
-    if (minutes < 60) return i18n.t('inbox:waiting_minutes', { count: minutes });
-
-    const hours = Math.floor(minutes / 60);
-
-    if (hours < 24) {
-        const remainder = minutes % 60;
-
-        return remainder === 0
-            ? i18n.t('inbox:waiting_hours', { count: hours })
-            : i18n.t('inbox:waiting_hours_minutes', { hours, minutes: remainder });
-    }
-
-    return i18n.t('inbox:waiting_days', { count: Math.floor(hours / 24) });
-}

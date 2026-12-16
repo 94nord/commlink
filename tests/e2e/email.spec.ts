@@ -35,6 +35,10 @@ test('an email arrives, opens a named exchange, and can be answered', async ({ p
     await expect(thread(page).getByText('Min radiator drypper')).toBeVisible();
     await expect(thread(page).getByText('<p>')).toBeHidden();
 
+    // The reply box is a single line until it is used; focusing it unfolds
+    // the addressing.
+    await page.getByRole('textbox', { name: 'Reply' }).click();
+
     // The mail that arrived is the exchange to answer, so the reply already
     // points at it — "new" is only offered when there is nothing to reply to.
     await expect(page.getByLabel('Regarding').locator('option:checked')).toHaveText(/Utæt radiator/);
@@ -81,6 +85,7 @@ test('a reply on the chain lands in the same exchange, an unrelated email starts
 
     // Picking an exchange decides where a reply goes, so the bottom bar
     // stops being a choice and becomes a read-out.
+    await page.getByRole('textbox', { name: 'Reply' }).click();
     await expect(page.getByLabel('Regarding')).toBeDisabled();
 });
 
@@ -94,6 +99,7 @@ test('a new exchange can be started, and needs a subject first', async ({ page, 
     // A reply would continue the mail that arrived, so starting a separate
     // exchange is something the selector has to be told; the subject field
     // is then part of the message being written.
+    await page.getByRole('textbox', { name: 'Reply' }).click();
     await page.getByLabel('Regarding').selectOption('new');
     await expect(page.getByLabel('Regarding')).toHaveValue('new');
 
@@ -121,7 +127,9 @@ test('an SMS conversation gets no thread row, no toolbar and no subject field', 
     await page.waitForURL(/\/inbox\/\d+/);
 
     // A number is one unbroken exchange and carries no markup, so none of
-    // the email machinery has anything to offer.
+    // the email machinery has anything to offer — not even with the reply
+    // box unfolded.
+    await page.getByRole('textbox', { name: 'Reply' }).click();
     await expect(threadPicker(page)).toBeHidden();
     await expect(page.getByLabel('Regarding')).toBeHidden();
     await expect(page.getByLabel('Subject', { exact: true })).toBeHidden();
@@ -152,4 +160,27 @@ test('switching between exchanges keeps the pane on screen', async ({ page, requ
     await threadList(page).getByRole('option', { name: /Beta/ }).click();
     await expect(heading).toBeVisible();
     await expect(thread(page).getByText('Kroppen i beta')).toBeVisible();
+});
+
+test('the reply box stays a single line until it is used, and folds back when left empty', async ({ page, request }) => {
+    await receiveEmail(request, { from: 'dina@kunde.test', subject: 'Nøgler', text: 'Hvor skal jeg lægge dem?' });
+
+    await page.goto('/inbox');
+    await page.getByRole('link', { name: /dina@kunde\.test/ }).click();
+    await page.waitForURL(/\/inbox\/\d+/);
+
+    // Folded: the text line and Send, nothing else.
+    await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bold' })).toBeHidden();
+    await expect(page.getByLabel('Regarding')).toBeHidden();
+
+    // Focused: toolbar and addressing unfold.
+    await page.getByRole('textbox', { name: 'Reply' }).click();
+    await expect(page.getByRole('button', { name: 'Bold' })).toBeVisible();
+    await expect(page.getByLabel('Regarding')).toBeVisible();
+
+    // Escape on an empty box folds it again.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Bold' })).toBeHidden();
 });

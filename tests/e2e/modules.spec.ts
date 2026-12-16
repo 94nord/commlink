@@ -39,7 +39,7 @@ test.describe('a firm switched off for SMS', () => {
         await page.getByRole('button', { name: 'Start conversation' }).click();
 
         await expect(page.getByText('no channel switched on yet')).toBeVisible();
-        await expect(page.getByLabel('To')).toBeHidden();
+        await expect(page.getByLabel('To', { exact: true })).toBeHidden();
     });
 
     test('can reply again once it is switched back on', async ({ page, request }) => {

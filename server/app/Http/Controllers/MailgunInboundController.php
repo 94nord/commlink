@@ -110,7 +110,11 @@ class MailgunInboundController extends Controller
                 ...$payload,
                 'to' => $address->value,
                 'text' => $stripped !== '' ? $stripped : $plain,
-                'html' => $request->input('body-html'),
+                // Mailgun's own quote-stripped HTML when it made one; the
+                // adapter strips the common quote shapes either way.
+                'html' => trim((string) $request->input('stripped-html', '')) !== ''
+                    ? $request->input('stripped-html')
+                    : $request->input('body-html'),
                 'body_plain' => $plain,
             ]);
         } catch (InvalidArgumentException) {

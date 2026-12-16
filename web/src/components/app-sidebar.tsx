@@ -1,16 +1,26 @@
 import { useAuth } from '@/auth/AuthContext';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarHeader,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    useSidebar,
+} from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
-import { Building2, CalendarCheck, Inbox, UserCog, Users } from 'lucide-react';
+import { Building2, CalendarCheck, ChevronLeft, ChevronRight, Inbox, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
     const { user } = useAuth();
-    const { t } = useTranslation('nav');
+    const { t } = useTranslation(['nav', 'common']);
+    const { state, toggleSidebar } = useSidebar();
 
     const baseNavItems: NavItem[] = [
         {
@@ -53,6 +63,21 @@ export function AppSidebar() {
 
     return (
         <Sidebar collapsible="icon" variant="inset">
+            {/* The menu button is a small round one on the seam between the
+                menu and the page, level with the logo — it takes no row of
+                its own anywhere, and sits in the same place open or folded.
+                Wide screens only: on a phone the menu is a sheet, opened from
+                the bar in AppSidebarHeader. */}
+            <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label={t('common:sr_toggle_sidebar')}
+                title={t('common:sr_toggle_sidebar')}
+                className="bg-background text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-7 -right-2.5 z-20 hidden size-6 items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden md:flex"
+            >
+                {state === 'expanded' ? <ChevronLeft className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+            </button>
+
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>

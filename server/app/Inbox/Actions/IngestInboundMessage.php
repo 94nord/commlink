@@ -13,6 +13,7 @@ use App\Models\Identity;
 use App\Models\Message;
 use App\Models\Thread;
 use App\Support\EventRecorder;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -61,7 +62,11 @@ class IngestInboundMessage
                 'body' => $inbound->body,
                 'body_html' => $bodyHtml,
                 'channel_data' => $channelData !== [] ? $channelData : null,
-                'sent_at' => $inbound->sentAt,
+                // In the app's zone before it is stored: the column has no
+                // zone of its own, so a sender's "+0100" would otherwise be
+                // written as if it were ours and the message would read an
+                // hour late.
+                'sent_at' => CarbonImmutable::instance($inbound->sentAt)->setTimezone(config('app.timezone')),
                 'automatic' => $inbound->automatic,
             ]);
 

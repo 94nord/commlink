@@ -76,6 +76,19 @@ class MailgunWebhookTest extends TestCase
         $this->assertSame('Hele teksten', $this->corporation->messages()->sole()->body);
     }
 
+    public function test_mailguns_quote_stripped_html_is_preferred_over_the_full_one()
+    {
+        $this->deliver([
+            'stripped-text' => 'Tirsdag passer fint.',
+            'stripped-html' => '<p>Tirsdag passer fint.</p>',
+            'body-html' => '<p>Tirsdag passer fint.</p><p>Gammel tråd</p>',
+        ])->assertNoContent();
+
+        $html = (string) $this->corporation->messages()->sole()->body_html;
+        $this->assertStringContainsString('Tirsdag passer fint.', $html);
+        $this->assertStringNotContainsString('Gammel tråd', $html);
+    }
+
     public function test_a_reply_threads_by_the_headers_mailgun_hands_over()
     {
         $this->deliver([], ['Message-Id' => '<first@mail.example.com>', 'Subject' => 'Vandskade']);

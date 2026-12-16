@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Toggle } from '@/components/ui/toggle';
-import { LINE_HEIGHTS, LineHeight } from '@/lib/line-height';
+import { DEFAULT_LINE_HEIGHT, LINE_HEIGHTS, LineHeight } from '@/lib/line-height';
 import { cn } from '@/lib/utils';
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Content } from '@tiptap/react';
@@ -73,8 +73,16 @@ const Composer = forwardRef<
          * is part of the same message — the way a mail client writes one.
          */
         subject?: { value: string; placeholder: string; label: string; onChange: (value: string) => void };
+        /**
+         * Just the text line: no toolbar, subject or footer row. For a reply
+         * box nobody is writing in yet, so the timeline keeps the room; the
+         * parent drops it the moment the box is focused.
+         */
+        compact?: boolean;
+        /** The text box got focus — the parent's cue to unfold it. */
+        onFocus?: () => void;
     }
->(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, signature, onSubmit, onEmptyChange, onChange, subject }, ref) => {
+>(({ placeholder, ariaLabel, canFormat, autoFocus, disabled, content, signature, onSubmit, onEmptyChange, onChange, subject, compact = false, onFocus }, ref) => {
     const { t, i18n } = useTranslation('inbox');
 
     // StarterKit reads `undefined` as "on with defaults" and `false` as
@@ -101,6 +109,11 @@ const Composer = forwardRef<
                 heading: false,
                 horizontalRule: false,
                 strike: false,
+                // TipTap 3 keeps an empty paragraph after a list at the end
+                // and puts it straight back when it is deleted — a last line
+                // nobody can remove. Enter on an empty bullet already leaves
+                // the list, so nothing is lost.
+                trailingNode: false,
                 bold: enabled,
                 italic: enabled,
                 underline: enabled,
@@ -110,7 +123,10 @@ const Composer = forwardRef<
                 listKeymap: enabled,
                 link: canFormat ? { openOnClick: false } : false,
             }),
-            Placeholder.configure({ placeholder }),
+            // Only on an empty box. By default it also marks whichever empty
+            // line the cursor is on, so a blank line between two paragraphs
+            // read "Skriv et svar…" again.
+            Placeholder.configure({ placeholder: ({ editor }) => (editor.isEmpty ? placeholder : '') }),
             // Only where formatting goes out — on SMS there is nothing to
             // space.
             ...(canFormat ? [LineHeight] : []),
@@ -137,6 +153,7 @@ const Composer = forwardRef<
                 return true;
             },
         },
+        onFocus: () => onFocus?.(),
         onUpdate: ({ editor }) => {
             onEmptyChange(editor.isEmpty || editor.getText().trim() === '');
             onChange?.(editor.getHTML());
@@ -217,7 +234,7 @@ const Composer = forwardRef<
         <div className={cn('border-input rounded-md border', disabled && 'opacity-60')}>
             {/* No toolbar at all where nothing can be formatted — a row of
                 dead buttons above an SMS box is furniture. */}
-            {canFormat && (
+            {canFormat && !compact && (
                 <div className="flex items-center gap-1 border-b p-1">
                     <Toggle
                         size="sm"
@@ -266,25 +283,24 @@ const Composer = forwardRef<
                             <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" aria-label={t('format_line_height')}>
                                 <MoveVertical className="h-4 w-4" />
                                 <span className="text-xs tabular-nums">
-                                    {formatLineHeight(editor?.getAttributes('paragraph').lineHeight ?? null, i18n.language, t)}
+                                    {formatLineHeight(editor?.getAttributes('paragraph').lineHeight ?? DEFAULT_LINE_HEIGHT, i18n.language)}
                                 </span>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
                             <DropdownMenuRadioGroup
-                                value={editor?.getAttributes('paragraph').lineHeight ?? 'default'}
+                                value={editor?.getAttributes('paragraph').lineHeight ?? DEFAULT_LINE_HEIGHT}
                                 onValueChange={(value) =>
                                     editor
                                         ?.chain()
                                         .focus()
-                                        .updateAttributes('paragraph', { lineHeight: value === 'default' ? null : value })
+                                        .updateAttributes('paragraph', { lineHeight: value })
                                         .run()
                                 }
                             >
-                                <DropdownMenuRadioItem value="default">{t('line_height_default')}</DropdownMenuRadioItem>
                                 {LINE_HEIGHTS.map((value) => (
                                     <DropdownMenuRadioItem key={value} value={value}>
-                                        {formatLineHeight(value, i18n.language, t)}
+                                        {formatLineHeight(value, i18n.language)}
                                     </DropdownMenuRadioItem>
                                 ))}
                             </DropdownMenuRadioGroup>
@@ -330,7 +346,7 @@ const Composer = forwardRef<
                     </div>
                 </div>
             )}
-            {subject && (
+            {subject && !compact && (
                 <input
                     value={subject.value}
                     disabled={disabled}
@@ -363,7 +379,7 @@ const Composer = forwardRef<
             {/* The footer, folded to its first line so it does not take over
                 the box on every reply. It opens to show exactly what will go
                 out, and can be left off this one message. */}
-            {footer && (
+            {footer && !compact && (
                 <div className="border-t px-3 py-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                     {includeFooter ? (
                         <>
@@ -413,15 +429,16 @@ Composer.displayName = 'Composer';
 
 /** The footer's words on one line, for the folded row. */
 function footerPreview(html: string): string {
-    const text = new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+    // Each line break or block end becomes a space first, so "----" and
+    // "Mvh" on two lines do not run together as "----Mvh".
+    const spaced = html.replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, ' ');
+    const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
 
     return text.replace(/\s+/g, ' ').trim();
 }
 
 /** `1.5` as the reader writes it — "1,5" in Danish — with one decimal at least. */
-function formatLineHeight(value: string | null, language: string, t: (key: string) => string): string {
-    if (value === null) return t('line_height_default');
-
+function formatLineHeight(value: string, language: string): string {
     return Number(value).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 }
 

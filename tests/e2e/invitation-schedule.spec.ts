@@ -27,7 +27,7 @@ test.describe('a sent invitation’s schedule', () => {
         const breaks = page.getByRole('region', { name: 'Breaks' });
         await breaks.getByRole('button', { name: 'Add break' }).click();
         await breaks.getByLabel('From').fill('10:00');
-        await breaks.getByLabel('To').fill('11:00');
+        await breaks.getByLabel('To', { exact: true }).fill('11:00');
         await page.getByRole('button', { name: 'Save schedule' }).click();
 
         const dialog = page.getByRole('dialog');

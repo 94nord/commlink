@@ -70,8 +70,11 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
      */
     public function receive(array $payload): CanonicalInbound
     {
-        $html = isset($payload['html']) ? (string) $payload['html'] : null;
-        $text = isset($payload['text']) ? (string) $payload['text'] : null;
+        // A reply carries the whole conversation under it; the timeline
+        // already holds that, so only the new words are kept. The full
+        // plain part survives in channel_data (body_plain) all the same.
+        $html = isset($payload['html']) ? static::withoutQuotedHistory((string) $payload['html']) : null;
+        $text = isset($payload['text']) ? static::withoutQuotedText((string) $payload['text']) : null;
 
         // The plain-text part is what a mail client *said* the text is; when
         // it sent none, derive it, so `body` is never empty on a message
@@ -109,6 +112,98 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
             ], fn ($value) => $value !== null),
             automatic: static::isAutomatic((array) ($payload['headers'] ?? [])),
         );
+    }
+
+    /**
+     * The HTML of a reply without the mail it quotes: Gmail's `gmail_quote`
+     * (attribution line and quote both), Apple Mail's and Thunderbird's
+     * `blockquote type="cite"` and its prefix line, Yahoo's `yahoo_quoted`,
+     * and Outlook's reply header with everything after it. A message that
+     * is *only* quote — a bare forward — is left whole rather than emptied.
+     */
+    public static function withoutQuotedHistory(string $html): string
+    {
+        if (trim($html) === '') {
+            return $html;
+        }
+
+        $document = new \DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?><div id="__commlink_root">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $xpath = new \DOMXPath($document);
+        $class = fn (string $name) => "contains(concat(' ', normalize-space(@class), ' '), ' {$name} ')";
+
+        $remove = [];
+        foreach ($xpath->query("//*[{$class('gmail_quote')} or {$class('gmail_attr')} or {$class('moz-cite-prefix')} or {$class('yahoo_quoted')} or (local-name()='blockquote' and @type='cite')]") ?: [] as $node) {
+            $remove[] = $node;
+        }
+
+        // Outlook marks no quote, only where its reply header starts; that
+        // header and everything after it at the same level is the old mail.
+        foreach ($xpath->query("//*[@id='divRplyFwdMsg' or @id='appendonsend']") ?: [] as $node) {
+            for ($sibling = $node; $sibling !== null; $sibling = $sibling->nextSibling) {
+                $remove[] = $sibling;
+            }
+            // The rule Outlook draws above its header belongs to it too.
+            $before = $node->previousSibling;
+            while ($before !== null && $before->nodeType === XML_TEXT_NODE && trim($before->textContent) === '') {
+                $before = $before->previousSibling;
+            }
+            if ($before instanceof \DOMElement && in_array(strtolower($before->tagName), ['hr', 'div'], true) && trim($before->textContent) === '') {
+                $remove[] = $before;
+            }
+        }
+
+        foreach ($remove as $node) {
+            $node->parentNode?->removeChild($node);
+        }
+
+        $root = $document->getElementById('__commlink_root') ?? $xpath->query("//*[@id='__commlink_root']")->item(0);
+        if ($root === null || trim($root->textContent) === '') {
+            return $html;
+        }
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $document->saveHTML($child);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Plain text without a quoted tail: the `>` lines at the end and the
+     * "On … wrote:" / "… skrev …:" line that introduces them. Only at the
+     * end — a `>` in the middle of what someone wrote is theirs.
+     */
+    public static function withoutQuotedText(string $text): string
+    {
+        $lines = preg_split('/\R/u', rtrim($text)) ?: [];
+
+        while ($lines !== [] && (trim(end($lines)) === '' || str_starts_with(ltrim(end($lines)), '>'))) {
+            array_pop($lines);
+        }
+
+        // The attribution names a date or an address and ends in a colon —
+        // "ons. 16. dec. 2026 kl. 12.08 skrev <…>:", "On Wed, … wrote:" —
+        // which keeps an ordinary last sentence that happens to end in ":"
+        // safe. Clients wrap a long one, leaving the verb on its own line.
+        $verb = '(wrote|skrev|a écrit|schrieb|escribió|schreef)';
+        $last = (string) end($lines);
+        $before = $lines[count($lines) - 2] ?? '';
+
+        if (count($lines) > 2 && preg_match("/^\\s*{$verb}\\s*:\\s*$/iu", $last) && preg_match('/\\d|@/', $before)) {
+            array_splice($lines, -2);
+        } elseif (count($lines) > 1 && preg_match("/\\b{$verb}\\b.*:\\s*$/iu", $last) && preg_match('/\\d|@/', $last)) {
+            array_pop($lines);
+        }
+
+        $result = rtrim(implode("\n", $lines));
+
+        return $result === '' ? $text : $result;
     }
 
     /**

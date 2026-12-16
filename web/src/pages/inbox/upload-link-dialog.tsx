@@ -70,9 +70,10 @@ export default function UploadLinkDialog({ conversationId }: { conversationId: n
             }}
         >
             <DialogTrigger asChild>
-                <Button type="button" variant="outline">
+                {/* An icon beside Send, named for screen readers and on
+                    hover — the reply bar has no room for a word per action. */}
+                <Button type="button" variant="ghost" size="icon" aria-label={t('upload_link')} title={t('upload_link')}>
                     <ImagePlus className="h-4 w-4" />
-                    {t('upload_link')}
                 </Button>
             </DialogTrigger>
 

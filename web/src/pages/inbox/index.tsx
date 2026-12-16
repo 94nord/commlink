@@ -10,7 +10,7 @@ import { getEcho } from '@/lib/echo';
 import { cn } from '@/lib/utils';
 import ConversationPane from '@/pages/inbox/conversation';
 import NewConversationPane from '@/pages/inbox/new-conversation';
-import { formatExact, formatTimestamp, formatWaitingAge, POLL_MS, type ConversationSummary } from '@/pages/inbox/shared';
+import { formatTimestamp, POLL_MS, type ConversationSummary } from '@/pages/inbox/shared';
 import StartConversationDialog from '@/pages/inbox/start-conversation-dialog';
 import { type BreadcrumbItem } from '@/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -111,8 +111,7 @@ export default function InboxIndex() {
         // Each tab caches separately, and the socket below invalidates the
         // shared prefix, so a message arriving refreshes all three.
         queryKey: ['conversations', tab],
-        queryFn: () =>
-            api.get<{ conversations: ConversationSummary[]; availableAddressTypes: string[] }>(`/api/conversations${QUEUE_QUERY[tab]}`),
+        queryFn: () => api.get<{ conversations: ConversationSummary[]; availableAddressTypes: string[] }>(`/api/conversations${QUEUE_QUERY[tab]}`),
         refetchInterval: POLL_MS,
     });
 
@@ -202,10 +201,6 @@ export default function InboxIndex() {
                                     // last poll said — otherwise the badge lingers for
                                     // a beat after you click into it.
                                     const unread = conversation.unreadCount > 0 && conversation.id !== selectedId;
-                                    // Only in the queue that is sorted by it —
-                                    // elsewhere the row keeps its ordinary
-                                    // last-activity time.
-                                    const waitingAge = tab === 'awaiting' ? formatWaitingAge(conversation.awaitingSince) : null;
                                     // An attachment-only message has an empty
                                     // body — without this the row would show
                                     // nothing at all where the last message
@@ -236,19 +231,10 @@ export default function InboxIndex() {
                                                     <span
                                                         className={cn(
                                                             'shrink-0 text-xs',
-                                                            waitingAge
-                                                                ? 'font-medium text-amber-700 dark:text-amber-500'
-                                                                : unread
-                                                                  ? 'text-neutral-700 dark:text-neutral-300'
-                                                                  : 'text-neutral-500',
+                                                            unread ? 'text-neutral-700 dark:text-neutral-300' : 'text-neutral-500',
                                                         )}
-                                                        // The queue is sorted by how long each has
-                                                        // waited, so that is the number the row
-                                                        // shows — a last-activity time here would
-                                                        // be a different figure in the same place.
-                                                        title={waitingAge ? formatExact(conversation.awaitingSince!) : undefined}
                                                     >
-                                                        {waitingAge ?? formatTimestamp(conversation.lastMessageAt)}
+                                                        {formatTimestamp(conversation.lastMessageAt)}
                                                     </span>
                                                 </div>
                                                 <div className="mt-0.5 flex items-center gap-2">
