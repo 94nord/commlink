@@ -60,6 +60,12 @@ export interface MessageItem {
      * arrived (a hard bounce) — shown as a line in the timeline.
      */
     deliveryFailure: { address: string | null; reason: string | null } | null;
+    /**
+     * An email's envelope, null on anything else: who it was from as the
+     * mail said it, and whether more exists than the timeline shows — a
+     * quoted chain kept aside, or the firm's footer folded away.
+     */
+    email: { from: string | null; hasFooter: boolean; hasMore: boolean } | null;
     /** Nobody wrote it — an out-of-office. Shown, but marked: it moved nothing. */
     automatic: boolean;
     /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
@@ -205,4 +211,19 @@ export function formatTimestamp(iso: string | null): string {
 /** Full date and time, for the title attribute on a bubble. */
 export function formatExact(iso: string): string {
     return new Date(iso).toLocaleString(activeLocale());
+}
+
+/** One email in full, as `GET …/messages/{id}/original` returns it. */
+export interface OriginalEmail {
+    id: number;
+    direction: 'inbound' | 'outbound';
+    subject: string | null;
+    from: string | null;
+    to: string | null;
+    cc: string | null;
+    sentAt: string;
+    author: string | null;
+    /** Sanitized server-side, like every stored body. */
+    html: string | null;
+    text: string;
 }

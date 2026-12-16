@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import AttachmentView from '@/pages/inbox/attachment';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
+import { EmailMessage } from '@/pages/inbox/email-message';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
 import NoteCard from '@/pages/inbox/note-card';
 import NoteComposer from '@/pages/inbox/note-composer';
@@ -418,7 +419,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 // text from the HTML when there is any, so these can never
                 // drift apart.
                 body: composer.getText(),
-                ...(canFormat ? { bodyHtml: composer.getHTML() } : {}),
+                ...(canFormat ? { bodyHtml: composer.getHTML(), footer: composer.includesFooter() } : {}),
                 ...(startingNew ? { newThread: true, subject } : targetedId ? { threadId: targetedId } : {}),
                 // A new exchange is created on the address being viewed, not
                 // on whichever one the customer last used.
@@ -714,7 +715,14 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                     onEdit={() => setNoteTarget(entry.note)}
                                 />
                             ) : (
-                                <Bubble key={entry.key} message={entry.message} subject={entry.subject} onMediaLoad={pinToBottom} />
+                                <Bubble
+                                    key={entry.key}
+                                    message={entry.message}
+                                    subject={entry.subject}
+                                    conversationId={id}
+                                    customerName={displayName ?? null}
+                                    onMediaLoad={pinToBottom}
+                                />
                             ),
                         )}
                     </ul>
@@ -909,7 +917,19 @@ function MessageListSkeleton() {
     );
 }
 
-function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subject: string | null; onMediaLoad: () => void }) {
+function Bubble({
+    message,
+    subject,
+    conversationId,
+    customerName,
+    onMediaLoad,
+}: {
+    message: MessageItem;
+    subject: string | null;
+    conversationId: number;
+    customerName: string | null;
+    onMediaLoad: () => void;
+}) {
     const { t, i18n } = useTranslation('inbox');
     const outbound = message.direction === 'outbound';
 
@@ -953,47 +973,39 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
         );
     }
 
+    // An email reads as a short letter, not a bubble — see EmailMessage.
+    if (message.email) {
+        return (
+            <EmailMessage message={message} conversationId={conversationId} customerName={customerName} subject={subject} onMediaLoad={onMediaLoad} />
+        );
+    }
+
     const images = message.attachments.filter((attachment) => attachment.contentType.startsWith('image/'));
     const files = message.attachments.filter((attachment) => !attachment.contentType.startsWith('image/'));
 
+    // A text message: a compact bubble with its tail corner toward whoever
+    // sent it, the firm's on a muted fill and the customer's on the card
+    // surface with a hairline — the same two tones as an email card, so the
+    // sides read the same way whichever channel carried them. Who and when
+    // sit under the bubble, quietly.
     return (
-        <li className={cn('flex', outbound && 'justify-end')}>
+        <li className={cn('flex flex-col gap-1', outbound ? 'items-end' : 'items-start')}>
             <div
                 className={cn(
-                    'max-w-[75%] rounded-xl px-3 py-2 text-sm',
-                    outbound ? 'bg-neutral-900 text-neutral-50 dark:bg-neutral-100 dark:text-neutral-900' : 'bg-neutral-100 dark:bg-neutral-800',
+                    'max-w-[min(32rem,75%)] rounded-2xl px-3.5 py-2 text-sm leading-relaxed',
+                    outbound ? 'bg-muted rounded-br-md' : 'bg-card rounded-bl-md border',
                 )}
             >
-                {/* An invitation is otherwise just an email: the chip says
-                    which one it was, so nobody has to recognise the text. */}
                 {message.invitation && (
-                    <p
-                        className={cn(
-                            'mb-2 flex items-center gap-1 text-xs font-medium',
-                            outbound ? 'text-neutral-300 dark:text-neutral-600' : 'text-neutral-500 dark:text-neutral-400',
-                        )}
-                    >
+                    <p className="text-muted-foreground mb-1.5 flex items-center gap-1 text-xs font-medium">
                         <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         <Link to={`/invitations/${message.invitation.id}`} className="truncate underline-offset-2 hover:underline">
                             {t('invitation_chip', { title: message.invitation.title })}
                         </Link>
                     </p>
                 )}
-                {/* The exchange this reply belongs to, said once at the top
-                    of whichever message started it — not repeated down the
-                    thread, where it would just be noise. */}
-                {subject && (
-                    <p
-                        className={cn(
-                            'mb-2 truncate text-xs font-semibold',
-                            outbound ? 'text-neutral-300 dark:text-neutral-600' : 'text-neutral-500 dark:text-neutral-400',
-                        )}
-                    >
-                        {subject}
-                    </p>
-                )}
                 {(images.length > 0 || files.length > 0) && (
-                    <div className="mb-1 space-y-1">
+                    <div className={cn('space-y-1', message.body !== '' && 'mb-1.5')}>
                         {/* Several images from one text read as a set — a grid
                             says so at a glance instead of a long scroll. */}
                         {images.length > 0 && (
@@ -1008,33 +1020,20 @@ function Bubble({ message, subject, onMediaLoad }: { message: MessageItem; subje
                         ))}
                     </div>
                 )}
-                {/* A picture texted on its own has no caption to show.
-
-                    Which of the two bodies is shown turns on `bodyHtml`
-                    being there, never on the channel: a channel that sends
-                    rich text produces one, and every channel produces
-                    `body`. The HTML was sanitized before it was stored — on
-                    write, so nothing dangerous is in the database at all —
-                    and is rendered here without being re-interpreted. */}
+                {/* A picture texted on its own has no caption to show. */}
                 {message.bodyHtml ? (
                     <div className="rich-body break-words" dangerouslySetInnerHTML={{ __html: message.bodyHtml }} />
                 ) : (
                     message.body !== '' && <p className="break-words whitespace-pre-wrap">{message.body}</p>
                 )}
-                <div
-                    className={cn('mt-2 flex items-center gap-1 text-xs', outbound ? 'text-neutral-400' : 'text-neutral-500')}
-                    title={formatExact(message.sentAt)}
-                >
-                    <ChannelIcon channel={message.channel} />
-                    <span>
-                        {message.author ? `${message.author.name} · ` : ''}
-                        {formatTimestamp(message.sentAt)}
-                    </span>
-                    {/* An out-of-office stays in the timeline but moved
-                        nothing — said here, so nobody wonders why it is not
-                        in Afventer. */}
-                    {message.automatic && <span>· {t('automatic_reply')}</span>}
-                </div>
+            </div>
+            <div className="text-muted-foreground flex items-center gap-1 px-1 text-xs" title={formatExact(message.sentAt)}>
+                <ChannelIcon channel={message.channel} />
+                <span className="tabular-nums">
+                    {message.author ? `${message.author.name} · ` : ''}
+                    {formatTimestamp(message.sentAt)}
+                </span>
+                {message.automatic && <span>· {t('automatic_reply')}</span>}
             </div>
         </li>
     );

@@ -117,5 +117,15 @@
     "booking_notice_removed_booked": "{{actor}} fjernede modtageren fra {{title}} · tiden {{day}} kl. {{time}} er aflyst",
     "booking_notice_admin_created": "{{actor}} bookede {{day}} kl. {{time}} · {{title}}",
     "booking_notice_admin_changed": "{{actor}} flyttede tiden til {{day}} kl. {{time}} · {{title}}",
-    "booking_notice_admin_cancelled": "{{actor}} aflyste tiden {{day}} kl. {{time}} · {{title}}"
+    "booking_notice_admin_cancelled": "{{actor}} aflyste tiden {{day}} kl. {{time}} · {{title}}",
+    "show_full_email": "Vis hele mailen",
+    "footer_hidden": "Footer skjult",
+    "email_from": "Mail fra {{name}}",
+    "full_email_title": "Hele mailen",
+    "full_email_description": "Mailen som den blev sendt, med afsender, modtagere og hele indholdet.",
+    "full_email_error": "Mailen kunne ikke hentes. Prøv igen.",
+    "full_email_from": "Fra",
+    "full_email_to": "Til",
+    "full_email_cc": "Cc",
+    "full_email_date": "Dato"
 }

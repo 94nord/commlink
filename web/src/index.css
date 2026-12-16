@@ -204,4 +204,12 @@
     .tiptap a {
         text-decoration-line: underline;
     }
+
+    /* A quoted earlier mail: set back and quieter than what was written. */
+    .rich-body blockquote {
+        margin: 0.5rem 0;
+        border-left: 2px solid var(--border);
+        padding-left: 0.75rem;
+        color: var(--muted-foreground);
+    }
 }

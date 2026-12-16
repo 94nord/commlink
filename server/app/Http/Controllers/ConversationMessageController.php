@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Channel;
 use App\Http\Requests\StoreConversationMessageRequest;
 use App\Inbox\Actions\SendOutboundMessage;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\Support\HtmlSanitizer;
 use App\Models\Conversation;
+use App\Models\Message;
 use App\Models\Thread;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -42,6 +46,7 @@ class ConversationMessageController extends Controller
             $request->validated('body'),
             $request->user(),
             $request->validated('bodyHtml'),
+            $request->boolean('footer'),
         );
 
         return response()->json([
@@ -59,6 +64,51 @@ class ConversationMessageController extends Controller
                 ],
             ],
         ], 201);
+    }
+
+    /**
+     * One email as it was sent or received, for reading in full.
+     *
+     * The timeline shows only the new words of a reply and folds the firm's
+     * footer away; this is the rest. Resolved through the conversation's own
+     * person, so another firm's message id answers 404. What was stored
+     * before the original was kept falls back to what the timeline shows.
+     */
+    public function original(Request $request, int $conversation, int $message, HtmlSanitizer $sanitizer): JsonResponse
+    {
+        $conversation = $request->user()->corporation->conversations()->findOrFail($conversation);
+
+        $threadIds = $conversation->customer?->threads()->pluck('threads.id') ?? collect();
+
+        $message = Message::query()
+            ->with('thread', 'user')
+            ->whereIn('thread_id', $threadIds)
+            ->where('channel', Channel::Email)
+            ->findOrFail($message);
+
+        $data = $message->channel_data ?? [];
+        $footer = $data['footer_html'] ?? null;
+
+        $html = $data['original_html']
+            ?? ($message->body_html === null ? null : $message->body_html.($footer ?? ''));
+
+        $text = $data['body_plain']
+            ?? ($footer === null ? $message->body : $message->body."\n\n".$sanitizer->toPlainText($footer));
+
+        return response()->json([
+            'original' => [
+                'id' => $message->id,
+                'direction' => $message->direction->value,
+                'subject' => $message->thread->subject,
+                'from' => $data['from'] ?? null,
+                'to' => $data['to'] ?? null,
+                'cc' => $data['cc'] ?? null,
+                'sentAt' => $message->sent_at,
+                'author' => $message->user?->name,
+                'html' => $html,
+                'text' => $text,
+            ],
+        ]);
     }
 
     /**

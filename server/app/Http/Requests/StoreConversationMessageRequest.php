@@ -20,6 +20,7 @@ class StoreConversationMessageRequest extends FormRequest
             // formatting. Never trusted: SendOutboundMessage sanitizes it
             // and derives `body` from it.
             'bodyHtml' => ['nullable', 'string'],
+            'footer' => ['sometimes', 'boolean'],
             // Selector B: which exchange this answers. Absent means the one
             // the customer last wrote on. Ownership is checked in the
             // controller, against this conversation's own threads.

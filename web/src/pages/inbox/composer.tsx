@@ -12,7 +12,13 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { useTranslation } from 'react-i18next';
 
 export interface ComposerHandle {
+    /** What was written — the footer is not part of it; see `includesFooter`. */
     getHTML: () => string;
+    /**
+     * Whether this message goes out with the firm's footer. The server adds
+     * the footer itself, so the timeline can keep it apart from the words.
+     */
+    includesFooter: () => boolean;
     getText: () => string;
     /** Insert plain text at the cursor, e.g. a `{navn}` placeholder. */
     insertText: (text: string) => void;
@@ -54,9 +60,9 @@ const Composer = forwardRef<
          * The firm's email footer. Not in the text box — a footer typed out
          * under every reply crowds the box and gets edited by accident —
          * but under it, folded to one line that opens to show it in full,
-         * and removable for this one message. It is added to `getHTML()`
-         * when the message is sent, the way helpdesks append a signature on
-         * send rather than in the editor. Read once at mount.
+         * and removable for this one message. The server appends it on send
+         * (the parent passes `includesFooter()`), the way helpdesks add a
+         * signature on send rather than in the editor. Read once at mount.
          */
         signature?: string | null;
         /**
@@ -161,8 +167,8 @@ const Composer = forwardRef<
     });
 
     useImperativeHandle(ref, () => ({
-        // With the footer under it, as it is sent.
-        getHTML: () => (editor?.getHTML() ?? '') + (footer && includeFooter ? footer : ''),
+        getHTML: () => editor?.getHTML() ?? '',
+        includesFooter: () => footer !== null && includeFooter,
         getText: () => editor?.getText() ?? '',
         insertText: (text: string) => {
             editor?.chain().focus().insertContent(text).run();

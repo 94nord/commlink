@@ -70,6 +70,7 @@ class MailgunInboundController extends Controller
             'in_reply_to' => $headers['in-reply-to'] ?? null,
             'references' => $headers['references'] ?? null,
             'date' => $this->dateIn($headers['date'] ?? null),
+            'cc' => $headers['cc'] ?? null,
             'headers' => $headers,
             'spam' => strcasecmp($headers['x-mailgun-sflag'] ?? '', 'yes') === 0,
         ];
@@ -115,6 +116,9 @@ class MailgunInboundController extends Controller
                 'html' => trim((string) $request->input('stripped-html', '')) !== ''
                     ? $request->input('stripped-html')
                     : $request->input('body-html'),
+                // The mail as it came, quoted chain and signature included,
+                // for "Vis hele mailen".
+                'original_html' => $request->input('body-html'),
                 'body_plain' => $plain,
             ]);
         } catch (InvalidArgumentException) {

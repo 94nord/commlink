@@ -173,6 +173,16 @@ class EmailChannelAdapterTest extends TestCase
         $this->assertStringContainsString('Tirsdag passer fint', (string) $message->body_html);
         $this->assertStringNotContainsString('Kan vi komme', (string) $message->body_html);
         $this->assertStringNotContainsString('skrev', (string) $message->body_html);
+
+        // The whole mail is kept aside for "Vis hele mailen", quote and all.
+        $this->assertStringContainsString('Kan vi komme tirsdag?', (string) $message->channel_data['original_html']);
+    }
+
+    public function test_a_mail_with_nothing_quoted_is_not_stored_twice()
+    {
+        $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk', html: '<p>Kan I komme?</p>');
+
+        $this->assertArrayNotHasKey('original_html', Message::sole()->channel_data);
     }
 
     public function test_an_outlook_reply_loses_its_header_and_everything_under_it()
@@ -255,6 +265,86 @@ class EmailChannelAdapterTest extends TestCase
         $this->assertSame('Inspektion af Vestergade 4', $message->thread->subject);
         $this->assertNotNull($message->thread->external_key);
         $this->assertStringContainsString('<strong>Anna</strong>', (string) $message->body_html);
+    }
+
+    public function test_the_firms_footer_goes_out_under_the_message_but_is_stored_beside_it()
+    {
+        $this->corporation->update(['email_footer_html' => '<p>Mvh Firma ApS</p>']);
+        $user = User::factory()->for($this->corporation)->create();
+
+        $this->actingAs($user)->postJson('/api/conversations', [
+            'address' => 'anna@customer.dk',
+            'body' => 'Hej Anna',
+            'bodyHtml' => '<p>Hej Anna</p>',
+            'subject' => 'Besøg',
+            'footer' => true,
+        ])->assertCreated();
+
+        $sent = $this->transport->sent[0];
+        $this->assertStringContainsString('Mvh Firma ApS', (string) $sent->html);
+        $this->assertStringContainsString('Mvh Firma ApS', $sent->text);
+
+        // The timeline shows the words; the footer waits behind "Vis hele mailen".
+        $message = Message::sole();
+        $this->assertStringNotContainsString('Mvh Firma', (string) $message->body_html);
+        $this->assertStringContainsString('Mvh Firma ApS', $message->channel_data['footer_html']);
+        $this->assertSame('anna@customer.dk', $message->channel_data['to']);
+    }
+
+    public function test_a_message_sent_without_the_footer_carries_none()
+    {
+        $this->corporation->update(['email_footer_html' => '<p>Mvh Firma ApS</p>']);
+        $user = User::factory()->for($this->corporation)->create();
+
+        $this->actingAs($user)->postJson('/api/conversations', [
+            'address' => 'anna@customer.dk',
+            'body' => 'Hej Anna',
+            'bodyHtml' => '<p>Hej Anna</p>',
+            'subject' => 'Besøg',
+            'footer' => false,
+        ])->assertCreated();
+
+        $this->assertStringNotContainsString('Mvh Firma', (string) $this->transport->sent[0]->html);
+        $this->assertArrayNotHasKey('footer_html', Message::sole()->channel_data);
+    }
+
+    public function test_the_full_email_opens_with_its_envelope_and_everything_the_timeline_folded_away()
+    {
+        $user = User::factory()->for($this->corporation)->create();
+        $this->receive(
+            subject: 'SV: Utæt radiator',
+            messageId: 'a@customer.dk',
+            from: 'Anna Larsen <anna@customer.dk>',
+            html: '<p>Tirsdag passer fint</p><blockquote type="cite"><p>Kan vi komme tirsdag?</p></blockquote>',
+        );
+        $message = Message::sole();
+        $conversation = Conversation::sole();
+
+        $this->actingAs($user)
+            ->getJson("/api/conversations/{$conversation->id}/messages/{$message->id}/original")
+            ->assertOk()
+            ->assertJsonPath('original.from', 'Anna Larsen <anna@customer.dk>')
+            ->assertJsonPath('original.subject', 'SV: Utæt radiator')
+            ->assertJsonPath('original.direction', 'inbound')
+            ->assertJson(fn ($json) => $json->where('original.html', fn ($html) => str_contains($html, '<blockquote>') && str_contains($html, 'Kan vi komme tirsdag?'))->etc());
+
+        // And the timeline says there is more to open.
+        $this->actingAs($user)->getJson("/api/conversations/{$conversation->id}")
+            ->assertJsonPath('conversation.messages.0.email.hasMore', true);
+    }
+
+    public function test_another_firms_email_cannot_be_opened_in_full()
+    {
+        $this->receive(subject: 'Utæt radiator', messageId: 'a@customer.dk');
+        $message = Message::sole();
+        $conversation = Conversation::sole();
+
+        $other = Corporation::factory()->create();
+        $stranger = User::factory()->for($other)->create();
+
+        $this->actingAs($stranger)
+            ->getJson("/api/conversations/{$conversation->id}/messages/{$message->id}/original")
+            ->assertNotFound();
     }
 
     public function test_a_second_first_email_to_the_same_address_is_its_own_exchange()

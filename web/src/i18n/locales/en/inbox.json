@@ -117,5 +117,15 @@
     "booking_notice_removed_booked": "{{actor}} removed the recipient from {{title}} · the time {{day}} at {{time}} is cancelled",
     "booking_notice_admin_created": "{{actor}} booked {{day}} at {{time}} · {{title}}",
     "booking_notice_admin_changed": "{{actor}} moved the time to {{day}} at {{time}} · {{title}}",
-    "booking_notice_admin_cancelled": "{{actor}} cancelled the time {{day}} at {{time}} · {{title}}"
+    "booking_notice_admin_cancelled": "{{actor}} cancelled the time {{day}} at {{time}} · {{title}}",
+    "show_full_email": "Show full email",
+    "footer_hidden": "Footer hidden",
+    "email_from": "Email from {{name}}",
+    "full_email_title": "Full email",
+    "full_email_description": "The email as it was sent, with sender, recipients and all its content.",
+    "full_email_error": "Couldn't load the email. Try again.",
+    "full_email_from": "From",
+    "full_email_to": "To",
+    "full_email_cc": "Cc",
+    "full_email_date": "Date"
 }

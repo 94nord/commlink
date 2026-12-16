@@ -54,6 +54,7 @@ class ComposeMessage
         ?User $author = null,
         ?string $bodyHtml = null,
         ?string $subject = null,
+        bool $withFooter = false,
     ): Message {
         if ($address === null && $customer === null) {
             throw ValidationException::withMessages([
@@ -75,7 +76,7 @@ class ComposeMessage
         // One transaction over resolution *and* the send: if the message
         // cannot go out, the person and address it would have invented must
         // not be left behind.
-        return DB::transaction(function () use ($corporation, $addressType, $body, $address, $customer, $author, $bodyHtml, $subject): Message {
+        return DB::transaction(function () use ($corporation, $addressType, $body, $address, $customer, $author, $bodyHtml, $subject, $withFooter): Message {
             $identity = $address === null
                 ? $this->addressOf($customer, $addressType)
                 : $this->resolveAddress($corporation, $addressType, $address, $customer);
@@ -91,7 +92,7 @@ class ComposeMessage
             $this->open->handle($identity->customer);
 
             // A channel without formatting drops the HTML in the send itself.
-            return $this->send->handle($thread, $body, $author, $bodyHtml);
+            return $this->send->handle($thread, $body, $author, $bodyHtml, $withFooter);
         });
     }
 

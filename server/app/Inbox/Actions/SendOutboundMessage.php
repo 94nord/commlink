@@ -39,7 +39,7 @@ class SendOutboundMessage
      * the same message that disagree is worse than either one alone, and
      * the client has no business deciding what the searchable text says.
      */
-    public function handle(Thread $thread, string $body, ?User $author = null, ?string $bodyHtml = null): Message
+    public function handle(Thread $thread, string $body, ?User $author = null, ?string $bodyHtml = null, bool $withFooter = false): Message
     {
         // The words survive either way, because the plain form is derived
         // from the rich one rather than being a separate thing to keep in
@@ -49,7 +49,13 @@ class SendOutboundMessage
             $bodyHtml = $this->sanitizer->sanitize($bodyHtml);
         }
 
-        return $this->deliver($thread, $body, $bodyHtml, $author);
+        // The firm's own footer, added here rather than by the client: the
+        // client only says whether this message carries it. Only under a
+        // formatted message — a channel without formatting gets none.
+        $footer = $withFooter && $bodyHtml !== null ? $thread->corporation->email_footer_html : null;
+        $footer = $footer === null || trim($footer) === '' ? null : $this->sanitizer->sanitize($footer);
+
+        return $this->deliver($thread, $body, $bodyHtml, $author, footerHtml: $footer);
     }
 
     /**
@@ -63,7 +69,7 @@ class SendOutboundMessage
      * people at once, they would bury every conversation somebody is
      * actually answering, and take them out of Afventer.
      */
-    public function deliver(Thread $thread, string $body, ?string $bodyHtml = null, ?User $author = null, bool $quiet = false): Message
+    public function deliver(Thread $thread, string $body, ?string $bodyHtml = null, ?User $author = null, bool $quiet = false, ?string $footerHtml = null): Message
     {
         $addressType = $thread->identity->address_type;
 
@@ -89,6 +95,7 @@ class SendOutboundMessage
         // otherwise arrive as literal tags in front of the customer.
         if (! $capabilities->supportsRichText) {
             $bodyHtml = null;
+            $footerHtml = null;
         }
 
         if (trim($body) === '') {
@@ -108,7 +115,7 @@ class SendOutboundMessage
             ]);
         }
 
-        return DB::transaction(function () use ($thread, $body, $bodyHtml, $author, $channel, $adapter, $quiet) {
+        return DB::transaction(function () use ($thread, $body, $bodyHtml, $author, $channel, $adapter, $quiet, $footerHtml) {
             $message = $thread->messages()->create([
                 'corporation_id' => $thread->corporation_id,
                 'user_id' => $author?->id,
@@ -117,12 +124,13 @@ class SendOutboundMessage
                 'body' => $body,
                 'body_html' => $bodyHtml,
                 'sent_at' => now(),
+                'channel_data' => $footerHtml === null ? null : ['footer_html' => $footerHtml],
             ]);
 
             $channelData = $adapter->send($message);
 
             if ($channelData !== []) {
-                $message->update(['channel_data' => $channelData]);
+                $message->update(['channel_data' => [...($message->channel_data ?? []), ...$channelData]]);
             }
 
             $conversation = $thread->identity->customer->conversation;

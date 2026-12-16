@@ -73,6 +73,7 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
         // A reply carries the whole conversation under it; the timeline
         // already holds that, so only the new words are kept. The full
         // plain part survives in channel_data (body_plain) all the same.
+        $original = isset($payload['original_html']) ? (string) $payload['original_html'] : (isset($payload['html']) ? (string) $payload['html'] : null);
         $html = isset($payload['html']) ? static::withoutQuotedHistory((string) $payload['html']) : null;
         $text = isset($payload['text']) ? static::withoutQuotedText((string) $payload['text']) : null;
 
@@ -103,12 +104,24 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
                 'from' => $payload['from'] ?? null,
                 'to' => $payload['to'] ?? null,
                 'message_id' => $this->trimId($payload['message_id'] ?? null),
-                'body_html' => $html === null ? null : $this->sanitizer->sanitize($html),
+                'body_html' => $bodyHtml = ($html === null ? null : $this->sanitizer->sanitize($html)),
+                // The whole mail, sanitized like the rest, but only when it
+                // says more than what the timeline shows — a short mail with
+                // nothing quoted would otherwise be stored twice.
+                'original_html' => $original === null || trim($original) === ''
+                    ? null
+                    : (($full = $this->sanitizer->sanitize($original)) !== $bodyHtml ? $full : null),
+                'cc' => isset($payload['cc']) && trim((string) $payload['cc']) !== '' ? trim((string) $payload['cc']) : null,
+                'date' => $payload['date'] ?? null,
                 // The whole plain part, quoted chain and all, when `text` is
                 // a provider's guess at just the new words. That guess can
                 // be wrong, and `body` is what search reads, so the original
                 // is kept rather than lost.
-                'body_plain' => isset($payload['body_plain']) ? (string) $payload['body_plain'] : null,
+                // A plain-only mail whose quote was cut here rather than by
+                // the provider keeps its whole text the same way.
+                'body_plain' => isset($payload['body_plain'])
+                    ? (string) $payload['body_plain']
+                    : (isset($payload['text']) && trim((string) $payload['text']) !== $text ? (string) $payload['text'] : null),
             ], fn ($value) => $value !== null),
             automatic: static::isAutomatic((array) ($payload['headers'] ?? [])),
         );
@@ -352,13 +365,19 @@ class EmailChannelAdapter implements ChannelAdapter, ResolvesThreads
         $references = $this->chainFor($thread);
         $messageId = $this->mintMessageId($from);
 
+        // The firm's footer travels under the message but is stored beside
+        // it (SendOutboundMessage), so the timeline can fold it away.
+        $footer = $message->channel_data['footer_html'] ?? null;
+        $html = $message->body_html === null ? null : $message->body_html.($footer ?? '');
+        $text = $footer === null ? $message->body : $message->body."\n\n".$this->sanitizer->toPlainText($footer);
+
         $sent = $this->transport->send(new OutboundEmail(
             from: $from,
             to: $thread->identity->value,
             subject: $thread->subject ?? __('inbox.default_subject'),
-            text: $message->body,
+            text: $text,
             // Sent in the app's typeface; stored as written.
-            html: $message->body_html === null ? null : EmailHtml::wrap($message->body_html),
+            html: $html === null ? null : EmailHtml::wrap($html),
             messageId: $messageId,
             inReplyTo: $references === [] ? null : end($references),
             references: $references,

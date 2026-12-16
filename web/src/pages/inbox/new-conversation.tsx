@@ -44,7 +44,7 @@ export default function NewConversationPane() {
                 // and the server decides that. Email sends its HTML too (the
                 // server derives the plain body from it) and its subject.
                 body: composerRef.current!.getText(),
-                ...(isEmail ? { bodyHtml: composerRef.current!.getHTML(), subject } : {}),
+                ...(isEmail ? { bodyHtml: composerRef.current!.getHTML(), footer: composerRef.current!.includesFooter(), subject } : {}),
                 ...(address ? { address } : {}),
                 ...(customerId ? { customerId } : {}),
             }),

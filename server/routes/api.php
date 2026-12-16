@@ -182,6 +182,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])
         ->whereNumber('conversation')
         ->name('conversations.messages.store');
+    // The whole email behind a message in the timeline: headers, quoted
+    // chain and footer — what "Vis hele mailen" opens.
+    Route::get('conversations/{conversation}/messages/{message}/original', [ConversationMessageController::class, 'original'])
+        ->whereNumber(['conversation', 'message'])
+        ->name('conversations.messages.original');
     Route::post('conversations/{conversation}/link', [ConversationController::class, 'link'])->whereNumber('conversation')->name('conversations.link');
     // Staff-only annotations — never sent to the customer, so no channel
     // adapter, no thread. See ConversationNoteController.

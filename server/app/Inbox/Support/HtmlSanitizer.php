@@ -76,6 +76,9 @@ class HtmlSanitizer
             ->allowElement('ul')
             ->allowElement('ol')
             ->allowElement('li')
+            // The quoted chain under a reply, kept as a quote so the full
+            // mail reads as one; no attributes, so nothing rides along.
+            ->allowElement('blockquote')
             ->allowElement('a', ['href'])
             // A link may point at the web or at a mailbox and nowhere else:
             // javascript: and data: are how a link becomes an execution.

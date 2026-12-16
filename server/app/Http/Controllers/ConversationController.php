@@ -298,6 +298,7 @@ class ConversationController extends Controller
             author: $request->user(),
             bodyHtml: $request->validated('bodyHtml'),
             subject: $request->validated('subject'),
+            withFooter: $request->boolean('footer'),
         );
 
         $conversation = $message->thread->identity->customer->conversation->fresh(['customer.identities', 'lastMessage.attachments']);
@@ -694,6 +695,17 @@ class ConversationController extends Controller
             // Nobody wrote it — an out-of-office. Shown, but marked, since it
             // moved nothing.
             'automatic' => $message->automatic,
+            // An email's envelope, for the card's header, and whether there
+            // is more to it than the timeline shows: a quoted chain kept
+            // aside on the way in, or the firm's footer folded away on the
+            // way out. Null on anything that is not an email.
+            'email' => $message->channel?->value === 'email' && ! isset($message->channel_data['source']) ? [
+                'from' => $message->channel_data['from'] ?? null,
+                'hasFooter' => isset($message->channel_data['footer_html']),
+                'hasMore' => isset($message->channel_data['original_html'])
+                    || isset($message->channel_data['footer_html'])
+                    || (isset($message->channel_data['body_plain']) && trim($message->channel_data['body_plain']) !== trim($message->body)),
+            ] : null,
             // The invitation this message delivered, for the chip on it in
             // the timeline. Null on every ordinary message.
             'invitation' => $message->invitationRecipient?->invitation === null ? null : [
