@@ -85,6 +85,22 @@ class Corporation extends Model
     }
 
     /**
+     * Get the corporation's shared pool of tags.
+     */
+    public function tags(): HasMany
+    {
+        return $this->hasMany(Tag::class);
+    }
+
+    /**
+     * Get the projekter that group the corporation's tags.
+     */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
+
+    /**
      * Get the staff members belonging to the corporation.
      */
     public function staff(): HasMany

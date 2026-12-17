@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CaseFileStatus;
 use App\Models\Concerns\HasExternalReference;
+use App\Models\Concerns\HasTags;
 use Database\Factories\CaseFileFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CaseFile extends Model
 {
     /** @use HasFactory<CaseFileFactory> */
-    use HasExternalReference, HasFactory;
+    use HasExternalReference, HasFactory, HasTags;
 
     /**
      * The attributes that are mass assignable.
@@ -38,6 +39,15 @@ class CaseFile extends Model
         'closed_at',
         'external_ref',
     ];
+
+    /**
+     * `taggables` is polymorphic and so has no foreign key to cascade:
+     * a deleted sag takes its tags off itself.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(fn (CaseFile $caseFile) => $caseFile->tags()->detach());
+    }
 
     /**
      * @return array<string, string>

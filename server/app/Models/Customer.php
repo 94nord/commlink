@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AddressType;
 use App\Enums\CustomerKind;
 use App\Models\Concerns\HasExternalReference;
+use App\Models\Concerns\HasTags;
 use App\Support\EmailAddress;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,7 +39,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
-    use HasExternalReference, HasFactory, SoftDeletes;
+    use HasExternalReference, HasFactory, HasTags, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.

@@ -24,6 +24,8 @@ class CaseFileController extends Controller
         $request->validate([
             'status' => ['nullable', Rule::in(['open', 'closed', 'all'])],
             'customer_id' => ['nullable', 'integer'],
+            'tag' => ['nullable', 'array'],
+            'tag.*' => ['integer'],
         ]);
 
         $status = $request->query('status', 'open');
@@ -32,9 +34,11 @@ class CaseFileController extends Controller
             // An erased customer's sager are scrubbed and closed; they are
             // history, not work, and the soft-deleted customer hides them.
             ->whereHas('customer')
-            ->with('customer')
+            ->with(['customer', 'tags.project'])
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($request->filled('customer_id'), fn ($query) => $query->where('customer_id', $request->integer('customer_id')))
+            // Every tag asked for, never inherited from the customer.
+            ->when($request->filled('tag'), fn ($query) => $query->withAllTags(array_map('intval', (array) $request->query('tag'))))
             ->latest('updated_at')
             ->latest('id')
             ->get();
@@ -70,7 +74,7 @@ class CaseFileController extends Controller
             return $caseFile;
         });
 
-        return response()->json(['caseFile' => $this->present($caseFile->load('customer'))], 201);
+        return response()->json(['caseFile' => $this->present($caseFile->load(['customer', 'tags.project']))], 201);
     }
 
     public function update(UpdateCaseFileRequest $request, int $caseFile): JsonResponse
@@ -83,7 +87,7 @@ class CaseFileController extends Controller
             EventRecorder::record($caseFile->corporation, 'case_file.updated', subject: $caseFile);
         });
 
-        return response()->json(['caseFile' => $this->present($caseFile->fresh('customer'))]);
+        return response()->json(['caseFile' => $this->present($caseFile->fresh(['customer', 'tags.project']))]);
     }
 
     public function close(Request $request, int $caseFile): JsonResponse
@@ -98,7 +102,7 @@ class CaseFileController extends Controller
             });
         }
 
-        return response()->json(['caseFile' => $this->present($caseFile->fresh('customer'))]);
+        return response()->json(['caseFile' => $this->present($caseFile->fresh(['customer', 'tags.project']))]);
     }
 
     public function reopen(Request $request, int $caseFile): JsonResponse
@@ -113,7 +117,7 @@ class CaseFileController extends Controller
             });
         }
 
-        return response()->json(['caseFile' => $this->present($caseFile->fresh('customer'))]);
+        return response()->json(['caseFile' => $this->present($caseFile->fresh(['customer', 'tags.project']))]);
     }
 
     public function destroy(Request $request, int $caseFile): Response
@@ -136,7 +140,7 @@ class CaseFileController extends Controller
     {
         return $request->user()->corporation->caseFiles()
             ->whereHas('customer')
-            ->with('customer')
+            ->with(['customer', 'tags.project'])
             ->findOrFail($id);
     }
 
@@ -158,6 +162,7 @@ class CaseFileController extends Controller
                 'id' => $caseFile->customer->id,
                 'name' => $caseFile->customer->display_name,
             ],
+            'tags' => $caseFile->presentTags(),
         ];
     }
 }

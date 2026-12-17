@@ -31,5 +31,7 @@
     "remove_address_no_messages": "Der er hverken sendt eller modtaget noget på denne adresse, så den fjernes uden videre.",
     "remove_address_confirm": "Fjern adresse",
     "erase_customer_title": "Slet kunde?",
-    "erase_customer_description": "Kundens navn, e-mail og adresse fjernes permanent. Dette kan ikke fortrydes."
+    "erase_customer_description": "Kundens navn, e-mail og adresse fjernes permanent. Dette kan ikke fortrydes.",
+    "select_customer": "Vælg {{name}}",
+    "no_tag_matches": "Ingen kunder har alle disse tags."
 }

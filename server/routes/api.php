@@ -21,8 +21,10 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MailgunEventController;
 use App\Http\Controllers\MailgunInboundController;
 use App\Http\Controllers\PhotoUploadController;
+use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\TagController;
 use App\Http\Controllers\UploadLinkController;
 use App\Http\Middleware\VerifyMailgunSignature;
 use App\Models\CorporationModule;
@@ -183,6 +185,21 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('cases/{caseFile}/reopen', [CaseFileController::class, 'reopen'])
         ->whereNumber('caseFile')
         ->name('cases.reopen');
+
+    // Tags and the projekter that group them (docs/cases-plan.md, slice 2).
+    // Everyone is admin today (D2), so no gate on managing them.
+    Route::get('tags', [TagController::class, 'index'])->name('tags.index');
+    Route::post('tags', [TagController::class, 'store'])->name('tags.store');
+    Route::patch('tags/{tag}', [TagController::class, 'update'])->whereNumber('tag')->name('tags.update');
+    Route::delete('tags/{tag}', [TagController::class, 'destroy'])->whereNumber('tag')->name('tags.destroy');
+    Route::post('tags/{tag}/merge', [TagController::class, 'merge'])->whereNumber('tag')->name('tags.merge');
+    Route::post('tags/{tag}/attach', [TagController::class, 'attach'])->whereNumber('tag')->name('tags.attach');
+    Route::post('tags/{tag}/detach', [TagController::class, 'detach'])->whereNumber('tag')->name('tags.detach');
+    Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::patch('projects/{project}', [ProjectController::class, 'update'])->whereNumber('project')->name('projects.update');
+    Route::post('projects/{project}/archive', [ProjectController::class, 'archive'])->whereNumber('project')->name('projects.archive');
+    Route::post('projects/{project}/reopen', [ProjectController::class, 'reopen'])->whereNumber('project')->name('projects.reopen');
+    Route::delete('projects/{project}', [ProjectController::class, 'destroy'])->whereNumber('project')->name('projects.destroy');
 
     // The shared inbox. Visible to everyone in the firm, so no admin gate.
     Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');

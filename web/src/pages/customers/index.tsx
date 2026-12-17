@@ -1,6 +1,11 @@
 import { api, ApiError } from '@/api/client';
 import InputError from '@/components/input-error';
+import BulkTagBar from '@/components/tags/bulk-tag-bar';
+import TagChip from '@/components/tags/tag-chip';
+import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
+import { type TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +24,7 @@ interface CustomerListItem {
     email: string | null;
     phones: { id: number; value: string }[];
     address: string | null;
+    tags: TagRef[];
 }
 
 export default function CustomersIndex() {
@@ -26,10 +32,13 @@ export default function CustomersIndex() {
     usePageTitle(t('title'));
     const breadcrumbs: BreadcrumbItem[] = [{ title: t('title'), href: '/customers' }];
     const queryClient = useQueryClient();
+    const { tagIds, query: tagQuery } = useTagFilter();
     const { data, isLoading } = useQuery({
-        queryKey: ['customers'],
-        queryFn: () => api.get<{ customers: CustomerListItem[] }>('/api/customers'),
+        // The unfiltered list keeps the plain key other pages share.
+        queryKey: tagIds.length === 0 ? ['customers'] : ['customers', { tags: tagIds }],
+        queryFn: () => api.get<{ customers: CustomerListItem[] }>(`/api/customers?${tagQuery.slice(1)}`),
     });
+    const [selected, setSelected] = useState<number[]>([]);
     const customers = data?.customers ?? [];
 
     const [search, setSearch] = useState('');
@@ -158,7 +167,7 @@ export default function CustomersIndex() {
                     </Dialog>
                 </div>
 
-                {customers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3">
                     <Input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
@@ -166,23 +175,40 @@ export default function CustomersIndex() {
                         aria-label={t('search_placeholder')}
                         className="max-w-sm"
                     />
-                )}
+                    <TagFilter />
+                </div>
+
+                <BulkTagBar type="customer" ids={selected} onDone={() => setSelected([])} />
 
                 {isLoading ? (
                     <CustomerListSkeleton />
                 ) : customers.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('empty_list')}</p>
+                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{tagIds.length > 0 ? t('no_tag_matches') : t('empty_list')}</p>
                 ) : filtered.length === 0 ? (
                     <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('no_search_matches', { query: search.trim() })}</p>
                 ) : (
                     <ul className="divide-y rounded-xl border">
                         {filtered.map((customer) => (
-                            <li key={customer.id}>
-                                <Link to={`/customers/${customer.id}`} className="block p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                            <li key={customer.id} className="flex items-center gap-3 pl-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                                <Checkbox
+                                    checked={selected.includes(customer.id)}
+                                    onCheckedChange={(checked) =>
+                                        setSelected((current) => (checked ? [...current, customer.id] : current.filter((id) => id !== customer.id)))
+                                    }
+                                    aria-label={t('select_customer', { name: customer.name })}
+                                />
+                                <Link to={`/customers/${customer.id}`} className="block min-w-0 flex-1 py-4 pr-4">
                                     <p className="font-medium">{customer.name}</p>
                                     <p className="text-sm text-neutral-600 dark:text-neutral-400">
                                         {[...customer.phones.map((p) => p.value), customer.email, customer.address].filter(Boolean).join(' · ')}
                                     </p>
+                                    {customer.tags.length > 0 && (
+                                        <div className="mt-1 flex flex-wrap gap-1">
+                                            {customer.tags.map((tag) => (
+                                                <TagChip key={tag.id} tag={tag} />
+                                            ))}
+                                        </div>
+                                    )}
                                 </Link>
                             </li>
                         ))}

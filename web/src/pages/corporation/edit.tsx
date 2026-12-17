@@ -10,6 +10,7 @@ import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 interface CorporationDetail {
     name: string;
@@ -100,6 +101,11 @@ export default function CorporationEdit() {
                     <Label>{t('corporation_name')}</Label>
                     <p className="text-sm font-medium">{corporation.name}</p>
                 </div>
+
+                <Link to="/corporation/tags" className="max-w-md rounded-xl border p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                    <p className="font-medium">{t('manage', { ns: 'tags' })}</p>
+                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('manage_hint', { ns: 'tags' })}</p>
+                </Link>
 
                 <div className="max-w-md space-y-4">
                     <div>

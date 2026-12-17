@@ -1,0 +1,57 @@
+import TagChip from '@/components/tags/tag-chip';
+import TagPicker from '@/components/tags/tag-picker';
+import { useTagPool, type TagPool, type TagRef } from '@/components/tags/types';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
+
+/** Every tag in the pool, archived projekter included — a link may name one. */
+function allTags(pool: TagPool | undefined): TagRef[] {
+    if (!pool) return [];
+    return [
+        ...pool.projects.flatMap((project) =>
+            project.tags.map((tag) => ({ id: tag.id, name: tag.name, projectId: project.id, projectName: project.name })),
+        ),
+        ...pool.tags.map((tag) => ({ id: tag.id, name: tag.name, projectId: null, projectName: null })),
+    ];
+}
+
+/**
+ * The tag filter on a list, kept in the URL as `?tag=1&tag=2`. Several
+ * tags narrow: a row must carry all of them.
+ */
+export function useTagFilter(): { tagIds: number[]; query: string } {
+    const [searchParams] = useSearchParams();
+    const tagIds = searchParams.getAll('tag').map(Number).filter(Number.isInteger);
+    return { tagIds, query: tagIds.map((id) => `&tag[]=${id}`).join('') };
+}
+
+export default function TagFilter() {
+    const { t } = useTranslation('tags');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const { data: pool } = useTagPool();
+    const { tagIds } = useTagFilter();
+    const known = allTags(pool);
+    const selected = tagIds.map((id) => known.find((tag) => tag.id === id)).filter((tag): tag is TagRef => tag !== undefined);
+
+    function set(next: number[]) {
+        const query = new URLSearchParams(searchParams);
+        query.delete('tag');
+        next.forEach((id) => query.append('tag', String(id)));
+        setSearchParams(query, { replace: true });
+    }
+
+    return (
+        <div className="flex flex-wrap items-center gap-1.5">
+            {selected.map((tag) => (
+                <TagChip key={tag.id} tag={tag} onRemove={() => set(tagIds.filter((id) => id !== tag.id))} />
+            ))}
+            <TagPicker
+                allowCreate={false}
+                exclude={tagIds}
+                label={t('filter_by_tag')}
+                onPick={(tag) => set([...tagIds, tag.id])}
+                triggerVariant="outline"
+            />
+        </div>
+    );
+}

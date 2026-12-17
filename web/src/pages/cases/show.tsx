@@ -1,5 +1,6 @@
 import { api } from '@/api/client';
 import ConfirmDialog from '@/components/confirm-dialog';
+import TagsField from '@/components/tags/tags-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -99,6 +100,9 @@ export default function CasesShow() {
                                 </>
                             )}
                         </dl>
+                        <div className="mt-3">
+                            <TagsField type="case_file" id={caseFile.id} tags={caseFile.tags} />
+                        </div>
                     </div>
 
                     <div className="flex shrink-0 gap-2">

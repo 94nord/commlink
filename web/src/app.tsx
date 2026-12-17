@@ -17,6 +17,7 @@ import Appearance from '@/pages/settings/appearance';
 import LanguageSettings from '@/pages/settings/language';
 import PasswordSettings from '@/pages/settings/password';
 import StaffIndex from '@/pages/staff/index';
+import TagsIndex from '@/pages/tags/index';
 import UploadPhotos from '@/pages/uploads/photos';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
@@ -64,6 +65,7 @@ export function App() {
                     <Route element={<RequireAdmin />}>
                         <Route path="/staff" element={<StaffIndex />} />
                         <Route path="/corporation" element={<CorporationEdit />} />
+                        <Route path="/corporation/tags" element={<TagsIndex />} />
                     </Route>
                 </Route>
             </Routes>

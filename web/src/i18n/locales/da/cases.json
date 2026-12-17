@@ -28,5 +28,7 @@
     "reopen_case": "Genåbn sag",
     "delete_case": "Slet sag",
     "delete_case_title": "Slet sag?",
-    "delete_case_description": "Sagen fjernes for altid. Er den bare færdig, så luk den i stedet."
+    "delete_case_description": "Sagen fjernes for altid. Er den bare færdig, så luk den i stedet.",
+    "select_case": "Vælg {{name}}",
+    "no_tag_matches": "Ingen sager har alle disse tags."
 }

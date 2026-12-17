@@ -180,25 +180,43 @@ How it turned out:
   `customer_id` filter. Deleting is not yet refused for a linked sag —
   that check arrives with `messages.case_file_id` in slice 3.
 
-### Slice 2 — Tags and projekter
+### Slice 2 — Tags and projekter ✅ BUILT
 
-- [ ] `projects`, `tags`, `taggables` migrations and models; a `HasTags`
+- [x] `projects`, `tags`, `taggables` migrations and models; a `HasTags`
       trait on `Customer` and `CaseFile`; morph map.
-- [ ] API: CRUD for projekter and tags, archive/reopen a projekt, merge two
+- [x] API: CRUD for projekter and tags, archive/reopen a projekt, merge two
       tags, attach/detach on a customer or sag, and bulk attach/detach for
       a list of ids.
-- [ ] `TagPicker` (autocomplete grouped by projekt, inline create) and
+- [x] `TagPicker` (autocomplete grouped by projekt, inline create) and
       `TagChip`.
-- [ ] Tags on the customer page and the sag page; tag filter and bulk
+- [x] Tags on the customer page and the sag page; tag filter and bulk
       tagging on `/customers` and `/cases`.
-- [ ] "Tags og projekter" at `/corporation/tags`: open projekter with their
+- [x] "Tags og projekter" at `/corporation/tags`: open projekter with their
       tags and usage counts, standalone tags, archived projekter collapsed;
       rename, merge, delete, archive.
-- [ ] Archived projekter' tags left out of pickers and filters, still shown
+- [x] Archived projekter' tags left out of pickers and filters, still shown
       on records.
-- [ ] Events.
+- [x] Events.
 
 **Verify:** `make unit`, `make test`.
+
+Built 2026-12-17. `make unit` green (18 new tests in `tests/Feature/Tags/`).
+`make test` caught one bug PHPUnit could not: the usage count in
+`GET /api/tags` plucked `count(*)` by its expression, which PostgreSQL names
+`count` — so the tag pool errored as soon as any tag was in use. Fixed with
+an alias and checked against the dev PostgreSQL; `tests/e2e/tags.spec.ts`
+has not been re-run since the fix (later slices run without the E2E cycle,
+by request). The email-composer failure from slice 1 is still there.
+
+How it turned out:
+- **No morph map.** `taggables.taggable_type` holds the class name, as the
+  rest of the schema does (the events table among them); `Tag::TAGGABLE_TYPES`
+  maps the API's `customer` / `case_file` onto them.
+- Name uniqueness (within a projekt, and among standalone tags,
+  case-insensitive) is checked in `TagController`, not by an index.
+- Erasing a customer detaches tags from them and from their sager.
+- A tag in an archived projekt can't be attached (422) but stays on records;
+  deleting a projekt deletes its tags.
 
 ### Slice 3 — The sag on a message
 

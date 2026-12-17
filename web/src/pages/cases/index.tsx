@@ -1,6 +1,10 @@
 import { api } from '@/api/client';
+import BulkTagBar from '@/components/tags/bulk-tag-bar';
+import TagChip from '@/components/tags/tag-chip';
+import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -31,10 +35,12 @@ export default function CasesIndex() {
     const statusParam = searchParams.get('status') as StatusFilter | null;
     const status: StatusFilter = statusParam && STATUS_FILTERS.includes(statusParam) ? statusParam : 'open';
 
+    const { tagIds, query: tagQuery } = useTagFilter();
     const { data, isLoading } = useQuery({
-        queryKey: ['cases', { status }],
-        queryFn: () => api.get<{ caseFiles: CaseFile[] }>(`/api/cases?status=${status}`),
+        queryKey: ['cases', { status, tags: tagIds }],
+        queryFn: () => api.get<{ caseFiles: CaseFile[] }>(`/api/cases?status=${status}${tagQuery}`),
     });
+    const [selected, setSelected] = useState<number[]>([]);
     const caseFiles = data?.caseFiles ?? [];
 
     const [search, setSearch] = useState('');
@@ -59,7 +65,20 @@ export default function CasesIndex() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                    <Tabs value={status} onValueChange={(next) => setSearchParams(next === 'open' ? {} : { status: next }, { replace: true })}>
+                    <Tabs
+                        value={status}
+                        onValueChange={(next) =>
+                            setSearchParams(
+                                (current) => {
+                                    const query = new URLSearchParams(current);
+                                    if (next === 'open') query.delete('status');
+                                    else query.set('status', next);
+                                    return query;
+                                },
+                                { replace: true },
+                            )
+                        }
+                    >
                         <TabsList>
                             {STATUS_FILTERS.map((value) => (
                                 <TabsTrigger key={value} value={value}>
@@ -75,19 +94,29 @@ export default function CasesIndex() {
                         aria-label={t('search_placeholder')}
                         className="max-w-sm"
                     />
+                    <TagFilter />
                 </div>
+
+                <BulkTagBar type="case_file" ids={selected} onDone={() => setSelected([])} />
 
                 {isLoading ? (
                     <CaseListSkeleton />
                 ) : caseFiles.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t(`empty_${status}`)}</p>
+                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}</p>
                 ) : filtered.length === 0 ? (
                     <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('no_search_matches', { query: search.trim() })}</p>
                 ) : (
                     <ul className="divide-y rounded-xl border">
                         {filtered.map((caseFile) => (
-                            <li key={caseFile.id}>
-                                <Link to={`/cases/${caseFile.id}`} className="block p-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                            <li key={caseFile.id} className="flex items-center gap-3 pl-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                                <Checkbox
+                                    checked={selected.includes(caseFile.id)}
+                                    onCheckedChange={(checked) =>
+                                        setSelected((current) => (checked ? [...current, caseFile.id] : current.filter((id) => id !== caseFile.id)))
+                                    }
+                                    aria-label={t('select_case', { name: caseLabel(caseFile) })}
+                                />
+                                <Link to={`/cases/${caseFile.id}`} className="block min-w-0 flex-1 py-4 pr-4">
                                     <div className="flex items-center gap-2">
                                         <p className="font-medium">{caseLabel(caseFile)}</p>
                                         {caseFile.status === 'closed' && <Badge variant="secondary">{t('status_closed')}</Badge>}
@@ -95,6 +124,13 @@ export default function CasesIndex() {
                                     <p className="text-sm text-neutral-600 dark:text-neutral-400">
                                         {[caseFile.customer.name, caseFile.address].filter(Boolean).join(' · ')}
                                     </p>
+                                    {caseFile.tags.length > 0 && (
+                                        <div className="mt-1 flex flex-wrap gap-1">
+                                            {caseFile.tags.map((tag) => (
+                                                <TagChip key={tag.id} tag={tag} />
+                                            ))}
+                                        </div>
+                                    )}
                                 </Link>
                             </li>
                         ))}

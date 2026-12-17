@@ -12,6 +12,7 @@ import invitationsDa from './locales/da/invitations.json';
 import navDa from './locales/da/nav.json';
 import settingsDa from './locales/da/settings.json';
 import staffDa from './locales/da/staff.json';
+import tagsDa from './locales/da/tags.json';
 import uploadsDa from './locales/da/uploads.json';
 
 import authEn from './locales/en/auth.json';
@@ -25,6 +26,7 @@ import invitationsEn from './locales/en/invitations.json';
 import navEn from './locales/en/nav.json';
 import settingsEn from './locales/en/settings.json';
 import staffEn from './locales/en/staff.json';
+import tagsEn from './locales/en/tags.json';
 import uploadsEn from './locales/en/uploads.json';
 
 export const SUPPORTED_LANGUAGES = ['da', 'en'] as const;
@@ -59,6 +61,7 @@ i18n.use(initReactI18next).init({
             uploads: uploadsDa,
             booking: bookingDa,
             cases: casesDa,
+            tags: tagsDa,
         },
         en: {
             common: commonEn,
@@ -73,11 +76,12 @@ i18n.use(initReactI18next).init({
             uploads: uploadsEn,
             booking: bookingEn,
             cases: casesEn,
+            tags: tagsEn,
         },
     },
     lng: getStoredLanguage(),
     fallbackLng: 'da',
-    ns: ['common', 'nav', 'auth', 'inbox', 'customers', 'invitations', 'staff', 'corporation', 'settings', 'uploads', 'booking', 'cases'],
+    ns: ['common', 'nav', 'auth', 'inbox', 'customers', 'invitations', 'staff', 'corporation', 'settings', 'uploads', 'booking', 'cases', 'tags'],
     defaultNS: 'common',
     interpolation: { escapeValue: false }, // React already escapes.
 });

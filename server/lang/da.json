@@ -9,5 +9,9 @@
     "Reset Password": "Nulstil adgangskode",
     "This password reset link will expire in :count minutes.": "Dette link til nulstilling af adgangskode udløber om :count minutter.",
     "If you did not request a password reset, no further action is required.": "Hvis du ikke har anmodet om nulstilling af adgangskode, behøver du ikke foretage dig yderligere.",
-    "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "Har du problemer med at klikke på knappen \":actionText\", så kopiér linket herunder\nog indsæt det i din browser:"
+    "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "Har du problemer med at klikke på knappen \":actionText\", så kopiér linket herunder\nog indsæt det i din browser:",
+    "The tag belongs to an archived project.": "Tagget hører til et arkiveret projekt.",
+    "Some of the records were not found.": "Nogle af dem blev ikke fundet.",
+    "A tag with that name already exists.": "Der findes allerede et tag med det navn.",
+    "The project already has a tag with that name.": "Projektet har allerede et tag med det navn."
 }

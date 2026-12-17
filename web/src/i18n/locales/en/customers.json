@@ -31,5 +31,7 @@
     "remove_address_no_messages": "Nothing has been sent to or from this address, so it is simply removed.",
     "remove_address_confirm": "Remove address",
     "erase_customer_title": "Erase customer?",
-    "erase_customer_description": "The customer's name, email and address are permanently removed. This cannot be undone."
+    "erase_customer_description": "The customer's name, email and address are permanently removed. This cannot be undone.",
+    "select_customer": "Select {{name}}",
+    "no_tag_matches": "No customers carry all these tags."
 }

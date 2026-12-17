@@ -28,5 +28,7 @@
     "reopen_case": "Reopen case",
     "delete_case": "Delete case",
     "delete_case_title": "Delete case?",
-    "delete_case_description": "The case is removed for good. If it is simply done, close it instead."
+    "delete_case_description": "The case is removed for good. If it is simply done, close it instead.",
+    "select_case": "Select {{name}}",
+    "no_tag_matches": "No cases carry all these tags."
 }

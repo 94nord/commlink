@@ -22,9 +22,14 @@ class CustomerController extends Controller
     {
         // Only people somebody has named. The rest are numbers the inbox
         // knows about and the address book has nothing to say about.
+        $request->validate(['tag' => ['nullable', 'array'], 'tag.*' => ['integer']]);
+
         $customers = $request->user()->corporation->customers()
             ->named()
-            ->with(['identities' => $this->withHistoryFlag()])
+            ->with(['identities' => $this->withHistoryFlag(), 'tags.project'])
+            // Every tag asked for, on the customer itself — a sag's tags
+            // never count for its customer (docs/cases-plan.md, decision 9).
+            ->when($request->filled('tag'), fn ($query) => $query->withAllTags(array_map('intval', (array) $request->query('tag'))))
             ->orderBy('name')
             ->get();
 
@@ -36,7 +41,7 @@ class CustomerController extends Controller
     public function show(Request $request, int $customer): JsonResponse
     {
         $customer = $request->user()->corporation->customers()
-            ->with(['identities' => $this->withHistoryFlag()])
+            ->with(['identities' => $this->withHistoryFlag(), 'tags.project'])
             ->findOrFail($customer);
 
         return response()->json(['customer' => $this->present($customer)]);
@@ -73,7 +78,7 @@ class CustomerController extends Controller
         });
 
         return response()->json([
-            'customer' => $this->present($customer->fresh(['identities' => $this->withHistoryFlag()])),
+            'customer' => $this->present($customer->fresh(['identities' => $this->withHistoryFlag(), 'tags.project'])),
         ], 201);
     }
 
@@ -95,7 +100,7 @@ class CustomerController extends Controller
         });
 
         return response()->json([
-            'customer' => $this->present($customer->fresh(['identities' => $this->withHistoryFlag()])),
+            'customer' => $this->present($customer->fresh(['identities' => $this->withHistoryFlag(), 'tags.project'])),
         ]);
     }
 
@@ -141,6 +146,11 @@ class CustomerController extends Controller
         // would strand them on a deleted person — the next text from that
         // number would have nobody to belong to. Releasing them means it
         // arrives as a stranger, which is what it now is.
+        // Tags say things about a person too, and an erased one should
+        // match no filter and no group send.
+        $customer->tags()->detach();
+        $customer->caseFiles()->each(fn ($caseFile) => $caseFile->tags()->detach());
+
         $customer->identities()->delete();
         $customer->conversation?->delete();
 
@@ -172,6 +182,7 @@ class CustomerController extends Controller
             'name' => $customer->name,
             'email' => $customer->email,
             'address' => $customer->address,
+            'tags' => $customer->presentTags(),
             // Numbers only. Every kind of address is an identity now, so
             // this has to say which kind it wants or the customer's mailbox
             // would turn up in the list of phone numbers.

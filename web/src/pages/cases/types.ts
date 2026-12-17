@@ -1,3 +1,5 @@
+import { type TagRef } from '@/components/tags/types';
+
 /** A sag as the API presents it (server: CaseFileController::present). */
 export interface CaseFile {
     id: number;
@@ -9,6 +11,7 @@ export interface CaseFile {
     createdAt: string;
     updatedAt: string;
     customer: { id: number; name: string };
+    tags: TagRef[];
 }
 
 /** "1042 · Vandskade" — the case number first when there is one, as people say it. */

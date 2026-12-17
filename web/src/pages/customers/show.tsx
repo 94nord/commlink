@@ -2,6 +2,8 @@ import { api, ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import ConfirmDialog from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
+import TagsField from '@/components/tags/tags-field';
+import { type TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -25,6 +27,7 @@ interface CustomerDetail {
     phones: CustomerAddress[];
     emails: CustomerAddress[];
     address: string | null;
+    tags: TagRef[];
 }
 
 export default function CustomersShow() {
@@ -152,6 +155,9 @@ export default function CustomersShow() {
                             </Dialog>
                         </div>
                         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{customer.address || t('no_other_details')}</p>
+                        <div className="mt-3">
+                            <TagsField type="customer" id={customer.id} tags={customer.tags} />
+                        </div>
                     </div>
 
                     <Button variant="ghost" className="shrink-0 text-neutral-400 hover:text-red-600" onClick={() => setConfirmingErase(true)}>
