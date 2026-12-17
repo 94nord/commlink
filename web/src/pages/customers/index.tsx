@@ -150,8 +150,6 @@ export default function CustomersIndex() {
                     </Dialog>
                 </div>
 
-                <BulkTagBar type="customer" ids={selected} onDone={() => setSelected([])} />
-
                 <DataTable
                     queryKey="customers"
                     endpoint="/api/customers"
@@ -162,6 +160,7 @@ export default function CustomersIndex() {
                     emptyText={tagIds.length > 0 ? t('no_tag_matches') : t('empty_list')}
                     rowHref={(customer) => `/customers/${customer.id}`}
                     toolbarBelow={<TagFilterChips />}
+                    bulkActions={<BulkTagBar type="customer" ids={selected} onDone={() => setSelected([])} />}
                     toolbar={
                         <>
                             <TagFilter triggerClassName="h-10" />

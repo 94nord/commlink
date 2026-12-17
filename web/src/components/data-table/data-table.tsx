@@ -33,6 +33,8 @@ type Props<T extends { id: number }> = {
     views?: Views;
     /** Filters and actions beside the search box; behind "Filtre" on phones. */
     toolbar?: ReactNode;
+    /** What to do with the ticked rows, in the toolbar's row — on phones too. */
+    bulkActions?: ReactNode;
     /** A line under the toolbar, e.g. the tags a list is filtered on. */
     toolbarBelow?: ReactNode;
     /** Tick boxes on every row, for bulk actions on what is ticked. */
@@ -60,6 +62,7 @@ export default function DataTable<T extends { id: number }>({
     views,
     toolbar,
     toolbarBelow,
+    bulkActions,
     selection,
     mobileRow,
 }: Props<T>) {
@@ -281,6 +284,7 @@ export default function DataTable<T extends { id: number }>({
                         {resetButton}
                     </>
                 )}
+                {bulkActions}
             </div>
 
             {toolbarBelow}

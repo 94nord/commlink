@@ -47,8 +47,6 @@ export default function CasesIndex() {
                     <Button onClick={() => setCreating(true)}>{t('new_case')}</Button>
                 </div>
 
-                <BulkTagBar type="case_file" ids={selected} onDone={() => setSelected([])} />
-
                 <DataTable
                     queryKey="cases"
                     endpoint="/api/cases"
@@ -60,6 +58,7 @@ export default function CasesIndex() {
                     emptyText={tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}
                     rowHref={(caseFile) => `/cases/${caseFile.id}`}
                     toolbarBelow={<TagFilterChips />}
+                    bulkActions={<BulkTagBar type="case_file" ids={selected} onDone={() => setSelected([])} />}
                     toolbar={<TagFilter triggerClassName="h-10" />}
                     selection={{ selected, onChange: setSelected, label: (caseFile) => t('select_case', { name: caseLabel(caseFile) }) }}
                 />

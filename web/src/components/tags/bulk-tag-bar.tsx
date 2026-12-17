@@ -7,7 +7,9 @@ import { useTranslation } from 'react-i18next';
 
 /**
  * Shown when rows are ticked on a list: put a tag on all of them at once —
- * tagging people one by one is the pain this exists to remove.
+ * tagging people one by one is the pain this exists to remove. It sits in
+ * the table's toolbar row, beside the filters (DataTable's `bulkActions`),
+ * rather than as a bar above the table.
  */
 export default function BulkTagBar({ type, ids, onDone }: { type: TaggableType; ids: number[]; onDone: () => void }) {
     const { t } = useTranslation('tags');
@@ -25,10 +27,10 @@ export default function BulkTagBar({ type, ids, onDone }: { type: TaggableType; 
     if (ids.length === 0) return null;
 
     return (
-        <div className="flex items-center gap-3 rounded-lg border bg-neutral-50 px-3 py-2 text-sm dark:bg-neutral-900">
-            <span className="font-medium">{t('selected', { count: ids.length })}</span>
-            <TagPicker label={t('add_tag_to_selected')} onPick={(tag) => attach.mutate(tag.id)} />
-            <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+        <div className="flex h-10 items-center gap-2 border-l pl-3 text-sm">
+            <span className="font-medium whitespace-nowrap">{t('selected', { count: ids.length })}</span>
+            <TagPicker label={t('add_tag_to_selected')} onPick={(tag) => attach.mutate(tag.id)} triggerClassName="h-10" />
+            <Button type="button" variant="ghost" className="h-10" onClick={onDone}>
                 {t('clear_selection')}
             </Button>
         </div>
