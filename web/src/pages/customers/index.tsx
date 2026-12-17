@@ -3,8 +3,8 @@ import DataTable from '@/components/data-table/data-table';
 import type { DataTableColumn } from '@/components/data-table/types';
 import InputError from '@/components/input-error';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
+import RowTags from '@/components/tags/row-tags';
 import SendToGroupButton from '@/components/tags/send-to-group-button';
-import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { type TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
@@ -181,10 +181,16 @@ function customerColumns(t: TFunction): DataTableColumn<CustomerListItem>[] {
             header: t('name'),
             // A real link, for the keyboard, screen readers and a new tab;
             // a click anywhere else on the row goes to the same place.
+            // Tags sit under the name rather than in a column of their own,
+            // so a row with many of them grows downwards instead of pushing
+            // the other columns aside.
             cell: ({ row }) => (
-                <Link to={`/customers/${row.original.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
-                    {row.original.name}
-                </Link>
+                <>
+                    <Link to={`/customers/${row.original.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                        {row.original.name}
+                    </Link>
+                    <RowTags tags={row.original.tags} />
+                </>
             ),
             meta: { sortable: true, cardTitle: true },
         },
@@ -195,16 +201,5 @@ function customerColumns(t: TFunction): DataTableColumn<CustomerListItem>[] {
         },
         { id: 'email', header: t('email'), cell: ({ row }) => row.original.email, meta: { sortable: true } },
         { id: 'address', header: t('address'), cell: ({ row }) => row.original.address, meta: { sortable: true } },
-        {
-            id: 'tags',
-            header: t('tags'),
-            cell: ({ row }) => (
-                <div className="flex flex-wrap gap-1">
-                    {row.original.tags.map((tag) => (
-                        <TagChip key={tag.id} tag={tag} />
-                    ))}
-                </div>
-            ),
-        },
     ];
 }
