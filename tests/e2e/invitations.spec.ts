@@ -143,7 +143,7 @@ test.describe('drafting an invitation', () => {
         // under Open, since sending puts nothing in Awaiting us.
         await page.goto('/inbox');
         await expect(page.getByRole('link', { name: /Sara Send/ })).toBeHidden();
-        await page.getByRole('tab', { name: 'Open' }).click();
+        await page.getByRole('list', { name: 'Inbox views' }).getByRole('link', { name: /^Open/ }).click();
         await page.getByRole('link', { name: /Sara Send/ }).click();
         await expect(page.getByText('Invitation: E2E send')).toBeVisible();
         // In the bubble, not the list's preview of it.

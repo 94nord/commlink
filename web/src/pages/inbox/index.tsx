@@ -3,13 +3,13 @@ import { useAuth } from '@/auth/AuthContext';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import { getEcho } from '@/lib/echo';
 import { cn } from '@/lib/utils';
 import ConversationPane from '@/pages/inbox/conversation';
 import NewConversationPane from '@/pages/inbox/new-conversation';
+import { RowChips } from '@/pages/inbox/row-chips';
 import { formatTimestamp, POLL_MS, type ConversationSummary } from '@/pages/inbox/shared';
 import StartConversationDialog from '@/pages/inbox/start-conversation-dialog';
 import { type BreadcrumbItem } from '@/types';
@@ -19,7 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 /**
- * Which slice of the queue is on screen.
+ * Which slice of the queue is on screen — chosen in the sidebar, under
+ * Indbakke (docs/cases-plan.md, decision 23), not by tabs above the list.
  *
  * Two independent facts, not three states: `awaiting` and `open` are both
  * open conversations, narrowed by whether anybody has answered them, while
@@ -88,21 +89,11 @@ export default function InboxIndex() {
     // still live, answered or not; a conversation drops out of "Afventer os"
     // the moment somebody replies to it, which is the point.
     //
-    // The tab lives in the URL (`?view=open`), so a refresh keeps it; the
+    // The view lives in the URL (`?view=open`), so a refresh keeps it; the
     // default leaves the URL bare.
-    const [searchParams, setSearchParams] = useSearchParams();
+    const [searchParams] = useSearchParams();
     const viewParam = searchParams.get('view');
     const tab: QueueTab = QUEUE_TABS.includes(viewParam as QueueTab) ? (viewParam as QueueTab) : 'awaiting';
-    const setTab = (next: QueueTab) =>
-        setSearchParams(
-            (current) => {
-                const query = new URLSearchParams(current);
-                if (next === 'awaiting') query.delete('view');
-                else query.set('view', next);
-                return query;
-            },
-            { replace: true },
-        );
     // Into a conversation with the tab kept, and nothing else: an address or
     // exchange picked in one conversation means nothing in the next.
     const viewSuffix = tab === 'awaiting' ? '' : `?view=${tab}`;
@@ -147,7 +138,7 @@ export default function InboxIndex() {
                     className={cn('flex w-full min-w-0 shrink-0 flex-col border-r md:w-80', showsThread && 'hidden md:flex')}
                 >
                     <div className="flex items-center justify-between gap-2 border-b p-4">
-                        <h1 className="text-xl font-semibold">{t('heading')}</h1>
+                        <h1 className="text-xl font-semibold">{t(`tab_${tab}`)}</h1>
                         <StartConversationDialog
                             conversations={openData?.conversations ?? conversations}
                             availableAddressTypes={availableAddressTypes}
@@ -160,18 +151,6 @@ export default function InboxIndex() {
                             }}
                         />
                     </div>
-
-                    <Tabs value={tab} onValueChange={(value) => setTab(value as QueueTab)}>
-                        <TabsList variant="underline">
-                            {QUEUE_TABS.map((value) => (
-                                // flex-1 is this column's business, not the
-                                // variant's: three tabs sharing a 320px rail.
-                                <TabsTrigger key={value} value={value} className="flex-1 px-2">
-                                    {t(`tab_${value}`)}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                    </Tabs>
 
                     {conversations.length > 0 && (
                         <div className="border-b p-2">
@@ -260,6 +239,7 @@ export default function InboxIndex() {
                                                         </Badge>
                                                     )}
                                                 </div>
+                                                <RowChips caseFile={lastMessage?.caseFile ?? null} tags={conversation.tags} />
                                             </Link>
                                         </li>
                                     );

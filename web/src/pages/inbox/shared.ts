@@ -1,3 +1,4 @@
+import { type TagRef } from '@/components/tags/types';
 import i18n from '@/i18n';
 
 /** Shapes and formatting shared by the inbox list, thread and dialogs. */
@@ -97,6 +98,8 @@ export interface ConversationSummary {
     lastMessage: MessageItem | null;
     /** Messages from the customer this person has not read. */
     unreadCount: number;
+    /** The person's tags — chips on the row and in the customer box. */
+    tags: TagRef[];
 }
 
 /**

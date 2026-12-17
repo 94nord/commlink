@@ -261,17 +261,38 @@ How it turned out:
   conversation id; the sag page hides Delete once it has any (the server
   refuses with 422 regardless).
 
-### Slice 4 — The inbox in the sidebar, chips and the customer box
+### Slice 4 — The inbox in the sidebar, chips and the customer box ✅ BUILT
 
-- [ ] Sub-items in the sidebar (the first): Indbakke → Afventer, Åben,
+- [x] Sub-items in the sidebar (the first): Indbakke → Afventer, Åben,
       Arkiveret with counts. The tabs above the list go. URLs unchanged.
       When folded to icons, Indbakke opens a small menu of its views.
-- [ ] List rows: sag and tag chips (two, then "+N"), channel icon.
-- [ ] Collapsible customer box above the timeline: tags (editable) and open
+- [x] List rows: sag and tag chips (two, then "+N"), channel icon.
+- [x] Collapsible customer box above the timeline: tags (editable) and open
       sager as chips; collapsed to one line once the conversation has
       messages.
 
 **Verify:** `make test`.
+
+Built 2026-12-17. `make unit` green (2 new tests in
+`tests/Feature/Inbox/ConversationViewsTest.php`); static checks green.
+**Not run against the E2E stack.** The specs that clicked the old tabs
+(`inbox.spec.ts`, `invitations.spec.ts`) and `auth.setup.ts` (which
+expected the heading "Inbox") were updated to the sidebar, unverified.
+
+How it turned out:
+- `GET /api/conversations/counts` gives `awaiting` and `open`; Arkiveret has
+  no count. The sidebar reads it under the `conversations` query prefix, so
+  whatever refreshes the inbox refreshes the counts, plus the usual poll.
+- The list's heading is now the view's name ("Afventer os", "Åbne",
+  "Arkiveret"), since nothing above the list says which one is open.
+- The row's sag chip is the sag of the conversation's **last message** —
+  the one it is currently about — then the person's tags; two, then "+N".
+  Conversation summaries carry `tags`.
+- The customer box is folded whenever the conversation has messages (in
+  practice always — a conversation exists only once something was said);
+  folded, its one line lists the open sager and tags as text.
+- Fixed in passing: `TagsField` invalidated a `conversation` query key that
+  doesn't exist; it is `conversations`.
 
 ### Slice 5 — Udsendelser
 

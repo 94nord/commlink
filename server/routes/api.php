@@ -206,6 +206,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // The shared inbox. Visible to everyone in the firm, so no admin gate.
     Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');
+    Route::get('conversations/counts', [ConversationController::class, 'counts'])->name('conversations.counts');
     Route::post('conversations', [ConversationController::class, 'store'])->name('conversations.store');
     // Before the {conversation} routes, and they only match numbers, so
     // "resolve" is never mistaken for an id.

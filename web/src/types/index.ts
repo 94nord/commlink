@@ -10,6 +10,16 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    /** Views listed under the item, e.g. the inbox's Afventer / Åben / Arkiveret. */
+    children?: NavChild[];
+}
+
+export interface NavChild {
+    title: string;
+    url: string;
+    isActive: boolean;
+    /** Shown beside the title; omitted where a number says nothing. */
+    count?: number;
 }
 
 /** A part of the product a firm is switched on for (server: App\Enums\Module). */

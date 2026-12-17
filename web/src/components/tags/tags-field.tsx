@@ -18,7 +18,7 @@ export default function TagsField({ type, id, tags }: { type: TaggableType; id: 
             queryClient.invalidateQueries({ queryKey: [type === 'customer' ? 'customers' : 'cases'] });
             queryClient.invalidateQueries({ queryKey: ['tags'] });
             // A conversation shows its customer's tags too.
-            queryClient.invalidateQueries({ queryKey: ['conversation'] });
+            queryClient.invalidateQueries({ queryKey: ['conversations'] });
         },
     });
 

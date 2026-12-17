@@ -132,5 +132,9 @@
     "case_none": "No case",
     "case_chip_change": "Change case for this message",
     "case_link": "Link to case",
-    "case_remove": "Remove from case"
+    "case_remove": "Remove from case",
+    "customer_box": "Customer",
+    "customer_box_empty": "no tags or open cases",
+    "customer_box_no_cases": "No open cases — open the customer",
+    "customer_box_open_customer": "Open the customer"
 }

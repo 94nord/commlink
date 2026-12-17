@@ -53,7 +53,7 @@ class ConversationController extends Controller
         $awaitingUs = $request->query('awaiting') === 'us';
 
         $conversations = $corporation->conversations()
-            ->with(['customer.identities', 'lastMessage.attachments'])
+            ->with(['customer.identities', 'customer.tags.project', 'lastMessage.attachments', 'lastMessage.caseFile:id,title,reference'])
             // A conversation exists only where something was said; one whose
             // history has all moved away is no longer an inbox item.
             ->whereNotNull('last_message_id')
@@ -87,6 +87,23 @@ class ConversationController extends Controller
                 fn (AddressType $type) => $type->value,
                 $availability->availableTo($corporation),
             ),
+        ]);
+    }
+
+    /**
+     * How many conversations each built-in view holds, for the sidebar
+     * (docs/cases-plan.md, slice 4). Archived has no count: a number that
+     * only ever grows says nothing anybody needs to act on.
+     */
+    public function counts(Request $request): JsonResponse
+    {
+        $open = $request->user()->corporation->conversations()
+            ->whereNotNull('last_message_id')
+            ->where('status', ConversationStatus::Open);
+
+        return response()->json([
+            'awaiting' => (clone $open)->whereNotNull('awaiting_since')->count(),
+            'open' => $open->count(),
         ]);
     }
 
@@ -656,6 +673,10 @@ class ConversationController extends Controller
             'lastMessage' => $conversation->lastMessage
                 ? $this->message($conversation->lastMessage)
                 : null,
+            // The person's tags, for chips on the row and the customer box
+            // (docs/cases-plan.md, decisions 24 and 25). An unnamed number
+            // has a customer row too, so it can carry tags as well.
+            'tags' => $conversation->customer?->presentTags() ?? [],
         ];
     }
 

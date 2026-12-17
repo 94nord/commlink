@@ -207,18 +207,22 @@ test('unread messages are counted in the queue until the conversation is opened'
     await expect(row.getByText('2', { exact: true })).toBeHidden();
 });
 
-test('the queue tab and the open conversation survive a reload', async ({ page, request }) => {
+test('the queue view and the open conversation survive a reload', async ({ page, request }) => {
     await receiveSms(request, '+4582345678', 'Gemmes i adressen');
 
+    // The views live under Inbox in the sidebar, with their counts.
+    const views = page.getByRole('list', { name: 'Inbox views' });
+
     await page.goto('/inbox');
-    await page.getByRole('tab', { name: 'Open' }).click();
+    await views.getByRole('link', { name: /^Open/ }).click();
     await expect(page).toHaveURL(/\/inbox\?view=open$/);
 
     await page.getByRole('link', { name: /\+4582345678/ }).click();
     await expect(page).toHaveURL(/\/inbox\/\d+\?view=open$/);
 
     await page.reload();
-    await expect(page.getByRole('tab', { name: 'Open' })).toHaveAttribute('aria-selected', 'true');
+    await expect(views.getByRole('link', { name: /^Open/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { name: 'Open', level: 1 })).toBeVisible();
     await expect(thread(page).getByText('Gemmes i adressen')).toBeVisible();
 });
 

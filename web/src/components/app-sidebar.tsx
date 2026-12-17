@@ -1,3 +1,4 @@
+import { api } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -11,22 +12,50 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { POLL_MS } from '@/pages/inbox/shared';
 import { type NavItem } from '@/types';
+import { useQuery } from '@tanstack/react-query';
 import { Building2, CalendarCheck, ChevronLeft, ChevronRight, FolderOpen, Inbox, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
     const { user } = useAuth();
     const { t } = useTranslation(['nav', 'common']);
     const { state, toggleSidebar } = useSidebar();
+    const location = useLocation();
+    const [searchParams] = useSearchParams();
+
+    // The inbox's built-in views (docs/cases-plan.md, decision 23), under
+    // Indbakke rather than as tabs above the list. Their URLs are the ones
+    // the tabs had, so old links still land in the right place.
+    const { data: counts } = useQuery({
+        // Under the `conversations` prefix, so everything that refreshes the
+        // inbox — the socket, a send, archiving — refreshes these too.
+        queryKey: ['conversations', 'counts'],
+        queryFn: () => api.get<{ awaiting: number; open: number }>('/api/conversations/counts'),
+        refetchInterval: POLL_MS,
+        enabled: !!user,
+    });
+    const inInbox = location.pathname === '/inbox' || location.pathname.startsWith('/inbox/');
+    const inboxView = searchParams.get('view');
 
     const baseNavItems: NavItem[] = [
         {
             title: t('inbox'),
             url: '/inbox',
             icon: Inbox,
+            children: [
+                {
+                    title: t('inbox_awaiting'),
+                    url: '/inbox',
+                    isActive: inInbox && inboxView !== 'open' && inboxView !== 'archived',
+                    count: counts?.awaiting,
+                },
+                { title: t('inbox_open'), url: '/inbox?view=open', isActive: inInbox && inboxView === 'open', count: counts?.open },
+                { title: t('inbox_archived'), url: '/inbox?view=archived', isActive: inInbox && inboxView === 'archived' },
+            ],
         },
         {
             title: t('cases'),
