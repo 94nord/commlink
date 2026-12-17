@@ -1,0 +1,289 @@
+# Sager, tags and udsendelser — Implementation Plan
+
+Ordered slices for **sager** (cases), **tags** grouped by **projekter**,
+saved inbox **visninger**, and group sends (**udsendelser**). Same rules as
+`docs/inbox-plan.md`: each slice independently shippable, verification at
+the end, one slice worked to completion before the next.
+
+The need comes from the first customer: work is organised in sager, and they
+must be able to write to a group of people at once. **Invitationer is
+shelved** — built through slice 7 of `docs/invitations-plan.md`, still a
+module behind `Module::Invitations`, not extended further now. It is likely
+to come back later as a layer on a sag.
+
+The structure (sitemap, navigation, content priority, flows) is in
+`.design/indbakke-sager-tags/INFORMATION_ARCHITECTURE.md`. This plan is the
+build order and the binding decisions behind it.
+
+Brainstormed 2026-12-17. The overriding requirement: **stay flexible — no
+built-in workflow.** Nothing here gives a word, a tag or a status behaviour
+of its own; the firm decides what its tags mean.
+
+## Binding decisions
+
+### Sager
+
+1. **A sag is `CaseFile` in code** (`Case` is reserved in PHP; `Job` collides
+   with queue jobs). Table `case_files`, foreign key `case_file_id`. The UI
+   says "Sag" / "Sager"; the web route is `/cases`.
+2. **A sag belongs to exactly one customer**, scoped to the corporation like
+   everything else. It has a title, an optional case number (free text — it
+   may later mirror Ordrestyring's), an optional address (prefilled from
+   the customer, editable), and a status: **open or closed**. No phases, no
+   dates, no owner. `externalRef()` + `HasExternalReference` (X2).
+3. **Never required.** Customers, conversations and messages work exactly as
+   today without a sag.
+4. **No projekt entity beyond a tag group** (see Tags). A sag has no parent.
+
+### Tags and projekter
+
+5. **One shared pool of tags per corporation.** A tag stands alone or
+   belongs to one **projekt**.
+6. **A projekt is a named group of tags that can be archived** — nothing
+   more. Archiving hides its tags from autocomplete, pickers and filters;
+   records keep them and still show them. This is the defence against tag
+   sprawl, the most reported pain in the tools we looked at. A projekt can
+   be reopened.
+7. **Tags go on customers and sager only.** Not on conversations or messages
+   yet. The pivot is polymorphic (`taggables`) with a morph map, so adding a
+   type later is a switch, not a remodel.
+8. **A tag carries no behaviour.** No system tags, no colours that mean
+   something, no rules — yet.
+9. **Tags are never inherited.** A customer's tag says nothing about their
+   sager, and the other way round.
+10. **Autocomplete before create.** The picker shows existing tags, grouped
+    by projekt, before it offers "Opret 'X'" (with a projekt picker or
+    standalone). A name is unique within its projekt, and among standalone
+    tags; "Afd. 12" may exist in two projekter.
+11. **Everyone can create, rename, merge and delete** tags and projekter,
+    since everyone is admin today (D2). Merging moves every use of A onto B
+    and deletes A.
+
+### The sag on a message
+
+12. **The sag link sits on the message** (`messages.case_file_id`,
+    nullable). Not on the conversation — one conversation per customer
+    stays, and a customer may have several open sager. Not on the thread —
+    SMS has one thread per number.
+13. **Set when sending.** The composer shows "Vedrørende sag …": it
+    suggests the customer's only open sag, asks when there are several, and
+    can be cleared. Sending from the sag's own page sets it.
+14. **Inbound replies inherit, where the channel makes it safe.** A new
+    adapter capability, `ChannelAdapter::threadsAreTopics()`, is true for
+    email (a thread is one subject) and false for SMS (one endless thread).
+    Where it is true, an inbound message takes the `case_file_id` of the
+    latest outbound message in its thread. Where it is false, the message
+    gets no sag — **no guessing for SMS** in this plan. The core stays
+    channel-blind: it asks the adapter, never checks the channel.
+15. **Re-linking is a click** and moves nothing else: a message's sag can be
+    changed or cleared; the message stays in its thread and conversation.
+
+### Udsendelser
+
+16. **An udsendelse is stored** (`Broadcast`): what was sent, by whom, to
+    which tag, and each recipient with the message that went to them — so
+    "who got it, who replied, who failed" can be answered.
+17. **The sender picks a tag, then Kunder or Sager.** Kunder → one message
+    per customer, no sag link. Sager → one message per sag, linked to it,
+    so a customer with two matching sager gets two. One tag per udsendelse
+    in this plan.
+18. **The recipient list is frozen and shown before sending**, with rows
+    that can be removed and a warning when a customer gets more than one
+    ("3 kunder får 2 beskeder"). When the chosen side has no matches but the
+    other does, say so ("14 sager har tagget — send til sagerne i stedet?").
+19. **Each recipient gets their own message, never BCC**, on a **new email
+    thread** (own subject, no `In-Reply-To`), sent from the firm's primary
+    address through the inbox core — the path invitations already use
+    (`SendOutboundMessage::deliver()`, one queued job per recipient).
+20. **A send does not move a conversation.** `Conversation::showQuietly()`,
+    as for invitations: not up the list, not into Afventer, not out of the
+    archive. A reply does all of that as usual.
+21. **Email only**, like everything that sends in bulk until an SMS provider
+    exists. A recipient without an email is shown in the preview and
+    skipped.
+22. **Placeholders:** `{navn}`, plus `{sag}`, `{sagsnr}` and `{adresse}` when
+    sending to sager. Unknown placeholders refuse the send (as invitations
+    do).
+
+### The inbox
+
+23. **Visninger replace the tabs.** A visning is a saved set of filters,
+    **shared by the whole firm**, listed under Indbakke in the sidebar.
+    Afventer, Åben and Arkiveret become built-in views (kept as
+    `?view=open` / `?view=archived` / bare URL). Udsendelser is listed
+    there too.
+24. **The conversation pane gets a collapsible customer box** above the
+    timeline: the customer's tags and open sager as chips; tags are set
+    there.
+25. **List rows show chips** — sag and tags, at most two then "+N".
+
+## Data model
+
+- `case_files` — corporation, customer (required), `title`, `reference`
+  (nullable, the case number), `address` (nullable), `status`
+  (`open`/`closed`), `closed_at`, `externalRef()`, timestamps. Deletable
+  only while no message links to it; otherwise it is closed.
+- `projects` — corporation, `name`, `archived_at`, timestamps.
+- `tags` — corporation, `project_id` (nullable), `name`, timestamps.
+  Uniqueness (decision 10) is enforced in the request, since a plain unique
+  index treats every standalone tag's null `project_id` as distinct.
+- `taggables` — `tag_id`, `taggable_type`, `taggable_id`, `created_by`
+  (user, nullable), `created_at`. Primary key on the three. Morph map:
+  `customer`, `case_file`.
+- `messages.case_file_id` — nullable, `nullOnDelete`. `messages` carries no
+  partial unique index, but check the SQLite rebuild note in `CLAUDE.md`
+  before the migration anyway.
+- `inbox_views` — corporation, `name`, `filters` (json: tag ids, channel,
+  `case` has/none, status, search), `position`, timestamps.
+- `broadcasts` — corporation, user, `audience` (`customers`/`case_files`),
+  `tag_id` (nullable, `nullOnDelete`) plus `tag_name` snapshot, `subject`,
+  `body`, `body_html`, `sent_at`, timestamps.
+- `broadcast_recipients` — broadcast, customer, `case_file_id` (nullable),
+  identity it went to, `message_id` (nullable until sent), `sent_at`,
+  `failure`, `replied_at`.
+
+Events on the spine (X1): `case_file.created|updated|closed|reopened|deleted`,
+`project.created|renamed|archived|reopened|deleted`,
+`tag.created|renamed|merged|deleted`, `tag.attached|detached` (subject: the
+customer or sag), `message.case_linked`, `inbox_view.created|updated|deleted`,
+`broadcast.sent`, `broadcast.recipient_sent|failed|replied`.
+
+## Slices
+
+### Slice 1 — Sager
+
+- [ ] `case_files` migration, `CaseFile` model, `Customer::caseFiles()`.
+- [ ] API: list (filter by status, customer), show, create, update, close,
+      reopen, delete (refused once a message links to it). Tenant-scoped
+      through `$request->user()->corporation`.
+- [ ] `web/`: "Sager" in the sidebar; `/cases` (open first, status filter),
+      `/cases/:id` (title, number, address, status, customer link), "Ny
+      sag" (also from the customer page, customer preselected, address
+      prefilled).
+- [ ] The customer page lists the customer's sager.
+- [ ] Customer erasure: decide and implement what happens to their sager
+      (see open questions).
+- [ ] Events.
+
+**Verify:** `make unit`, `make test`.
+
+### Slice 2 — Tags and projekter
+
+- [ ] `projects`, `tags`, `taggables` migrations and models; a `HasTags`
+      trait on `Customer` and `CaseFile`; morph map.
+- [ ] API: CRUD for projekter and tags, archive/reopen a projekt, merge two
+      tags, attach/detach on a customer or sag, and bulk attach/detach for
+      a list of ids.
+- [ ] `TagPicker` (autocomplete grouped by projekt, inline create) and
+      `TagChip`.
+- [ ] Tags on the customer page and the sag page; tag filter and bulk
+      tagging on `/customers` and `/cases`.
+- [ ] "Tags og projekter" at `/corporation/tags`: open projekter with their
+      tags and usage counts, standalone tags, archived projekter collapsed;
+      rename, merge, delete, archive.
+- [ ] Archived projekter' tags left out of pickers and filters, still shown
+      on records.
+- [ ] Events.
+
+**Verify:** `make unit`, `make test`.
+
+### Slice 3 — The sag on a message
+
+- [ ] `messages.case_file_id` migration.
+- [ ] Composer: "Vedrørende sag …" — suggests the only open sag, asks among
+      several, can be cleared. The API takes `case_file_id` and checks it
+      belongs to the conversation's customer.
+- [ ] "Send besked" on the sag page opens the conversation's composer with
+      the sag set.
+- [ ] Sag chip on messages in the timeline; change or clear it from the
+      message.
+- [ ] The sag page lists its messages across channels, each opening its
+      place in the conversation.
+- [ ] `ChannelAdapter::threadsAreTopics()`; inbound inheritance in
+      `IngestInboundMessage` where it is true (decision 14).
+- [ ] Events.
+
+**Verify:** `make unit` (inheritance on email, none on SMS), `make test`.
+
+### Slice 4 — The inbox in the sidebar, chips and the customer box
+
+- [ ] Sub-items in the sidebar (the first): Indbakke → Afventer, Åben,
+      Arkiveret with counts. The tabs above the list go. URLs unchanged.
+      When folded to icons, Indbakke opens a small menu of its views.
+- [ ] List rows: sag and tag chips (two, then "+N"), channel icon.
+- [ ] Collapsible customer box above the timeline: tags (editable) and open
+      sager as chips; collapsed to one line once the conversation has
+      messages.
+
+**Verify:** `make test`.
+
+### Slice 5 — Udsendelser
+
+- [ ] `broadcasts`, `broadcast_recipients` migrations and models.
+- [ ] Recipient resolution: tag + audience → frozen rows; duplicates per
+      customer flagged; customers without email listed as skipped; the
+      "other side has matches" hint.
+- [ ] Rendering with placeholders (decision 22). Decide first whether the
+      invitations' template renderer is extracted and shared, or a small
+      one is written here (see open questions).
+- [ ] `POST /api/broadcasts/{id}/send`: one job per recipient, new thread,
+      quiet, sag link when the audience is sager. Refusals before anything
+      changes (no email address for the firm, no recipients, unknown
+      placeholders); the row is locked so a double click sends once.
+- [ ] `replied_at` set by a listener on `message.received` for an inbound
+      message in a recipient's thread; failure set from
+      `message.delivery_failed`, as `FailBouncedInvitationRecipient` does.
+- [ ] "Del af udsendelse: …" chip on the message in the timeline.
+- [ ] `web/`: Udsendelser under Indbakke in the sidebar;
+      `/inbox/broadcasts` (list with sent / replied / failed counts),
+      `/inbox/broadcasts/new` (tag → audience → content → preview → send),
+      `/inbox/broadcasts/:id` (recipients with status, each opening their
+      conversation). "Send til gruppe" from a tag-filtered customer or sag
+      list prefills the tag.
+- [ ] Events.
+
+**Verify:** `make unit`, `make test` (the emails land in Mailpit).
+
+### Slice 6 — Filters, search and visninger
+
+- [ ] Conversation list API filters: tag (via the customer's tags or the
+      tags of sager its messages link to), channel, `case=has|none`.
+- [ ] Server-side search over name, addresses, case number and message
+      text; the list's client-side name filter goes.
+- [ ] `FilterBar` above the list.
+- [ ] `inbox_views` migration, model and API; "Gem som visning" from the
+      filter bar; rename, reorder, delete.
+- [ ] Firm views listed under Indbakke with counts, after the built-in
+      ones; "Vis flere" past ten. URL `?view=v{id}`.
+- [ ] Events.
+
+**Verify:** `make unit`, `make test`.
+
+### Later, not planned yet
+
+- Tags on conversations — the likely home for *temporary state* ("venter
+  på tilbud"), possibly as a projekt-like group where only one tag applies.
+- Guessing the sag for inbound SMS (only open sag → most recent outbound
+  sag in a window → none).
+- Personal views and "Mine" (with ownership).
+- Visible rules that set tags.
+- Udsendelser over several tags, and by SMS.
+- Invitationer as a layer on a sag.
+- A sag as the field staff's entry point in `app/`.
+
+## Open questions
+
+1. **Which slices must ship before launch?** `docs/product.md` names this
+   plan but not the cut. A guess: 1, 2 and 5 cover "sager" and "send to a
+   group"; 3, 4 and 6 make the inbox use them.
+2. **Customer erasure and sager.** Scrub title and address, delete the sag,
+   or keep it? Titles often contain an address.
+3. **A reply that inherits a closed sag** — just link it, or also reopen the
+   sag?
+4. **One template renderer or two.** Invitations has placeholder rendering
+   inside its module; extracting it lets udsendelser share it, but touches
+   shelved code.
+5. **Is the case number unique per firm?** Free text for now; Ordrestyring
+   may make it an identifier later.
+6. **Sager and tags as modules** (`corporation_modules`) or core for every
+   firm? This plan assumes core.

@@ -100,16 +100,19 @@ first customer works from the web inbox only (see below).
 
 ## First customer and launch scope
 
-Decided 2026-12-11. The first customer is a firm that inspects apartments,
-served by invitations (`docs/invitations-plan.md`). **Email is the lead
+Decided 2026-12-11. The first customer is a firm that inspects apartments.
+**Changed 2026-12-17:** what they need first is **sager, tags and sending
+to a group** (`docs/cases-plan.md`), not invitations. Invitationer is built
+through slice 7 of `docs/invitations-plan.md` and **shelved** — still a
+module, not extended now, likely to return as a layer on a sag. **Email is the lead
 channel**; SMS follows once a provider is chosen. Day one is **office staff
 only, on the web inbox** — inspectors are bookable `Staff` with no login, so
 neither the mobile app nor roles are needed for launch.
 
 **Must ship before launch:**
 
-- Invitations slice 5 (the recipient's page) and slice 6 (managing an
-  invitation).
+- Sager, tags and udsendelser from `docs/cases-plan.md` — which of its
+  slices make the launch cut is an open question there.
 - Email provider: **Mailgun, EU region**, decided separately from SMS — the
   inbound webhook, DNS verification and production SMTP. Each firm's domain
   is added and verified by an **operator command**, like
@@ -135,8 +138,8 @@ neither the mobile app nor roles are needed for launch.
   controller, with its own legal basis for contacting its recipients;
   Commlink is its processor. No consent capture is built into the product.
 
-**After launch:** invitations slice 7 (invitations on the customer) and slice 8 (SMS),
-ownership, Reverb in production.
+**After launch:** the rest of `docs/cases-plan.md`, ownership, Reverb in
+production. Invitations slice 8 (SMS) waits with the rest of invitations.
 
 ## Production deploy
 
