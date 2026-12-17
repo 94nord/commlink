@@ -162,7 +162,7 @@ export default function CasesShow() {
                     </TabsContent>
 
                     <TabsContent value="threads" className="pt-3">
-                        <CaseMessagesCard caseFile={caseFile} data={messages} canSend={open} />
+                        <CaseMessagesCard caseFile={caseFile} data={messages} />
                     </TabsContent>
                 </Tabs>
 

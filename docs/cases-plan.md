@@ -257,9 +257,11 @@ How it turned out:
   would collide with the thread selector's "Vedrørende"). It shows only
   while the person has an open sag; it suggests the one named by `?case=`
   (from the sag page), else the only open one, else none.
-- "Send besked" on the sag page opens `/inbox/{conversation}?case={id}`, or
+- "Send besked" on the sag page opened `/inbox/{conversation}?case={id}`, or
   `/inbox/new?customerId=…&caseId=…` when there is no conversation yet —
-  `POST /api/conversations` takes `caseFileId` too.
+  `POST /api/conversations` takes `caseFileId` too. The button was removed
+  2026-12-17: a sag gets its threads by linking them in the inbox. The URLs
+  still work.
 - Re-linking is `PATCH /api/conversations/{id}/messages/{message}` with
   `caseFileId` (or null); the chip under an SMS bubble or at the top of an
   email card opens a menu of the person's open sager. A message without a

@@ -19,7 +19,7 @@ test.afterAll(async ({ request }) => {
     await setModule(request, 'email', false);
 });
 
-test('a message sent from a case is about that case, and the case lists it', async ({ page, request }) => {
+test('a thread linked to a case is listed on it', async ({ page, request }) => {
     await seedCustomer(request, 'Sag Sender', 'sag-sender@example.com');
 
     await page.goto('/customers');
@@ -30,16 +30,22 @@ test('a message sent from a case is about that case, and the case lists it', asy
     await page.getByRole('dialog').getByRole('button', { name: 'Create case' }).click();
     await page.waitForURL(/\/cases\/\d+/);
     const casePath = new URL(page.url()).pathname;
+    const customerPath = await page.getByRole('link', { name: 'Sag Sender' }).getAttribute('href');
+    const customerId = customerPath?.split('/').pop() ?? '';
 
     await page.getByRole('tab', { name: /Communication/ }).click();
     await expect(page).toHaveURL(/tab=threads/);
     await expect(page.getByText('No messages about this case yet.')).toBeVisible();
-    await page.getByRole('link', { name: 'Send message' }).click();
-    await page.waitForURL(/\/inbox\/new\?/);
+    // The sag offers no way to write from it: a thread is linked to it from
+    // the inbox.
+    await expect(page.getByRole('link', { name: 'Send message' })).toBeHidden();
 
+    await page.goto(`/inbox/new?customerId=${customerId}&label=Sag%20Sender`);
     await page.getByRole('textbox', { name: 'Reply' }).fill('We will look at the roof on Monday.');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.waitForURL(/\/inbox\/\d+/);
+    await page.getByRole('combobox', { name: 'Case for this thread' }).click();
+    await page.getByRole('option', { name: '2001 · Leaking roof' }).click();
 
     await page.goto(`${casePath}?tab=threads`);
     // One row for the thread, with the last word and who is waiting.

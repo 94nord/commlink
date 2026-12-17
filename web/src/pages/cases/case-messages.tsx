@@ -1,9 +1,8 @@
 import { api } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { formatExact, formatTimestamp } from '@/pages/inbox/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Mail, MessageSquare, Send } from 'lucide-react';
+import { Mail, MessageSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -42,18 +41,6 @@ export function useCaseMessages(caseFileId: number | string | undefined) {
 }
 
 /**
- * Where "Send message" goes: the person's conversation with this sag set in
- * the composer, or — when they have never been written to — a new one.
- */
-export function sendMessageHref(caseFile: { id: number; customer: { id: number; name: string } }, conversationId: number | null): string {
-    if (conversationId !== null) return `/inbox/${conversationId}?case=${caseFile.id}`;
-
-    const query = new URLSearchParams({ customerId: String(caseFile.customer.id), label: caseFile.customer.name, caseId: String(caseFile.id) });
-
-    return `/inbox/new?${query}`;
-}
-
-/**
  * What has been said about the sag, one row per thread: who is waiting,
  * the last word, and the way into the inbox narrowed to that thread. A
  * summary line on top says where the sag stands without reading a row.
@@ -61,11 +48,9 @@ export function sendMessageHref(caseFile: { id: number; customer: { id: number; 
 export default function CaseMessagesCard({
     caseFile,
     data,
-    canSend,
 }: {
     caseFile: { id: number; customer: { id: number; name: string } };
     data: CaseMessages | undefined;
-    canSend: boolean;
 }) {
     const { t } = useTranslation('cases');
 
@@ -88,14 +73,6 @@ export default function CaseMessagesCard({
                         </p>
                     )}
                 </div>
-                {canSend && data && (
-                    <Button asChild size="sm">
-                        <Link to={sendMessageHref(caseFile, data.conversationId)}>
-                            <Send className="h-4 w-4" aria-hidden />
-                            {t('send_message')}
-                        </Link>
-                    </Button>
-                )}
             </div>
 
             {data && data.threads.length === 0 && <p className="text-muted-foreground px-4 py-6 text-sm">{t('messages_empty')}</p>}

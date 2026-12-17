@@ -31,7 +31,6 @@
     "delete_case_description": "Sagen fjernes for altid. Er den bare færdig, så luk den i stedet.",
     "select_case": "Vælg {{name}}",
     "messages_empty": "Ingen beskeder om denne sag endnu.",
-    "send_message": "Send besked",
     "message_from_firm": "Os",
     "tags": "Tags",
     "updated": "Opdateret",

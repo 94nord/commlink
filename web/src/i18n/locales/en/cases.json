@@ -31,7 +31,6 @@
     "delete_case_description": "The case is removed for good. If it is simply done, close it instead.",
     "select_case": "Select {{name}}",
     "messages_empty": "No messages about this case yet.",
-    "send_message": "Send message",
     "message_from_firm": "Us",
     "tags": "Tags",
     "updated": "Updated",
