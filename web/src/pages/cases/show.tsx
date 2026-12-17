@@ -97,10 +97,6 @@ export default function CasesShow() {
                                 <span className="sr-only">{t('edit_case')}</span>
                             </Button>
                         </div>
-                        {/* Whose sag it is stays in view on every tab. */}
-                        <Link to={`/customers/${caseFile.customer.id}`} className="text-sm text-neutral-500 underline-offset-4 hover:underline">
-                            {caseFile.customer.name}
-                        </Link>
                     </div>
 
                     <div className="flex shrink-0 gap-2">
@@ -131,6 +127,12 @@ export default function CasesShow() {
 
                     <TabsContent value="details" className="pt-3">
                         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                            <dt className="text-neutral-500">{t('customer')}</dt>
+                            <dd>
+                                <Link to={`/customers/${caseFile.customer.id}`} className="underline-offset-4 hover:underline">
+                                    {caseFile.customer.name}
+                                </Link>
+                            </dd>
                             {caseFile.reference && (
                                 <>
                                     <dt className="text-neutral-500">{t('reference')}</dt>
