@@ -1,8 +1,8 @@
 import DataTable from '@/components/data-table/data-table';
 import type { DataTableColumn } from '@/components/data-table/types';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
-import RowTags from '@/components/tags/row-tags';
 import SendToGroupButton from '@/components/tags/send-to-group-button';
+import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -86,13 +86,23 @@ function caseColumns(t: TFunction): DataTableColumn<CaseFile>[] {
                         {caseLabel(row.original)}
                     </Link>
                     {row.original.status === 'closed' && <Badge variant="secondary">{t('status_closed')}</Badge>}
-                    <RowTags tags={row.original.tags} className="basis-full" />
                 </span>
             ),
             meta: { sortable: true, cardTitle: true },
         },
         { id: 'customer', header: t('customer'), cell: ({ row }) => row.original.customer.name, meta: { sortable: true } },
         { id: 'address', header: t('address'), cell: ({ row }) => row.original.address },
+        {
+            id: 'tags',
+            header: t('tags'),
+            cell: ({ row }) => (
+                <div className="flex flex-wrap gap-1">
+                    {row.original.tags.map((tag) => (
+                        <TagChip key={tag.id} tag={tag} />
+                    ))}
+                </div>
+            ),
+        },
         {
             id: 'updated',
             header: t('updated'),
