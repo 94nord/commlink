@@ -91,6 +91,7 @@ test('a case carries its own tags', async ({ page, request }) => {
     await page.getByRole('dialog').getByLabel('Title').fill('Tagged case');
     await page.getByRole('dialog').getByRole('button', { name: 'Create case' }).click();
     await page.waitForURL(/\/cases\/\d+/);
+    await page.getByRole('tab', { name: 'Details' }).click();
 
     await pickTag(page, 'Block', 'Harbour Housing / Block 12');
     await expect(page.getByRole('button', { name: 'Remove tag Harbour Housing / Block 12' })).toBeVisible();
@@ -113,6 +114,7 @@ test('a case belongs to a project directly, and the project lists it', async ({ 
     await page.getByRole('option', { name: 'Harbour Housing' }).click();
     await dialog.getByRole('button', { name: 'Create case' }).click();
     await page.waitForURL(/\/cases\/\d+/);
+    await page.getByRole('tab', { name: 'Details' }).click();
     await expect(page.getByRole('link', { name: 'Harbour Housing' })).toBeVisible();
 
     // The project counts its cases and leads to them.
