@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 type Editing =
     | { kind: 'new-project' }
@@ -101,6 +102,11 @@ export default function TagsIndex() {
                 <div className="flex items-center gap-2">
                     <h2 className="font-medium">{project.name}</h2>
                     {project.archivedAt && <Badge variant="secondary">{t('archived')}</Badge>}
+                    {project.caseFileCount > 0 && (
+                        <Link to={`/cases?project=${project.id}&status=all`} className="text-sm text-neutral-500 hover:underline">
+                            {t('project_case_count', { count: project.caseFileCount })}
+                        </Link>
+                    )}
                 </div>
                 <div className="flex items-center gap-1">
                     {!project.archivedAt && (

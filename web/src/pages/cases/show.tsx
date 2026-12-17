@@ -97,6 +97,16 @@ export default function CasesShow() {
                                     <dd>{caseFile.reference}</dd>
                                 </>
                             )}
+                            {caseFile.project && (
+                                <>
+                                    <dt className="text-neutral-500">{t('project')}</dt>
+                                    <dd>
+                                        <Link to={`/cases?project=${caseFile.project.id}&status=all`} className="hover:underline">
+                                            {caseFile.project.name}
+                                        </Link>
+                                    </dd>
+                                </>
+                            )}
                             {caseFile.address && (
                                 <>
                                     <dt className="text-neutral-500">{t('address')}</dt>

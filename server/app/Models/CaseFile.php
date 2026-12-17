@@ -33,6 +33,7 @@ class CaseFile extends Model
     protected $fillable = [
         'corporation_id',
         'customer_id',
+        'project_id',
         'title',
         'reference',
         'address',
@@ -69,6 +70,14 @@ class CaseFile extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * The projekt the sag belongs to, if any — directly, whatever its tags.
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /**

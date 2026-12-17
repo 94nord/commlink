@@ -41,12 +41,16 @@ class TagController extends Controller
         $tags = $corporation->tags()->orderBy('name')->get();
         $present = fn (Tag $tag) => ['id' => $tag->id, 'name' => $tag->name, 'color' => $tag->color->value, 'usage' => (int) ($usage[$tag->id] ?? 0)];
 
-        $projects = $corporation->projects()->orderBy('name')->get()->map(fn (Project $project) => [
-            'id' => $project->id,
-            'name' => $project->name,
-            'archivedAt' => $project->archived_at?->toIso8601String(),
-            'tags' => $tags->where('project_id', $project->id)->map($present)->values(),
-        ]);
+        $projects = $corporation->projects()
+            // Live sager only: an erased customer's are history.
+            ->withCount(['caseFiles' => fn ($query) => $query->whereHas('customer')])
+            ->orderBy('name')->get()->map(fn (Project $project) => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'archivedAt' => $project->archived_at?->toIso8601String(),
+                'caseFileCount' => (int) $project->case_files_count,
+                'tags' => $tags->where('project_id', $project->id)->map($present)->values(),
+            ]);
 
         return response()->json([
             'projects' => $projects,

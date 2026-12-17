@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import CaseFormDialog from '@/pages/cases/case-form-dialog';
+import { ProjectFilter, useProjectFilter } from '@/pages/cases/project-select';
 import { caseLabel, type CaseFile } from '@/pages/cases/types';
 import { formatTimestamp } from '@/pages/inbox/shared';
 import { type BreadcrumbItem } from '@/types';
@@ -34,6 +35,7 @@ export default function CasesIndex() {
     const status: StatusFilter = statusParam && STATUS_FILTERS.includes(statusParam) ? statusParam : 'open';
 
     const { tagIds, query: tagQuery } = useTagFilter();
+    const { projectId, query: projectQuery } = useProjectFilter();
     const [selected, setSelected] = useState<number[]>([]);
     const columns = caseColumns(t);
 
@@ -50,16 +52,21 @@ export default function CasesIndex() {
                 <DataTable
                     queryKey="cases"
                     endpoint="/api/cases"
-                    params={tagQuery}
+                    params={tagQuery + projectQuery}
                     columns={columns}
                     defaultSort={{ sort: 'updated', dir: 'desc' }}
                     views={{ param: 'status', options: STATUS_FILTERS.map((value) => ({ value, label: t(`filter_${value}`) })) }}
                     searchPlaceholder={t('search_placeholder')}
-                    emptyText={tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}
+                    emptyText={tagIds.length > 0 || projectId !== null ? t('no_filter_matches') : t(`empty_${status}`)}
                     rowHref={(caseFile) => `/cases/${caseFile.id}`}
                     toolbarBelow={<TagFilterChips />}
                     bulkActions={<BulkTagBar type="case_file" ids={selected} onDone={() => setSelected([])} />}
-                    toolbar={<TagFilter triggerClassName="h-10" />}
+                    toolbar={
+                        <>
+                            <ProjectFilter />
+                            <TagFilter triggerClassName="h-10" />
+                        </>
+                    }
                     selection={{ selected, onChange: setSelected, label: (caseFile) => t('select_case', { name: caseLabel(caseFile) }) }}
                 />
 
@@ -85,6 +92,7 @@ function caseColumns(t: TFunction): DataTableColumn<CaseFile>[] {
             meta: { sortable: true, cardTitle: true },
         },
         { id: 'customer', header: t('customer'), cell: ({ row }) => row.original.customer.name, meta: { sortable: true } },
+        { id: 'project', header: t('project'), cell: ({ row }) => row.original.project?.name, meta: { sortable: true } },
         { id: 'address', header: t('address'), cell: ({ row }) => row.original.address },
         {
             id: 'tags',

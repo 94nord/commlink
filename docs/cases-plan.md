@@ -33,14 +33,21 @@ of its own; the firm decides what its tags mean.
    dates, no owner. `externalRef()` + `HasExternalReference` (X2).
 3. **Never required.** Customers, conversations and messages work exactly as
    today without a sag.
-4. **No projekt entity beyond a tag group** (see Tags). A sag has no parent.
+4. **A sag can belong to one projekt, directly** (changed 2026-12-17; it
+   was "no projekt beyond a tag group"). `case_files.project_id`, optional,
+   picked in the sag's dialog among open projekter; an archived one stays on
+   the sags already in it. Deleting a projekt lets go of its sager, which
+   stay. The sag list filters (`?project=`) and sorts by projekt, and each
+   projekt on the tags page shows "n sager", linking there. A sag's projekt
+   and its tags are separate: it may carry any tags, and its projekt's tags
+   are not put on it.
 
 ### Tags and projekter
 
 5. **One shared pool of tags per corporation.** A tag stands alone or
    belongs to one **projekt**.
-6. **A projekt is a named group of tags that can be archived** — nothing
-   more. Archiving hides its tags from autocomplete, pickers and filters;
+6. **A projekt is a named group of tags that can be archived**, and the
+   sager in it (decision 4). Archiving hides its tags from autocomplete, pickers and filters;
    records keep them and still show them. This is the defence against tag
    sprawl, the most reported pain in the tools we looked at. A projekt can
    be reopened.

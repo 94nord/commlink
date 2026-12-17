@@ -11,6 +11,8 @@ export interface CaseFile {
     createdAt: string;
     updatedAt: string;
     customer: { id: number; name: string };
+    /** The projekt the sag belongs to, directly — not through its tags. */
+    project: { id: number; name: string; archivedAt: string | null } | null;
     tags: TagRef[];
 }
 

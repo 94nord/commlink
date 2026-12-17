@@ -22,6 +22,8 @@ export interface PoolProject {
     id: number;
     name: string;
     archivedAt: string | null;
+    /** Live sager in the projekt. */
+    caseFileCount: number;
     tags: PoolTag[];
 }
 

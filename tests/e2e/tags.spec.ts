@@ -102,6 +102,26 @@ test('a case carries its own tags', async ({ page, request }) => {
     await expect(page.getByRole('link', { name: /Tagged case/ })).toBeVisible();
 });
 
+test('a case belongs to a project directly, and the project lists it', async ({ page, request }) => {
+    await seedCustomer(request, 'Project Case Owner', 'project-case@example.com');
+    await page.goto('/customers');
+    await page.getByRole('link', { name: /Project Case Owner/ }).click();
+    await page.getByRole('button', { name: 'New case' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Title').fill('Stairwell repaint');
+    await dialog.getByRole('combobox', { name: 'Project' }).click();
+    await page.getByRole('option', { name: 'Harbour Housing' }).click();
+    await dialog.getByRole('button', { name: 'Create case' }).click();
+    await page.waitForURL(/\/cases\/\d+/);
+    await expect(page.getByRole('link', { name: 'Harbour Housing' })).toBeVisible();
+
+    // The project counts its cases and leads to them.
+    await page.goto('/corporation/tags');
+    await page.getByRole('region', { name: 'Harbour Housing' }).getByRole('link', { name: '1 case' }).click();
+    await expect(page).toHaveURL(/project=\d+/);
+    await expect(page.getByRole('link', { name: /Stairwell repaint/ })).toBeVisible();
+});
+
 test('archiving a project takes its tags out of the pickers', async ({ page, request }) => {
     await page.goto('/corporation/tags');
     await page.getByRole('button', { name: 'Actions for Harbour Housing' }).click();

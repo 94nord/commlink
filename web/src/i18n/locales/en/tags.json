@@ -43,5 +43,7 @@
     "delete_project_title": "Delete {{name}}?",
     "delete_project_description": "The project and all its tags are deleted and taken off every customer and case. To keep them as history, archive it instead.",
     "delete_tag_title": "Delete {{name}}?",
-    "delete_tag_description": "The tag is taken off every customer and case that carries it."
+    "delete_tag_description": "The tag is taken off every customer and case that carries it.",
+    "project_case_count_one": "{{count}} case",
+    "project_case_count_other": "{{count}} cases"
 }

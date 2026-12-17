@@ -30,7 +30,6 @@
     "delete_case_title": "Slet sag?",
     "delete_case_description": "Sagen fjernes for altid. Er den bare færdig, så luk den i stedet.",
     "select_case": "Vælg {{name}}",
-    "no_tag_matches": "Ingen sager har alle disse tags.",
     "messages_empty": "Ingen beskeder om denne sag endnu.",
     "send_message": "Send besked",
     "message_from_firm": "Os",
@@ -49,5 +48,10 @@
     "summary_threads_one": "{{count}} tråd",
     "summary_threads_other": "{{count}} tråde",
     "summary_last_contact": "seneste kontakt {{when}}",
-    "summary_awaiting_us": "{{count}} afventer os"
+    "summary_awaiting_us": "{{count}} afventer os",
+    "project": "Projekt",
+    "no_project": "Intet projekt",
+    "all_projects": "Alle projekter",
+    "filter_by_project": "Filtrer på projekt",
+    "no_filter_matches": "Ingen sager matcher filtrene."
 }

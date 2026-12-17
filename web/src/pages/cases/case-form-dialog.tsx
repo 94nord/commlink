@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import ProjectSelect from '@/pages/cases/project-select';
 import { type CaseFile } from '@/pages/cases/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEventHandler, useEffect, useState } from 'react';
@@ -39,6 +40,7 @@ export default function CaseFormDialog({ open, onOpenChange, caseFile, customer,
     const [title, setTitle] = useState('');
     const [reference, setReference] = useState('');
     const [address, setAddress] = useState('');
+    const [projectId, setProjectId] = useState<number | null>(null);
     const [errors, setErrors] = useState<Record<string, string[]>>({});
 
     useEffect(() => {
@@ -47,18 +49,21 @@ export default function CaseFormDialog({ open, onOpenChange, caseFile, customer,
         setTitle(caseFile?.title ?? '');
         setReference(caseFile?.reference ?? '');
         setAddress(caseFile?.address ?? customer?.address ?? '');
+        setProjectId(caseFile?.project?.id ?? null);
         setErrors({});
     }, [open, caseFile, customer]);
 
     const save = useMutation({
         mutationFn: () => {
-            const details = { title, reference: reference || null, address: address || null };
+            const details = { title, reference: reference || null, address: address || null, project_id: projectId };
             return editing
                 ? api.patch<{ caseFile: CaseFile }>(`/api/cases/${caseFile.id}`, details)
                 : api.post<{ caseFile: CaseFile }>('/api/cases', { ...details, customer_id: picked?.id });
         },
         onSuccess: ({ caseFile: saved }) => {
             queryClient.invalidateQueries({ queryKey: ['cases'] });
+            // A projekt's sag count lives in the tag pool.
+            queryClient.invalidateQueries({ queryKey: ['tags'] });
             onOpenChange(false);
             onSaved?.(saved);
         },
@@ -122,6 +127,14 @@ export default function CaseFormDialog({ open, onOpenChange, caseFile, customer,
                         </Label>
                         <Input id="case-address" value={address} onChange={(e) => setAddress(e.target.value)} />
                         <InputError message={errors.address?.[0]} />
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="case-project">
+                            {t('project')} <span className="text-neutral-400">{t('optional', { ns: 'common' })}</span>
+                        </Label>
+                        <ProjectSelect id="case-project" value={projectId} onChange={setProjectId} noneLabel={t('no_project')} label={t('project')} />
+                        <InputError message={errors.project_id?.[0]} />
                     </div>
 
                     <div className="flex justify-end gap-3 pt-2">

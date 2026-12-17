@@ -19,7 +19,7 @@ class StoreCaseFileRequest extends FormRequest
                     ->where('corporation_id', $this->user()->corporation_id)
                     ->whereNull('deleted_at'),
             ],
-            ...UpdateCaseFileRequest::detailRules(),
+            ...UpdateCaseFileRequest::detailRules($this->user()->corporation_id),
         ];
     }
 }

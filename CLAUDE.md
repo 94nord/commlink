@@ -149,7 +149,8 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   unique. Erasing a customer keeps their sager, closed and scrubbed.
 - **Tags** are one shared pool per firm (`/tags`). A tag stands alone or
   belongs to a **projekt**; archiving a projekt hides its tags from
-  pickers. They attach to customers and sager through polymorphic
+  pickers. A sag can also belong to one projekt directly
+  (`case_files.project_id`), apart from its tags. They attach to customers and sager through polymorphic
   `taggables` — **never to conversations** (tried and dropped
   2026-12-17). Everywhere tags are shown and changed it is one component,
   `web/src/components/tags/tag-list.tsx` (`TagsField` binds it to a

@@ -30,7 +30,6 @@
     "delete_case_title": "Delete case?",
     "delete_case_description": "The case is removed for good. If it is simply done, close it instead.",
     "select_case": "Select {{name}}",
-    "no_tag_matches": "No cases carry all these tags.",
     "messages_empty": "No messages about this case yet.",
     "send_message": "Send message",
     "message_from_firm": "Us",
@@ -49,5 +48,10 @@
     "summary_threads_one": "{{count}} thread",
     "summary_threads_other": "{{count}} threads",
     "summary_last_contact": "last contact {{when}}",
-    "summary_awaiting_us": "{{count}} awaiting us"
+    "summary_awaiting_us": "{{count}} awaiting us",
+    "project": "Project",
+    "no_project": "No project",
+    "all_projects": "All projects",
+    "filter_by_project": "Filter by project",
+    "no_filter_matches": "No cases match these filters."
 }
