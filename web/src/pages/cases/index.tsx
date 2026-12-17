@@ -1,7 +1,6 @@
 import DataTable from '@/components/data-table/data-table';
 import type { DataTableColumn } from '@/components/data-table/types';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
-import SendToGroupButton from '@/components/tags/send-to-group-button';
 import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { TagFilterChips, useTagFilter } from '@/components/tags/tag-filter';
 import { Badge } from '@/components/ui/badge';
@@ -61,12 +60,7 @@ export default function CasesIndex() {
                     emptyText={tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}
                     rowHref={(caseFile) => `/cases/${caseFile.id}`}
                     toolbarBelow={<TagFilterChips />}
-                    toolbar={
-                        <>
-                            <TagFilter triggerClassName="h-10" />
-                            <SendToGroupButton tagIds={tagIds} audience="case_files" />
-                        </>
-                    }
+                    toolbar={<TagFilter triggerClassName="h-10" />}
                     selection={{ selected, onChange: setSelected, label: (caseFile) => t('select_case', { name: caseLabel(caseFile) }) }}
                 />
 
