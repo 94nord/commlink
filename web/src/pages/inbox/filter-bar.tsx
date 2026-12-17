@@ -98,7 +98,7 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                 aria-label={t('search_placeholder')}
             />
             <div className="flex flex-wrap items-center gap-1.5">
-                <TagFilter triggerClassName="h-10 px-3 text-sm" />
+                <TagFilter triggerClassName="h-10 px-3 text-sm" className="min-w-0 flex-1" />
                 <div className="ml-auto flex items-center gap-1">
                     {view === null && hasFilters(filters) && (
                         <Button size="sm" variant="outline" className="h-10" onClick={() => setNaming('new')}>
