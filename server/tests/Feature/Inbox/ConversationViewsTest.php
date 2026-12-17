@@ -48,7 +48,7 @@ class ConversationViewsTest extends TestCase
 
         $this->actingAs($this->user)->getJson('/api/conversations/counts')
             ->assertOk()
-            ->assertExactJson(['awaiting' => 2, 'open' => 3]);
+            ->assertExactJson(['awaiting' => 2, 'open' => 3, 'views' => []]);
     }
 
     public function test_a_row_carries_the_persons_tags_and_the_sag_of_its_last_message()

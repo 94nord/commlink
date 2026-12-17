@@ -13,11 +13,13 @@ use App\Inbox\Actions\ComposeMessage;
 use App\Inbox\Actions\MergeCustomers;
 use App\Inbox\ChannelAvailability;
 use App\Inbox\ChannelRegistry;
+use App\Inbox\ConversationFilters;
 use App\Models\Conversation;
 use App\Models\ConversationNote;
 use App\Models\Corporation;
 use App\Models\Customer;
 use App\Models\Identity;
+use App\Models\InboxView;
 use App\Models\Message;
 use App\Models\MessageAttachment;
 use App\Models\Thread;
@@ -49,16 +51,24 @@ class ConversationController extends Controller
     {
         $corporation = $request->user()->corporation;
 
-        $status = ConversationStatus::tryFrom((string) $request->query('status')) ?? ConversationStatus::Open;
-        $awaitingUs = $request->query('awaiting') === 'us';
+        // The built-in views keep their old query words (`awaiting=us`,
+        // `status=archived`); the filter bar adds the rest (slice 6 of
+        // docs/cases-plan.md), all read through ConversationFilters.
+        $request->validate(ConversationFilters::rules() + ['tag' => ['nullable', 'array', 'max:20'], 'tag.*' => ['integer']]);
 
-        $conversations = $corporation->conversations()
+        $filters = ConversationFilters::normalize([
+            'status' => $request->query('awaiting') === 'us'
+                ? 'awaiting'
+                : ($request->query('status') === ConversationStatus::Archived->value ? 'archived' : 'open'),
+            'tags' => $request->query('tag', []),
+            'channel' => $request->query('channel'),
+            'case' => $request->query('case'),
+            'q' => $request->query('q'),
+        ]);
+        $awaitingUs = $filters['status'] === 'awaiting';
+
+        $conversations = ConversationFilters::apply($corporation->conversations()->getQuery(), $filters)
             ->with(['customer.identities', 'customer.tags.project', 'lastMessage.attachments', 'lastMessage.caseFile:id,title,reference'])
-            // A conversation exists only where something was said; one whose
-            // history has all moved away is no longer an inbox item.
-            ->whereNotNull('last_message_id')
-            ->where('status', $status)
-            ->when($awaitingUs, fn ($query) => $query->whereNotNull('awaiting_since'))
             ->when(
                 // A work queue is oldest first: whoever has waited longest is
                 // the one about to give up. Every other view reads like a
@@ -97,13 +107,17 @@ class ConversationController extends Controller
      */
     public function counts(Request $request): JsonResponse
     {
-        $open = $request->user()->corporation->conversations()
-            ->whereNotNull('last_message_id')
-            ->where('status', ConversationStatus::Open);
+        $corporation = $request->user()->corporation;
+        $count = fn (array $filters) => ConversationFilters::apply($corporation->conversations()->getQuery(), ConversationFilters::normalize($filters))->count();
 
         return response()->json([
-            'awaiting' => (clone $open)->whereNotNull('awaiting_since')->count(),
-            'open' => $open->count(),
+            'awaiting' => $count(['status' => 'awaiting']),
+            'open' => $count(['status' => 'open']),
+            // The firm's own visninger, by id; an archived one has no count,
+            // for the same reason the built-in archive has none.
+            'views' => $corporation->inboxViews()->get()->mapWithKeys(fn (InboxView $view) => [
+                $view->id => ($view->filters['status'] ?? null) === 'archived' ? null : $count($view->filters),
+            ]),
         ]);
     }
 

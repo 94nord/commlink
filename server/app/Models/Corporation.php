@@ -88,6 +88,14 @@ class Corporation extends Model
      * Get the corporation's shared pool of tags.
      */
     /**
+     * The firm's visninger, in the order they are listed.
+     */
+    public function inboxViews(): HasMany
+    {
+        return $this->hasMany(InboxView::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
      * Udsendelser, drafts and sent (docs/cases-plan.md, slice 5).
      */
     public function broadcasts(): HasMany

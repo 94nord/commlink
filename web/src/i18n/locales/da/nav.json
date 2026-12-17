@@ -12,5 +12,7 @@
     "inbox_open": "Åbne",
     "inbox_archived": "Arkiveret",
     "inbox_views": "Indbakkens visninger",
-    "inbox_broadcasts": "Udsendelser"
+    "inbox_broadcasts": "Udsendelser",
+    "inbox_views_more": "Vis {{count}} flere",
+    "inbox_views_fewer": "Vis færre"
 }

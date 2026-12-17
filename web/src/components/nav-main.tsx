@@ -42,16 +42,18 @@ export function NavMain({ items = [] }: { items: NavItem[] }) {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent side="right" align="start">
                                         <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
-                                        {item.children.map((child) => (
-                                            <DropdownMenuItem key={child.url} asChild>
-                                                <Link to={child.url} className="flex justify-between gap-4">
-                                                    <span>{child.title}</span>
-                                                    {child.count !== undefined && (
-                                                        <span className="text-muted-foreground tabular-nums">{child.count}</span>
-                                                    )}
-                                                </Link>
-                                            </DropdownMenuItem>
-                                        ))}
+                                        {item.children
+                                            .filter((child) => !child.onSelect)
+                                            .map((child) => (
+                                                <DropdownMenuItem key={child.url} asChild>
+                                                    <Link to={child.url} className="flex justify-between gap-4">
+                                                        <span>{child.title}</span>
+                                                        {child.count !== undefined && (
+                                                            <span className="text-muted-foreground tabular-nums">{child.count}</span>
+                                                        )}
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                            ))}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </SidebarMenuItem>
@@ -70,14 +72,22 @@ export function NavMain({ items = [] }: { items: NavItem[] }) {
                                 <SidebarMenuSub aria-label={t('inbox_views')}>
                                     {item.children.map((child) => (
                                         <SidebarMenuSubItem key={child.url}>
-                                            <SidebarMenuSubButton asChild isActive={child.isActive}>
-                                                <Link to={child.url} aria-current={child.isActive ? 'page' : undefined}>
-                                                    <span>{child.title}</span>
-                                                    {child.count !== undefined && child.count > 0 && (
-                                                        <span className="ml-auto text-xs tabular-nums">{child.count}</span>
-                                                    )}
-                                                </Link>
-                                            </SidebarMenuSubButton>
+                                            {child.onSelect ? (
+                                                <SidebarMenuSubButton asChild>
+                                                    <button type="button" className="text-muted-foreground w-full" onClick={child.onSelect}>
+                                                        <span>{child.title}</span>
+                                                    </button>
+                                                </SidebarMenuSubButton>
+                                            ) : (
+                                                <SidebarMenuSubButton asChild isActive={child.isActive}>
+                                                    <Link to={child.url} aria-current={child.isActive ? 'page' : undefined}>
+                                                        <span>{child.title}</span>
+                                                        {child.count !== undefined && child.count > 0 && (
+                                                            <span className="ml-auto text-xs tabular-nums">{child.count}</span>
+                                                        )}
+                                                    </Link>
+                                                </SidebarMenuSubButton>
+                                            )}
                                         </SidebarMenuSubItem>
                                     ))}
                                 </SidebarMenuSub>

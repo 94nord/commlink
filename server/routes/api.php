@@ -18,6 +18,7 @@ use App\Http\Controllers\CustomerEmailController;
 use App\Http\Controllers\CustomerInvitationController;
 use App\Http\Controllers\CustomerPhoneController;
 use App\Http\Controllers\IdentityController;
+use App\Http\Controllers\InboxViewController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MailgunEventController;
 use App\Http\Controllers\MailgunInboundController;
@@ -217,6 +218,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // The shared inbox. Visible to everyone in the firm, so no admin gate.
     Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');
+    // Visninger (docs/cases-plan.md, slice 6).
+    Route::get('inbox-views', [InboxViewController::class, 'index'])->name('inbox-views.index');
+    Route::post('inbox-views', [InboxViewController::class, 'store'])->name('inbox-views.store');
+    Route::post('inbox-views/reorder', [InboxViewController::class, 'reorder'])->name('inbox-views.reorder');
+    Route::patch('inbox-views/{view}', [InboxViewController::class, 'update'])->whereNumber('view')->name('inbox-views.update');
+    Route::delete('inbox-views/{view}', [InboxViewController::class, 'destroy'])->whereNumber('view')->name('inbox-views.destroy');
     Route::get('conversations/counts', [ConversationController::class, 'counts'])->name('conversations.counts');
     Route::post('conversations', [ConversationController::class, 'store'])->name('conversations.store');
     // Before the {conversation} routes, and they only match numbers, so

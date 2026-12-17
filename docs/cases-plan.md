@@ -343,20 +343,43 @@ How it turned out:
   exactly one tag shows "Send til gruppe".
 - Events also include `broadcast.created` and `broadcast.deleted` for drafts.
 
-### Slice 6 — Filters, search and visninger
+### Slice 6 — Filters, search and visninger ✅ BUILT
 
-- [ ] Conversation list API filters: tag (via the customer's tags or the
+- [x] Conversation list API filters: tag (via the customer's tags or the
       tags of sager its messages link to), channel, `case=has|none`.
-- [ ] Server-side search over name, addresses, case number and message
+- [x] Server-side search over name, addresses, case number and message
       text; the list's client-side name filter goes.
-- [ ] `FilterBar` above the list.
-- [ ] `inbox_views` migration, model and API; "Gem som visning" from the
+- [x] `FilterBar` above the list.
+- [x] `inbox_views` migration, model and API; "Gem som visning" from the
       filter bar; rename, reorder, delete.
-- [ ] Firm views listed under Indbakke with counts, after the built-in
+- [x] Firm views listed under Indbakke with counts, after the built-in
       ones; "Vis flere" past ten. URL `?view=v{id}`.
-- [ ] Events.
+- [x] Events.
 
 **Verify:** `make unit`, `make test`.
+
+Built 2026-12-17. `make unit` green (7 new tests in
+`tests/Feature/Inbox/ConversationFiltersTest.php`); new
+`tests/e2e/inbox-views.spec.ts`.
+
+How it turned out:
+- **One filter definition**, `App\Inbox\ConversationFilters` (`rules`,
+  `normalize`, `apply`), used by the list, by `GET /conversations/counts`
+  (which now also returns `views: {id: count}`) and by stored visninger.
+  The built-in views keep their old query words (`awaiting=us`,
+  `status=archived`).
+- Several tags mean AND, like the customer and sag lists. A tag matches the
+  person *or* a sag one of their messages is about — not merely a sag they
+  have.
+- Search is a case-insensitive `LIKE` (`%`/`_` escaped) over name,
+  addresses, case numbers and message bodies; no full-text index yet.
+- A visning stores `{status, tags, channel, case, q}`; tags outside the firm
+  are dropped on save. An archived visning gets no count, like Arkiveret.
+- **The URL carries the filters.** A visning's sidebar link spells its
+  filters out (`?view=v12&tag=3`), so the filter bar just edits the URL;
+  when it no longer matches the saved set, "Gem ændringer i visning" appears.
+  Rename, move up/down and delete sit in a menu beside the filter bar.
+- Events: `inbox_view.created|updated|reordered|deleted`.
 
 ### Later, not planned yet
 

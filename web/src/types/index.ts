@@ -20,6 +20,8 @@ export interface NavChild {
     isActive: boolean;
     /** Shown beside the title; omitted where a number says nothing. */
     count?: number;
+    /** A control rather than a place, e.g. "Show more": rendered as a button. */
+    onSelect?: () => void;
 }
 
 /** A part of the product a firm is switched on for (server: App\Enums\Module). */
