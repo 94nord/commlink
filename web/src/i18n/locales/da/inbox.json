@@ -147,8 +147,6 @@
     "customer_box_tags": "Tags",
     "customer_box_cases": "Åbne sager",
     "customer_box_no_open_cases": "Ingen åbne sager.",
-    "reply_about_case": "Om {{case}}",
-    "reply_about_case_remove": "Ikke om denne sag",
     "thread_case_label": "Sag for denne tråd",
     "thread_case_none": "Ingen sag"
 }

@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { caseLabel } from '@/pages/cases/types';
 import AttachmentView from '@/pages/inbox/attachment';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import CustomerSheet from '@/pages/inbox/customer-box';
@@ -32,14 +31,12 @@ import {
     ArrowLeft,
     CalendarCheck,
     CircleAlert,
-    FolderOpen,
     LoaderCircle,
     Mail,
     Megaphone,
     MessageSquare,
     Paperclip,
     StickyNote,
-    X,
 } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -244,9 +241,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const displayName = conversation?.displayName ?? initialDisplayName;
     const identities = conversation?.identities ?? [];
     const openCaseFiles = conversation?.openCaseFiles ?? [];
-    // The composer picks no sag: a reply is about one only when the sag's
-    // own page sent us here (`?case=`), shown as a chip that can be taken
-    // off. Otherwise a message is linked afterwards, from its own chip.
+    // The composer shows no sag: a reply is about one when the sag's own
+    // page sent us here (`?case=`) — that page lists it — or when its
+    // thread is linked to one (the picker above the timeline).
     const fromCase = caseParam !== null ? (openCaseFiles.find((item) => item.id === caseParam) ?? null) : null;
     const threads = conversation?.threads ?? [];
     const threadsById = new Map(threads.map((item) => [item.id, item]));
@@ -850,7 +847,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                 is actually made: which channel, which of that
                                 person's addresses, which exchange on it. Only the
                                 parts with something to choose are drawn. */}
-                                {(showsChannelButtons || showsReceiver || showsThreadSelector || fromCase) && (
+                                {(showsChannelButtons || showsReceiver || showsThreadSelector) && (
                                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
                                         {showsChannelButtons && (
                                             <div className="flex items-center gap-2">
@@ -926,20 +923,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                             </div>
                                         )}
 
-                                        {fromCase && (
-                                            <span className="bg-muted inline-flex h-8 max-w-[16rem] min-w-0 items-center gap-1.5 rounded-md px-2 text-xs">
-                                                <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                                                <span className="truncate">{t('reply_about_case', { case: caseLabel(fromCase) })}</span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setView({ case: null })}
-                                                    className="text-muted-foreground hover:text-foreground -mr-1 rounded p-0.5"
-                                                    aria-label={t('reply_about_case_remove')}
-                                                >
-                                                    <X className="h-3 w-3" />
-                                                </button>
-                                            </span>
-                                        )}
                                     </div>
                                 )}
                                 {replyActions}
