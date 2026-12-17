@@ -9,13 +9,13 @@ use App\Models\CaseFile;
 use App\Models\Corporation;
 use App\Models\Customer;
 use App\Models\Identity;
-use App\Models\Tag;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Who an udsendelse reaches (docs/cases-plan.md, decisions 17 and 18):
- * everyone carrying the tag on the chosen side — customers, or open sager —
- * as rows, frozen when the draft is made.
+ * Who an udsendelse reaches: the customers, or the open sager, somebody
+ * picked from a list — one side per udsendelse, so its placeholders always
+ * mean something. Frozen as rows when the draft is made.
  *
  * A row whose person has no email address is kept and marked skipped, so
  * the preview can say who will not get it instead of quietly leaving them
@@ -24,13 +24,20 @@ use Illuminate\Support\Collection;
 class RecipientResolver
 {
     /**
+     * @param  list<int>  $ids  customer ids, or case file ids, by audience
      * @return Collection<int, array{customer_id: int, case_file_id: int|null, identity_id: int|null, status: BroadcastRecipientStatus}>
+     *
+     * @throws ValidationException when an id is not one the firm can send to
      */
-    public function rows(Corporation $corporation, Tag $tag, BroadcastAudience $audience): Collection
+    public function rows(Corporation $corporation, BroadcastAudience $audience, array $ids): Collection
     {
         $pairs = $audience === BroadcastAudience::Customers
-            ? $this->customers($corporation, $tag)->map(fn (Customer $customer) => [$customer, null])
-            : $this->caseFiles($corporation, $tag)->map(fn (CaseFile $caseFile) => [$caseFile->customer, $caseFile]);
+            ? $this->customers($corporation, $ids)->map(fn (Customer $customer) => [$customer, null])
+            : $this->caseFiles($corporation, $ids)->map(fn (CaseFile $caseFile) => [$caseFile->customer, $caseFile]);
+
+        if ($pairs->count() !== count(array_unique($ids))) {
+            throw ValidationException::withMessages(['ids' => __('broadcasts.recipients_unknown')]);
+        }
 
         return $pairs->map(function (array $pair) {
             [$customer, $caseFile] = $pair;
@@ -46,23 +53,13 @@ class RecipientResolver
     }
 
     /**
-     * How many the other side would reach — for "14 sager har tagget —
-     * send til sagerne i stedet?".
-     */
-    public function countOn(Corporation $corporation, Tag $tag, BroadcastAudience $audience): int
-    {
-        return $audience === BroadcastAudience::Customers
-            ? $this->customers($corporation, $tag)->count()
-            : $this->caseFiles($corporation, $tag)->count();
-    }
-
-    /**
+     * @param  list<int>  $ids
      * @return Collection<int, Customer>
      */
-    private function customers(Corporation $corporation, Tag $tag): Collection
+    private function customers(Corporation $corporation, array $ids): Collection
     {
         return $corporation->customers()
-            ->withAllTags([$tag->id])
+            ->whereKey($ids)
             ->with('identities')
             ->orderBy('name')
             ->orderBy('id')
@@ -73,14 +70,15 @@ class RecipientResolver
      * Open sager only: a closed one is finished work, and writing to its
      * customer about it would be a surprise.
      *
+     * @param  list<int>  $ids
      * @return Collection<int, CaseFile>
      */
-    private function caseFiles(Corporation $corporation, Tag $tag): Collection
+    private function caseFiles(Corporation $corporation, array $ids): Collection
     {
         return $corporation->caseFiles()
+            ->whereKey($ids)
             ->open()
             ->whereHas('customer')
-            ->withAllTags([$tag->id])
             ->with('customer.identities')
             ->orderBy('title')
             ->orderBy('id')

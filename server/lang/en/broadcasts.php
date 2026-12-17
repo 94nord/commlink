@@ -9,5 +9,5 @@ return [
     'unknown_placeholders' => 'These placeholders cannot be filled: :placeholders.',
     'recipient_has_no_email' => 'The recipient has no email address.',
     'send_failed' => 'The email could not be sent.',
-    'tag_archived' => 'The tag belongs to an archived project.',
+    'recipients_unknown' => 'Some of the picked recipients are not customers or open cases of this firm.',
 ];

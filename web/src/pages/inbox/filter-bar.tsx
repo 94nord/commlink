@@ -98,10 +98,10 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                 aria-label={t('search_placeholder')}
             />
             <div className="flex flex-wrap items-center gap-1.5">
-                <TagFilter triggerClassName="h-8 px-3 text-sm" />
+                <TagFilter triggerClassName="h-10 px-3 text-sm" />
                 <div className="ml-auto flex items-center gap-1">
                     {view === null && hasFilters(filters) && (
-                        <Button size="sm" variant="outline" className="h-8" onClick={() => setNaming('new')}>
+                        <Button size="sm" variant="outline" className="h-10" onClick={() => setNaming('new')}>
                             {t('save_view')}
                         </Button>
                     )}
@@ -109,7 +109,7 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                         <Button
                             size="sm"
                             variant="outline"
-                            className="h-8"
+                            className="h-10"
                             disabled={updateView.isPending}
                             onClick={() => updateView.mutate({ filters })}
                         >
@@ -119,7 +119,7 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                     {view && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={t('view_actions', { name: view.name })}>
+                                <Button size="icon" variant="ghost" className="h-10 w-10" aria-label={t('view_actions', { name: view.name })}>
                                     <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>

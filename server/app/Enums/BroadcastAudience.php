@@ -11,9 +11,4 @@ enum BroadcastAudience: string
 {
     case Customers = 'customers';
     case CaseFiles = 'case_files';
-
-    public function other(): self
-    {
-        return $this === self::Customers ? self::CaseFiles : self::Customers;
-    }
 }

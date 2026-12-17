@@ -7,7 +7,8 @@ export interface BroadcastSummary {
     id: number;
     audience: Audience;
     tagId: number | null;
-    tagName: string;
+    /** Set only on broadcasts made from a tag, before recipients were picked. */
+    tagName: string | null;
     subject: string;
     sentAt: string | null;
     createdAt: string;
@@ -35,5 +36,4 @@ export interface BroadcastDetail extends BroadcastSummary {
     /** People on more than one row — only possible when sending to sager. */
     doubled: { customers: number; max: number };
     /** Set while this side has nobody but the other does. */
-    otherSide: { audience: Audience; count: number } | null;
 }

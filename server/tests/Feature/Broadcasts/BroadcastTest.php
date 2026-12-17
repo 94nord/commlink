@@ -19,7 +19,6 @@ use App\Models\Customer;
 use App\Models\Event;
 use App\Models\Identity;
 use App\Models\Message;
-use App\Models\Project;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,15 +73,15 @@ class BroadcastTest extends TestCase
         $this->app->forgetInstance(ChannelRegistry::class);
     }
 
-    public function test_a_draft_freezes_everyone_carrying_the_tag_and_lists_those_without_email_as_skipped()
+    public function test_a_draft_freezes_the_picked_customers_and_lists_those_without_email_as_skipped()
     {
-        $anna = $this->customer('Anna', 'anna@example.com', tagged: true);
-        $bo = $this->customer('Bo', null, tagged: true);
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+        $bo = $this->customer('Bo', null, tagged: false);
         $this->customer('Carl', 'carl@example.com', tagged: false);
 
-        $response = $this->actingAs($this->user)->postJson('/api/broadcasts', ['tag_id' => $this->tag->id, 'audience' => 'customers'])
+        $response = $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => [$anna->id, $bo->id]])
             ->assertCreated()
-            ->assertJsonPath('broadcast.tagName', 'Blok 12')
+            ->assertJsonPath('broadcast.tagName', null)
             ->assertJsonCount(2, 'broadcast.recipients');
 
         $recipients = collect($response->json('broadcast.recipients'))->keyBy('customer.id');
@@ -90,35 +89,42 @@ class BroadcastTest extends TestCase
         $this->assertSame('anna@example.com', $recipients[$anna->id]['address']);
         $this->assertSame('skipped', $recipients[$bo->id]['status']);
 
-        // Tagged later: not on a list that was frozen before.
-        $this->customer('Dorte', 'dorte@example.com', tagged: true);
+        // An address added later does not change a list frozen before.
+        Identity::factory()->create(['corporation_id' => $this->corporation->id, 'customer_id' => $bo->id, 'address_type' => AddressType::Email, 'value' => 'bo@example.com']);
         $this->actingAs($this->user)->getJson('/api/broadcasts/'.$response->json('broadcast.id'))
-            ->assertJsonCount(2, 'broadcast.recipients');
+            ->assertJsonPath('broadcast.recipients.1.status', 'skipped');
     }
 
     public function test_sending_to_sager_writes_once_per_sag_and_says_who_gets_two()
     {
         $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
-        $this->caseFile($anna, 'Tag', '101');
-        $this->caseFile($anna, 'Facade', '102');
-        $this->caseFile($anna, 'Lukket', '103', closed: true);
+        $roof = $this->caseFile($anna, 'Tag', '101');
+        $facade = $this->caseFile($anna, 'Facade', '102');
 
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['tag_id' => $this->tag->id, 'audience' => 'case_files'])
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'case_files', 'ids' => [$roof->id, $facade->id]])
             ->assertCreated()
             ->assertJsonCount(2, 'broadcast.recipients')
             ->assertJsonPath('broadcast.doubled', ['customers' => 1, 'max' => 2])
             ->assertJsonPath('broadcast.placeholders', ['navn', 'sag', 'sagsnr', 'adresse']);
     }
 
-    public function test_an_empty_side_points_to_the_other_one()
+    public function test_only_the_firms_own_customers_and_open_sager_can_be_picked()
     {
         $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
-        $this->caseFile($anna, 'Tag', '101');
+        $closed = $this->caseFile($anna, 'Lukket', '103', closed: true);
+        $foreign = Customer::factory()->create();
 
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['tag_id' => $this->tag->id, 'audience' => 'customers'])
-            ->assertCreated()
-            ->assertJsonCount(0, 'broadcast.recipients')
-            ->assertJsonPath('broadcast.otherSide', ['audience' => 'case_files', 'count' => 1]);
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => [$anna->id, $foreign->id]])
+            ->assertJsonValidationErrors('ids');
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'case_files', 'ids' => [$closed->id]])
+            ->assertJsonValidationErrors('ids');
+        // A sag's id is not a customer's.
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'case_files', 'ids' => [$anna->id + 1000]])
+            ->assertJsonValidationErrors('ids');
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => []])
+            ->assertJsonValidationErrors('ids');
+
+        $this->assertDatabaseCount('broadcasts', 0);
     }
 
     public function test_each_sag_gets_its_own_email_on_a_new_thread_quietly_and_linked_to_the_sag()
@@ -235,22 +241,19 @@ class BroadcastTest extends TestCase
 
         $this->actingAs($other)->getJson("/api/broadcasts/{$id}")->assertNotFound();
         $this->actingAs($other)->postJson("/api/broadcasts/{$id}/send")->assertNotFound();
-        $this->actingAs($other)->postJson('/api/broadcasts', ['tag_id' => $this->tag->id, 'audience' => 'customers'])
-            ->assertJsonValidationErrors('tag_id');
-    }
-
-    public function test_a_tag_in_an_archived_project_cannot_be_sent_to()
-    {
-        $project = Project::factory()->archived()->create(['corporation_id' => $this->corporation->id]);
-        $tag = Tag::factory()->create(['corporation_id' => $this->corporation->id, 'project_id' => $project->id]);
-
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['tag_id' => $tag->id, 'audience' => 'customers'])
-            ->assertJsonValidationErrors('tag_id');
+        $anna = Customer::where('name', 'Anna')->sole();
+        $this->actingAs($other)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => [$anna->id]])
+            ->assertJsonValidationErrors('ids');
     }
 
     private function draft(string $audience, string $subject, string $bodyHtml): int
     {
-        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['tag_id' => $this->tag->id, 'audience' => $audience])
+        // Everything carrying the tag, as if picked from the list filtered to it.
+        $ids = $audience === 'customers'
+            ? $this->corporation->customers()->withAllTags([$this->tag->id])->pluck('id')->all()
+            : $this->corporation->caseFiles()->open()->withAllTags([$this->tag->id])->pluck('id')->all();
+
+        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => $audience, 'ids' => $ids])
             ->assertCreated()
             ->json('broadcast.id');
 

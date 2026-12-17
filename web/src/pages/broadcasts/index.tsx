@@ -55,7 +55,8 @@ export default function BroadcastsIndex() {
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate font-medium">{broadcast.subject || t('untitled')}</span>
                                         <span className="text-muted-foreground block text-xs">
-                                            {t(`audience_${broadcast.audience}`)} · {broadcast.tagName}
+                                            {t(`audience_${broadcast.audience}`)}
+                                            {broadcast.tagName ? ` · ${broadcast.tagName}` : ''}
                                         </span>
                                     </span>
                                     {broadcast.sentAt === null ? (

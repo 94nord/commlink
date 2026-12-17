@@ -9,5 +9,5 @@ return [
     'unknown_placeholders' => 'Disse pladsholdere kan ikke udfyldes: :placeholders.',
     'recipient_has_no_email' => 'Modtageren har ingen emailadresse.',
     'send_failed' => 'Emailen kunne ikke sendes.',
-    'tag_archived' => 'Tagget hører til et arkiveret projekt.',
+    'recipients_unknown' => 'Nogle af de valgte modtagere er ikke kunder eller åbne sager i firmaet.',
 ];

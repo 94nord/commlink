@@ -5,19 +5,21 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 /**
- * "Send til gruppe" on a list filtered to one tag: a new udsendelse with
- * that tag and this list's side already picked (docs/cases-plan.md,
- * slice 5). An udsendelse goes to one tag, so with several filtered there
- * is nothing to offer.
+ * "Send til gruppe" on a tag-filtered list: a new udsendelse with this
+ * list's side and tags already set on its picker (docs/cases-plan.md,
+ * slice 5), so the same rows are there to pick.
  */
 export default function SendToGroupButton({ tagIds, audience }: { tagIds: number[]; audience: Audience }) {
     const { t } = useTranslation('broadcasts');
 
-    if (tagIds.length !== 1) return null;
+    if (tagIds.length === 0) return null;
+
+    const query = new URLSearchParams({ audience });
+    tagIds.forEach((id) => query.append('tag', String(id)));
 
     return (
         <Button asChild variant="outline" size="sm">
-            <Link to={`/inbox/broadcasts/new?tag=${tagIds[0]}&audience=${audience}`}>
+            <Link to={`/inbox/broadcasts/new?${query}`}>
                 <Megaphone className="h-4 w-4" aria-hidden />
                 {t('send_to_group')}
             </Link>

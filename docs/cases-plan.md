@@ -342,6 +342,13 @@ How it turned out:
 - Udsendelser sits as the fourth sub-item under Indbakke; a list filtered to
   exactly one tag shows "Send til gruppe".
 - Events also include `broadcast.created` and `broadcast.deleted` for drafts.
+- **Changed after slice 6: recipients are picked, not read off a tag.**
+  `/inbox/broadcasts/new` lists customers or open sager (one side per
+  udsendelse, so placeholders always mean something), filtered by tags and
+  search, with checkboxes; picks survive filter changes.
+  `POST /api/broadcasts` takes `audience` + `ids`; `tag_id`/`tag_name` stay
+  only on older broadcasts. The "other side has matches" hint went with the
+  tag. "Send til gruppe" opens the picker with the list's tags.
 
 ### Slice 6 — Filters, search and visninger ✅ BUILT
 

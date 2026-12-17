@@ -85,14 +85,21 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await page.getByRole('option', { name: 'Newsletter' }).click();
     await expect(page.getByText('2 selected')).not.toBeVisible();
 
-    // Filtered to the tag, the list offers to send to the group.
+    // Filtered to the tag, the list offers to send to the group: the picker
+    // opens on the same side, filtered the same way.
     await page.getByRole('button', { name: 'Filter by tag' }).click();
     await page.getByPlaceholder('Find or create a tag…').fill('Newsletter');
     await page.getByRole('option', { name: 'Newsletter' }).click();
     await page.getByRole('link', { name: 'Send to group' }).click();
-    await page.waitForURL(/\/inbox\/broadcasts\/new\?tag=\d+&audience=customers/);
+    await page.waitForURL(/\/inbox\/broadcasts\/new\?audience=customers&tag=\d+/);
+    await expect(page.getByText('2 shown')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Show recipients' }).click();
+    // A search narrows the list; what is picked stays picked.
+    await page.getByRole('textbox', { name: 'Search…' }).fill('Anna');
+    await page.getByRole('checkbox', { name: 'Pick Broadcast Anna' }).click();
+    await page.getByRole('textbox', { name: 'Search…' }).fill('');
+    await page.getByRole('checkbox', { name: 'Pick all shown' }).click();
+    await page.getByRole('button', { name: 'Continue with 2 recipients' }).click();
     await page.waitForURL(/\/inbox\/broadcasts\/\d+$/);
     await expect(page.getByRole('heading', { name: '2 recipients' })).toBeVisible();
 

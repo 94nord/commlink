@@ -124,7 +124,8 @@ function Draft({ broadcast, onChange, onGone }: { broadcast: BroadcastDetail; on
                         <Badge variant="secondary">{t('draft')}</Badge>
                     </div>
                     <p className="text-muted-foreground mt-1 text-sm">
-                        {t(`audience_${broadcast.audience}`)} · {broadcast.tagName}
+                        {t(`audience_${broadcast.audience}`)}
+                        {broadcast.tagName ? ` · ${broadcast.tagName}` : ''}
                     </p>
                 </div>
                 <div className="flex gap-2">
@@ -184,17 +185,6 @@ function Draft({ broadcast, onChange, onGone }: { broadcast: BroadcastDetail; on
                         </p>
                     )}
                     {skipped > 0 && <p className="text-muted-foreground text-sm">{t('skipped_note', { count: skipped })}</p>}
-                    {broadcast.otherSide && broadcast.otherSide.count > 0 && (
-                        <p className="text-sm">
-                            {t(`other_side_${broadcast.otherSide.audience}`, { count: broadcast.otherSide.count })}{' '}
-                            <Link
-                                to={`/inbox/broadcasts/new?tag=${broadcast.tagId}&audience=${broadcast.otherSide.audience}`}
-                                className="underline underline-offset-2"
-                            >
-                                {t(`other_side_switch_${broadcast.otherSide.audience}`)}
-                            </Link>
-                        </p>
-                    )}
                     {broadcast.recipients.length === 0 ? (
                         <p className="text-muted-foreground text-sm">{t('no_recipients')}</p>
                     ) : (
@@ -249,7 +239,8 @@ function Sent({ broadcast }: { broadcast: BroadcastDetail }) {
             <div>
                 <h1 className="text-xl font-semibold">{broadcast.subject}</h1>
                 <p className="text-muted-foreground mt-1 text-sm">
-                    {t(`audience_${broadcast.audience}`)} · {broadcast.tagName} · {t('sent_at', { when: formatTimestamp(broadcast.sentAt) })}
+                    {t(`audience_${broadcast.audience}`)}
+                    {broadcast.tagName ? ` · ${broadcast.tagName}` : ''} · {t('sent_at', { when: formatTimestamp(broadcast.sentAt) })}
                     {broadcast.author ? ` · ${broadcast.author}` : ''}
                 </p>
             </div>

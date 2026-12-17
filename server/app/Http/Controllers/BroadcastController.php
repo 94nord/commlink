@@ -18,8 +18,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Udsendelser (docs/cases-plan.md, slice 5): pick a tag and a side, look at
- * the frozen list, write the message, send. A draft can be edited, have rows
+ * Udsendelser (docs/cases-plan.md, slice 5): pick customers or sager from a
+ * filterable list, look at the frozen list, write the message, send. A draft can be edited, have rows
  * removed, or be thrown away; a sent one is a record.
  */
 class BroadcastController extends Controller
@@ -53,49 +53,46 @@ class BroadcastController extends Controller
     }
 
     /**
-     * A draft for a tag and a side, with its recipients worked out now and
-     * frozen (decision 18).
+     * A draft from the customers, or the open sager, picked on the new
+     * broadcast page — one side per udsendelse — with its recipients frozen
+     * now (decision 18).
      */
     public function store(Request $request, RecipientResolver $resolver): JsonResponse
     {
         $corporation = $request->user()->corporation;
         $validated = $request->validate([
-            'tag_id' => ['required', 'integer', Rule::exists('tags', 'id')->where('corporation_id', $corporation->id)],
             'audience' => ['required', Rule::enum(BroadcastAudience::class)],
+            'ids' => ['required', 'array', 'min:1', 'max:2000'],
+            'ids.*' => ['integer', 'distinct'],
         ]);
 
-        $tag = $corporation->tags()->with('project')->findOrFail($validated['tag_id']);
-
-        if ($tag->project?->isArchived()) {
-            throw ValidationException::withMessages(['tag_id' => __('broadcasts.tag_archived')]);
-        }
-
         $audience = BroadcastAudience::from($validated['audience']);
+        $rows = $resolver->rows($corporation, $audience, array_map('intval', $validated['ids']));
 
-        $broadcast = DB::transaction(function () use ($request, $corporation, $tag, $audience, $resolver) {
+        $broadcast = DB::transaction(function () use ($request, $corporation, $audience, $rows) {
             $broadcast = $corporation->broadcasts()->create([
                 'user_id' => $request->user()->id,
                 'audience' => $audience,
-                'tag_id' => $tag->id,
-                'tag_name' => $tag->project ? "{$tag->project->name} / {$tag->name}" : $tag->name,
             ]);
 
-            $broadcast->recipients()->createMany($resolver->rows($corporation, $tag, $audience)->all());
+            $broadcast->recipients()->createMany($rows->all());
 
-            EventRecorder::record($corporation, 'broadcast.created', subject: $broadcast, actor: $request->user());
+            EventRecorder::record($corporation, 'broadcast.created', subject: $broadcast, actor: $request->user(), payload: [
+                'recipients' => $rows->count(),
+            ]);
 
             return $broadcast;
         });
 
-        return response()->json(['broadcast' => $this->detail($broadcast, $resolver)], 201);
+        return response()->json(['broadcast' => $this->detail($broadcast)], 201);
     }
 
-    public function show(Request $request, int $broadcast, RecipientResolver $resolver): JsonResponse
+    public function show(Request $request, int $broadcast): JsonResponse
     {
-        return response()->json(['broadcast' => $this->detail($this->find($request, $broadcast), $resolver)]);
+        return response()->json(['broadcast' => $this->detail($this->find($request, $broadcast))]);
     }
 
-    public function update(Request $request, int $broadcast, HtmlSanitizer $sanitizer, RecipientResolver $resolver): JsonResponse
+    public function update(Request $request, int $broadcast, HtmlSanitizer $sanitizer): JsonResponse
     {
         $broadcast = $this->draft($request, $broadcast);
         $validated = $request->validate([
@@ -117,26 +114,26 @@ class BroadcastController extends Controller
         // sent is recorded when it is sent.
         $broadcast->update($validated);
 
-        return response()->json(['broadcast' => $this->detail($broadcast, $resolver)]);
+        return response()->json(['broadcast' => $this->detail($broadcast)]);
     }
 
     /**
      * Take a row off the list before sending — a person who should not get
      * this one (decision 18).
      */
-    public function removeRecipient(Request $request, int $broadcast, int $recipient, RecipientResolver $resolver): JsonResponse
+    public function removeRecipient(Request $request, int $broadcast, int $recipient): JsonResponse
     {
         $broadcast = $this->draft($request, $broadcast);
         $broadcast->recipients()->findOrFail($recipient)->delete();
 
-        return response()->json(['broadcast' => $this->detail($broadcast, $resolver)]);
+        return response()->json(['broadcast' => $this->detail($broadcast)]);
     }
 
-    public function send(Request $request, int $broadcast, SendBroadcast $send, RecipientResolver $resolver): JsonResponse
+    public function send(Request $request, int $broadcast, SendBroadcast $send): JsonResponse
     {
         $broadcast = $send->handle($this->find($request, $broadcast), $request->user());
 
-        return response()->json(['broadcast' => $this->detail($broadcast->fresh(), $resolver)]);
+        return response()->json(['broadcast' => $this->detail($broadcast->fresh())]);
     }
 
     public function destroy(Request $request, int $broadcast): JsonResponse
@@ -187,7 +184,7 @@ class BroadcastController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function detail(Broadcast $broadcast, RecipientResolver $resolver): array
+    private function detail(Broadcast $broadcast): array
     {
         $broadcast->load(['user:id,name', 'recipients.customer.conversation', 'recipients.caseFile', 'recipients.identity', 'recipients.message:id,thread_id']);
         $recipients = $broadcast->recipients->sortBy('id')->values();
@@ -220,11 +217,6 @@ class BroadcastController extends Controller
                 'threadId' => $recipient->message?->thread_id,
             ]),
             'doubled' => ['customers' => $doubled->count(), 'max' => $doubled->max() ?? 0],
-            // Only worth saying while this side has nobody: "14 sager har
-            // tagget — send til sagerne i stedet?" (decision 18).
-            'otherSide' => ! $broadcast->isSent() && $recipients->isEmpty() && $broadcast->tag !== null
-                ? ['audience' => $broadcast->audience->other()->value, 'count' => $resolver->countOn($broadcast->corporation, $broadcast->tag, $broadcast->audience->other())]
-                : null,
         ];
     }
 }
