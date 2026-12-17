@@ -382,7 +382,7 @@ const Composer = forwardRef<
                     '[&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]',
                 )}
             />
-            {/* The footer, folded to its first line so it does not take over
+            {/* The footer, folded to the word "Footer" so it does not take over
                 the box on every reply. It opens to show exactly what will go
                 out, and can be left off this one message. */}
             {footer && !compact && (
@@ -398,7 +398,6 @@ const Composer = forwardRef<
                                 >
                                     <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', footerOpen && 'rotate-90')} aria-hidden />
                                     <span className="shrink-0 font-medium">{t('footer_label')}</span>
-                                    {!footerOpen && <span className="truncate">· {footerPreview(footer)}</span>}
                                 </button>
                                 <button
                                     type="button"
@@ -432,16 +431,6 @@ const Composer = forwardRef<
 });
 
 Composer.displayName = 'Composer';
-
-/** The footer's words on one line, for the folded row. */
-function footerPreview(html: string): string {
-    // Each line break or block end becomes a space first, so "----" and
-    // "Mvh" on two lines do not run together as "----Mvh".
-    const spaced = html.replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, ' ');
-    const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
-
-    return text.replace(/\s+/g, ' ').trim();
-}
 
 /** `1.5` as the reader writes it — "1,5" in Danish — with one decimal at least. */
 function formatLineHeight(value: string, language: string): string {
