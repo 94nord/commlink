@@ -33,6 +33,8 @@ type Props<T extends { id: number }> = {
     views?: Views;
     /** Filters and actions beside the search box; behind "Filtre" on phones. */
     toolbar?: ReactNode;
+    /** A line under the toolbar, e.g. the tags a list is filtered on. */
+    toolbarBelow?: ReactNode;
     /** Tick boxes on every row, for bulk actions on what is ticked. */
     selection?: { selected: number[]; onChange: (ids: number[]) => void; label: (row: T) => string };
     /** A compact row for phones; without it a row is a labelled card. */
@@ -57,6 +59,7 @@ export default function DataTable<T extends { id: number }>({
     rowHref,
     views,
     toolbar,
+    toolbarBelow,
     selection,
     mobileRow,
 }: Props<T>) {
@@ -279,6 +282,8 @@ export default function DataTable<T extends { id: number }>({
                     </>
                 )}
             </div>
+
+            {toolbarBelow}
 
             {isMobile && filtersOpen && (
                 <div className="bg-muted/40 flex flex-wrap gap-2 rounded-md border p-3">

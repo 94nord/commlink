@@ -1,5 +1,7 @@
-import TagList from '@/components/tags/tag-list';
+import TagChip from '@/components/tags/tag-chip';
+import TagPicker from '@/components/tags/tag-picker';
 import { useTagPool, type TagPool, type TagRef } from '@/components/tags/types';
+import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 
@@ -24,9 +26,8 @@ export function useTagFilter(): { tagIds: number[]; query: string } {
     return { tagIds, query: tagIds.map((id) => `&tag[]=${id}`).join('') };
 }
 
-/** `triggerClassName` sizes the picker's button to sit among a toolbar's own. */
-export default function TagFilter({ triggerClassName, className }: { triggerClassName?: string; className?: string }) {
-    const { t } = useTranslation('tags');
+/** The tags the URL filters on, and a way to change them. */
+function useSelectedTags() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { data: pool } = useTagPool();
     const { tagIds } = useTagFilter();
@@ -42,16 +43,41 @@ export default function TagFilter({ triggerClassName, className }: { triggerClas
         setSearchParams(query, { replace: true });
     }
 
+    return { tagIds, selected, set };
+}
+
+/**
+ * The "filter by tag" button, for a list's toolbar. The tags picked show
+ * on a line of their own under the toolbar (`TagFilterChips`), so picking
+ * one never pushes the buttons beside it along.
+ * `triggerClassName` sizes the button to sit among the toolbar's own.
+ */
+export default function TagFilter({ triggerClassName }: { triggerClassName?: string }) {
+    const { t } = useTranslation('tags');
+    const { tagIds, set } = useSelectedTags();
+
     return (
-        <TagList
-            tags={selected}
+        <TagPicker
             allowCreate={false}
+            exclude={tagIds}
             label={t('filter_by_tag')}
-            onAdd={(tag) => set([...tagIds, tag.id])}
-            onRemove={(tag) => set(tagIds.filter((id) => id !== tag.id))}
+            onPick={(tag) => set([...tagIds, tag.id])}
             triggerVariant="outline"
             triggerClassName={triggerClassName}
-            className={className}
         />
+    );
+}
+
+/** The tags a list is filtered on, each with a cross to drop it. Nothing when there are none. */
+export function TagFilterChips({ className }: { className?: string }) {
+    const { tagIds, selected, set } = useSelectedTags();
+    if (selected.length === 0) return null;
+
+    return (
+        <div className={cn('flex flex-wrap gap-1.5', className)}>
+            {selected.map((tag) => (
+                <TagChip key={tag.id} tag={tag} onRemove={() => set(tagIds.filter((id) => id !== tag.id))} />
+            ))}
+        </div>
     );
 }

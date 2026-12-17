@@ -1,5 +1,5 @@
 import { api } from '@/api/client';
-import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
+import TagFilter, { TagFilterChips, useTagFilter } from '@/components/tags/tag-filter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -128,6 +128,7 @@ export default function RecipientPicker({
                 />
                 <TagFilter triggerClassName="h-10 px-3 text-sm" />
             </div>
+            <TagFilterChips />
 
             <div className="flex min-h-0 flex-col rounded-md border">
                 <div className="flex items-center gap-3 border-b px-3 py-2 text-sm">

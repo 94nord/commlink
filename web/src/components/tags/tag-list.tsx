@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 
 /**
  * The one way tags are shown and changed, wherever that is: a customer, a
- * sag, a conversation's header, the composer, a list's filter. The button
+ * sag. (A list's tag filter splits the same parts: its button in the
+ * toolbar, its chips on a line under it — see tag-filter.tsx.) The button
  * comes first, so adding a tag never moves it; the chips gather after it
  * and wrap, each with a cross to take it off.
  *

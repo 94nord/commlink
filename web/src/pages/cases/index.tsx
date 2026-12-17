@@ -3,7 +3,7 @@ import type { DataTableColumn } from '@/components/data-table/types';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
 import SendToGroupButton from '@/components/tags/send-to-group-button';
 import TagChip from '@/components/tags/tag-chip';
-import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
+import TagFilter, { TagFilterChips, useTagFilter } from '@/components/tags/tag-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -60,6 +60,7 @@ export default function CasesIndex() {
                     searchPlaceholder={t('search_placeholder')}
                     emptyText={tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}
                     rowHref={(caseFile) => `/cases/${caseFile.id}`}
+                    toolbarBelow={<TagFilterChips />}
                     toolbar={
                         <>
                             <TagFilter triggerClassName="h-10" />

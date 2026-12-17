@@ -5,7 +5,7 @@ import InputError from '@/components/input-error';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
 import SendToGroupButton from '@/components/tags/send-to-group-button';
 import TagChip from '@/components/tags/tag-chip';
-import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
+import TagFilter, { TagFilterChips, useTagFilter } from '@/components/tags/tag-filter';
 import { type TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -161,6 +161,7 @@ export default function CustomersIndex() {
                     searchPlaceholder={t('search_placeholder')}
                     emptyText={tagIds.length > 0 ? t('no_tag_matches') : t('empty_list')}
                     rowHref={(customer) => `/customers/${customer.id}`}
+                    toolbarBelow={<TagFilterChips />}
                     toolbar={
                         <>
                             <TagFilter triggerClassName="h-10" />

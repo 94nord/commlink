@@ -153,7 +153,8 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   `taggables` — **never to conversations** (tried and dropped
   2026-12-17). Everywhere tags are shown and changed it is one component,
   `web/src/components/tags/tag-list.tsx` (`TagsField` binds it to a
-  record, `TagFilter` to the URL).
+  record; `TagFilter` uses its parts for the URL — the button in a list's
+  toolbar, the picked tags on a line under it).
   The inbox has no tag filter button for now (conversations carry no
   tags); `tag` in the URL or a saved view still matches the person's tags
   or a sag a message is about; filtering by several tags means all of them. A tag's colour
