@@ -137,6 +137,8 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
 
     // Listed with its count under Broadcasts in the sidebar.
     await page.getByRole('list', { name: 'Inbox views' }).getByRole('link', { name: 'Broadcasts' }).click();
-    await expect(page.getByRole('link', { name: /Spring service/ })).toBeVisible();
-    await expect(page.getByText('2 sent')).toBeVisible();
+    const row = page.locator('table tbody tr').filter({ hasText: 'Spring service' });
+    await expect(row.getByRole('link', { name: /Spring service/ })).toBeVisible();
+    // Subject, sent, recipients.
+    await expect(row.getByRole('cell').nth(2)).toHaveText('2');
 });

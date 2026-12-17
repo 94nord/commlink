@@ -62,5 +62,11 @@
     "add_count_one": "Tilføj {{count}}",
     "add_count_other": "Tilføj {{count}}",
     "fallback_help_one": "{{count}} modtager er ikke om en sag. Giv sag-pladsholdere en reservetekst til dem, fx {{example}}.",
-    "fallback_help_other": "{{count}} modtagere er ikke om en sag. Giv sag-pladsholdere en reservetekst til dem, fx {{example}}."
+    "fallback_help_other": "{{count}} modtagere er ikke om en sag. Giv sag-pladsholdere en reservetekst til dem, fx {{example}}.",
+    "col_recipients": "Modtagere",
+    "col_status": "Status",
+    "col_sent": "Sendt",
+    "col_replied": "Svar",
+    "col_failed": "Fejlet",
+    "search_placeholder": "Søg i udsendelser…"
 }

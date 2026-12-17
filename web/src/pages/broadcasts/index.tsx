@@ -1,13 +1,13 @@
-import { api } from '@/api/client';
+import DataTable from '@/components/data-table/data-table';
+import type { DataTableColumn } from '@/components/data-table/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import type { BroadcastSummary } from '@/pages/broadcasts/types';
 import { formatTimestamp } from '@/pages/inbox/shared';
 import { type BreadcrumbItem } from '@/types';
-import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -20,12 +20,6 @@ export default function BroadcastsIndex() {
     const { t } = useTranslation('broadcasts');
     usePageTitle(t('title'));
     const breadcrumbs: BreadcrumbItem[] = [{ title: t('title'), href: '/inbox/broadcasts' }];
-
-    const { data, isLoading } = useQuery({
-        queryKey: ['broadcasts'],
-        queryFn: () => api.get<{ broadcasts: BroadcastSummary[] }>('/api/broadcasts'),
-    });
-    const broadcasts = data?.broadcasts ?? [];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -40,43 +34,71 @@ export default function BroadcastsIndex() {
                     </Button>
                 </div>
 
-                {isLoading ? (
-                    <Skeleton className="h-24 w-full" />
-                ) : broadcasts.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">{t('empty')}</p>
-                ) : (
-                    <ul className="divide-y rounded-xl border">
-                        {broadcasts.map((broadcast) => (
-                            <li key={broadcast.id}>
-                                <Link
-                                    to={`/inbox/broadcasts/${broadcast.id}`}
-                                    className="hover:bg-muted/50 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
-                                >
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate font-medium">{broadcast.subject || t('untitled')}</span>
-                                        <span className="text-muted-foreground block text-xs">
-                                            {t(`audience_${broadcast.audience}`)}
-                                            {broadcast.tagName ? ` · ${broadcast.tagName}` : ''}
-                                        </span>
-                                    </span>
-                                    {broadcast.sentAt === null ? (
-                                        <Badge variant="secondary">{t('draft')}</Badge>
-                                    ) : (
-                                        <span className="text-muted-foreground flex gap-3 text-xs tabular-nums">
-                                            <span>{t('count_sent', { count: broadcast.counts?.sent ?? 0 })}</span>
-                                            <span>{t('count_replied', { count: broadcast.counts?.replied ?? 0 })}</span>
-                                            {(broadcast.counts?.failed ?? 0) > 0 && (
-                                                <span className="text-red-600">{t('count_failed', { count: broadcast.counts?.failed ?? 0 })}</span>
-                                            )}
-                                            <span>{formatTimestamp(broadcast.sentAt)}</span>
-                                        </span>
-                                    )}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <DataTable
+                    queryKey="broadcasts"
+                    endpoint="/api/broadcasts"
+                    columns={broadcastColumns(t)}
+                    defaultSort={{ sort: 'sent', dir: 'desc' }}
+                    searchPlaceholder={t('search_placeholder')}
+                    emptyText={t('empty')}
+                    rowHref={(broadcast) => `/inbox/broadcasts/${broadcast.id}`}
+                />
             </div>
         </AppLayout>
     );
+}
+
+function broadcastColumns(t: TFunction): DataTableColumn<BroadcastSummary>[] {
+    const count = (value: number | undefined, className?: string) => <span className={className}>{value ?? 0}</span>;
+
+    return [
+        {
+            id: 'subject',
+            header: t('field_subject'),
+            cell: ({ row: { original: broadcast } }) => (
+                <span>
+                    <Link to={`/inbox/broadcasts/${broadcast.id}`} className="block font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                        {broadcast.subject || t('untitled')}
+                    </Link>
+                    <span className="text-muted-foreground block text-xs">
+                        {t(`audience_${broadcast.audience}`)}
+                        {broadcast.tagName ? ` · ${broadcast.tagName}` : ''}
+                    </span>
+                </span>
+            ),
+            meta: { sortable: true, cardTitle: true },
+        },
+        {
+            id: 'sent',
+            header: t('col_sent'),
+            cell: ({ row: { original: broadcast } }) =>
+                broadcast.sentAt === null ? (
+                    <Badge variant="secondary">{t('draft')}</Badge>
+                ) : (
+                    <span className="whitespace-nowrap">{formatTimestamp(broadcast.sentAt)}</span>
+                ),
+            meta: { sortable: true },
+        },
+        {
+            id: 'recipients',
+            header: t('col_recipients'),
+            cell: ({ row }) => count(row.original.counts?.recipients),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'replied',
+            header: t('col_replied'),
+            cell: ({ row }) => (row.original.sentAt === null ? null : count(row.original.counts?.replied)),
+            meta: { className: 'text-right tabular-nums' },
+        },
+        {
+            id: 'failed',
+            header: t('col_failed'),
+            cell: ({ row }) =>
+                row.original.sentAt === null
+                    ? null
+                    : count(row.original.counts?.failed, (row.original.counts?.failed ?? 0) > 0 ? 'text-red-600' : undefined),
+            meta: { className: 'text-right tabular-nums' },
+        },
+    ];
 }

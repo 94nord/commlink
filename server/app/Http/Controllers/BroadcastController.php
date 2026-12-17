@@ -11,6 +11,7 @@ use App\Inbox\Support\HtmlSanitizer;
 use App\Models\Broadcast;
 use App\Models\BroadcastRecipient;
 use App\Support\EventRecorder;
+use App\Support\TableQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,30 +26,40 @@ class BroadcastController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $broadcasts = $request->user()->corporation->broadcasts()
+        $sortable = [
+            'subject' => 'broadcasts.subject',
+            // Drafts first — they are unfinished business — then newest.
+            'sent' => fn ($query, string $dir) => $query
+                ->orderByRaw('broadcasts.sent_at is not null '.($dir === 'desc' ? 'asc' : 'desc'))
+                ->orderBy('broadcasts.sent_at', $dir),
+        ];
+        $validated = $request->validate(TableQuery::rules(array_keys($sortable)));
+
+        $query = $request->user()->corporation->broadcasts()
             ->with('user:id,name')
             ->withCount([
                 'recipients as recipients_count' => fn ($q) => $q->where('status', '!=', BroadcastRecipientStatus::Skipped),
                 'recipients as sent_count' => fn ($q) => $q->where('status', BroadcastRecipientStatus::Sent),
                 'recipients as failed_count' => fn ($q) => $q->where('status', BroadcastRecipientStatus::Failed),
                 'recipients as replied_count' => fn ($q) => $q->whereNotNull('replied_at'),
-            ])
-            // Drafts first — they are unfinished business — then newest.
-            ->orderByRaw('sent_at is not null')
-            ->orderByDesc('sent_at')
-            ->orderByDesc('id')
-            ->get();
+            ]);
+        TableQuery::search($query, $validated['q'] ?? null, ['broadcasts.subject', 'broadcasts.tag_name']);
+        TableQuery::sort($query, $validated, $sortable, ['sent', 'desc']);
 
-        return response()->json([
-            'broadcasts' => $broadcasts->map(fn (Broadcast $broadcast) => $this->summary($broadcast) + [
-                'counts' => [
-                    'recipients' => $broadcast->recipients_count,
-                    'sent' => $broadcast->sent_count,
-                    'failed' => $broadcast->failed_count,
-                    'replied' => $broadcast->replied_count,
-                ],
-            ]),
-        ]);
+        $present = fn (Broadcast $broadcast) => $this->summary($broadcast) + [
+            'counts' => [
+                'recipients' => $broadcast->recipients_count,
+                'sent' => $broadcast->sent_count,
+                'failed' => $broadcast->failed_count,
+                'replied' => $broadcast->replied_count,
+            ],
+        ];
+
+        if (TableQuery::wanted($request)) {
+            return TableQuery::page($query, $present);
+        }
+
+        return response()->json(['broadcasts' => $query->get()->map($present)]);
     }
 
     /**

@@ -6,8 +6,10 @@ use App\Enums\CaseFileStatus;
 use App\Http\Requests\StoreCaseFileRequest;
 use App\Http\Requests\UpdateCaseFileRequest;
 use App\Models\CaseFile;
+use App\Models\Customer;
 use App\Models\Message;
 use App\Support\EventRecorder;
+use App\Support\TableQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,27 +25,60 @@ class CaseFileController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $request->validate([
+        $sortable = [
+            'title' => 'case_files.title',
+            'reference' => 'case_files.reference',
+            'customer' => fn ($query, string $dir) => $query->orderBy(
+                Customer::select('name')->whereColumn('customers.id', 'case_files.customer_id'),
+                $dir,
+            ),
+            'updated' => 'case_files.updated_at',
+        ];
+        $validated = $request->validate([
             'status' => ['nullable', Rule::in(['open', 'closed', 'all'])],
             'customer_id' => ['nullable', 'integer'],
             'tag' => ['nullable', 'array'],
             'tag.*' => ['integer'],
+            ...TableQuery::rules(array_keys($sortable)),
         ]);
 
         $status = $request->query('status', 'open');
 
-        $caseFiles = $request->user()->corporation->caseFiles()
+        // Everything but the status, so the table's views can be counted
+        // over the same rows.
+        $base = fn () => $request->user()->corporation->caseFiles()
             // An erased customer's sager are scrubbed and closed; they are
             // history, not work, and the soft-deleted customer hides them.
             ->whereHas('customer')
-            ->with(['customer', 'tags.project'])
-            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($request->filled('customer_id'), fn ($query) => $query->where('customer_id', $request->integer('customer_id')))
             // Every tag asked for, never inherited from the customer.
             ->when($request->filled('tag'), fn ($query) => $query->withAllTags(array_map('intval', (array) $request->query('tag'))))
-            ->latest('updated_at')
-            ->latest('id')
-            ->get();
+            ->when($validated['q'] ?? null, fn ($query, $term) => TableQuery::search($query, $term, [
+                'case_files.title',
+                'case_files.reference',
+                'case_files.address',
+                fn ($q, string $like) => $q->whereHas('customer', fn ($customer) => $customer
+                    ->whereRaw('lower(customers.name) like ? escape ?', [$like, '\\'])),
+            ]));
+
+        $query = $base()
+            ->with(['customer', 'tags.project'])
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status));
+
+        if (TableQuery::wanted($request)) {
+            TableQuery::sort($query, $validated, $sortable, ['updated', 'desc']);
+            $counts = $base()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+            return TableQuery::page($query, fn (CaseFile $caseFile) => $this->present($caseFile), [
+                'counts' => [
+                    'open' => (int) ($counts['open'] ?? 0),
+                    'closed' => (int) ($counts['closed'] ?? 0),
+                    'all' => (int) $counts->sum(),
+                ],
+            ]);
+        }
+
+        $caseFiles = $query->latest('updated_at')->latest('id')->get();
 
         return response()->json([
             'caseFiles' => $caseFiles->map(fn (CaseFile $caseFile) => $this->present($caseFile)),

@@ -6,8 +6,8 @@ test('the founder is provisioned as staff and staff can be managed', async ({ pa
     await page.goto('/staff');
     await expect(page.getByRole('heading', { name: 'Staff' })).toBeVisible();
 
-    // Scope to the content list — the sidebar nav is also built from ul/li.
-    const rows = page.locator('ul.divide-y > li');
+    // The staff table's rows.
+    const rows = page.locator('table tbody tr');
 
     // The founder staff member exists (provisioned by /_test/seed).
     await expect(rows).toHaveCount(1);
@@ -47,7 +47,7 @@ test('an admin invites a staff member to log in', async ({ page, request }) => {
     await request.delete(`${MAILPIT}/api/v1/messages`);
 
     await page.goto('/staff');
-    const rows = page.locator('ul.divide-y > li');
+    const rows = page.locator('table tbody tr');
 
     // Add a staff member with an email and the admin role
     await page.getByRole('button', { name: 'New staff member' }).click();

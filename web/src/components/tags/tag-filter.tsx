@@ -38,6 +38,8 @@ export default function TagFilter({ triggerClassName, className }: { triggerClas
     function set(next: number[]) {
         const query = new URLSearchParams(searchParams);
         query.delete('tag');
+        // A narrower list starts on its first page.
+        query.delete('page');
         next.forEach((id) => query.append('tag', String(id)));
         setSearchParams(query, { replace: true });
     }

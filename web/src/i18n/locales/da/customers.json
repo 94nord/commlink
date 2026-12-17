@@ -33,5 +33,6 @@
     "erase_customer_title": "Slet kunde?",
     "erase_customer_description": "Kundens navn, e-mail og adresse fjernes permanent. Dette kan ikke fortrydes.",
     "select_customer": "Vælg {{name}}",
-    "no_tag_matches": "Ingen kunder har alle disse tags."
+    "no_tag_matches": "Ingen kunder har alle disse tags.",
+    "tags": "Tags"
 }

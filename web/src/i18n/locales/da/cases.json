@@ -34,5 +34,7 @@
     "messages_heading": "Beskeder",
     "messages_empty": "Ingen beskeder om denne sag endnu.",
     "send_message": "Send besked",
-    "message_from_firm": "Os"
+    "message_from_firm": "Os",
+    "tags": "Tags",
+    "updated": "Opdateret"
 }

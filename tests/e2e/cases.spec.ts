@@ -35,7 +35,7 @@ test('a case is opened from the customer, listed, closed and reopened', async ({
     // Closed cases leave the default list and sit behind the filter.
     await page.goto('/cases');
     await expect(page.getByRole('link', { name: /Water damage in the kitchen/ })).not.toBeVisible();
-    await page.getByRole('tab', { name: 'Closed' }).click();
+    await page.getByRole('button', { name: /^Closed/ }).click();
     await expect(page.getByRole('link', { name: /Water damage in the kitchen/ })).toBeVisible();
 
     await page.getByRole('link', { name: /Water damage in the kitchen/ }).click();

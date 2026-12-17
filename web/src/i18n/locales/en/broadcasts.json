@@ -62,5 +62,11 @@
     "add_count_one": "Add {{count}}",
     "add_count_other": "Add {{count}}",
     "fallback_help_one": "{{count}} recipient is not about a case. Give case placeholders a fallback for them, like {{example}}.",
-    "fallback_help_other": "{{count}} recipients are not about a case. Give case placeholders a fallback for them, like {{example}}."
+    "fallback_help_other": "{{count}} recipients are not about a case. Give case placeholders a fallback for them, like {{example}}.",
+    "col_recipients": "Recipients",
+    "col_status": "Status",
+    "col_sent": "Sent",
+    "col_replied": "Replies",
+    "col_failed": "Failed",
+    "search_placeholder": "Search broadcasts…"
 }

@@ -181,6 +181,13 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   serves the list, the counts and saved views. It covers status, tags,
   channel, sag and a server-side search over name, addresses, case number
   and message text. Filters live in the URL.
+- **Lists are one table** (`web/src/components/data-table/`, taken over
+  from glad-lead-system on `@tanstack/react-table`): kunder, sager,
+  personale and udsendelser. Sorting, search and paging happen on the
+  server through `App\Support\TableQuery` and live in the URL
+  (`sort`, `dir`, `q`, `page`). An endpoint answers in pages only when the
+  request carries `page`; without it it still returns the whole list,
+  which the pickers and dialogs rely on.
 
 Invitations are shelved (`docs/todo.md`): they still work but are due a
 rework, possibly as a layer on a sag.

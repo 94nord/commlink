@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateStaffRequest;
 use App\Models\Staff;
 use App\Models\User;
 use App\Support\EventRecorder;
+use App\Support\TableQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,9 +20,18 @@ class StaffController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $staff = $request->user()->corporation->staff()
-            ->orderBy('name')
-            ->get();
+        $sortable = ['name' => 'staff.name', 'email' => 'staff.email'];
+        $validated = $request->validate(TableQuery::rules(array_keys($sortable)));
+        $query = $request->user()->corporation->staff();
+
+        if (TableQuery::wanted($request)) {
+            TableQuery::search($query, $validated['q'] ?? null, ['staff.name', 'staff.email']);
+            TableQuery::sort($query, $validated, $sortable, ['name', 'asc']);
+
+            return TableQuery::page($query, fn (Staff $member) => $this->present($member));
+        }
+
+        $staff = $query->orderBy('name')->get();
 
         return response()->json([
             'staff' => $staff->map(fn ($member) => $this->present($member)),

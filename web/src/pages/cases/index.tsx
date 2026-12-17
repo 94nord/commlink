@@ -1,20 +1,18 @@
-import { api } from '@/api/client';
+import DataTable from '@/components/data-table/data-table';
+import type { DataTableColumn } from '@/components/data-table/types';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
 import SendToGroupButton from '@/components/tags/send-to-group-button';
 import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import CaseFormDialog from '@/pages/cases/case-form-dialog';
 import { caseLabel, type CaseFile } from '@/pages/cases/types';
+import { formatTimestamp } from '@/pages/inbox/shared';
 import { type BreadcrumbItem } from '@/types';
-import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -32,28 +30,13 @@ export default function CasesIndex() {
     const breadcrumbs: BreadcrumbItem[] = [{ title: t('title'), href: '/cases' }];
     const navigate = useNavigate();
 
-    const [searchParams, setSearchParams] = useSearchParams();
+    const [searchParams] = useSearchParams();
     const statusParam = searchParams.get('status') as StatusFilter | null;
     const status: StatusFilter = statusParam && STATUS_FILTERS.includes(statusParam) ? statusParam : 'open';
 
     const { tagIds, query: tagQuery } = useTagFilter();
-    const { data, isLoading } = useQuery({
-        queryKey: ['cases', { status, tags: tagIds }],
-        queryFn: () => api.get<{ caseFiles: CaseFile[] }>(`/api/cases?status=${status}${tagQuery}`),
-    });
     const [selected, setSelected] = useState<number[]>([]);
-    const caseFiles = data?.caseFiles ?? [];
-
-    const [search, setSearch] = useState('');
-    const trimmed = search.trim().toLowerCase();
-    const filtered =
-        trimmed === ''
-            ? caseFiles
-            : caseFiles.filter((caseFile) =>
-                  [caseFile.title, caseFile.reference, caseFile.address, caseFile.customer.name]
-                      .filter(Boolean)
-                      .some((field) => field!.toLowerCase().includes(trimmed)),
-              );
+    const columns = caseColumns(t);
 
     const [creating, setCreating] = useState(false);
 
@@ -65,79 +48,26 @@ export default function CasesIndex() {
                     <Button onClick={() => setCreating(true)}>{t('new_case')}</Button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <Tabs
-                        value={status}
-                        onValueChange={(next) =>
-                            setSearchParams(
-                                (current) => {
-                                    const query = new URLSearchParams(current);
-                                    if (next === 'open') query.delete('status');
-                                    else query.set('status', next);
-                                    return query;
-                                },
-                                { replace: true },
-                            )
-                        }
-                    >
-                        <TabsList>
-                            {STATUS_FILTERS.map((value) => (
-                                <TabsTrigger key={value} value={value}>
-                                    {t(`filter_${value}`)}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                    </Tabs>
-                    <Input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder={t('search_placeholder')}
-                        aria-label={t('search_placeholder')}
-                        className="max-w-sm"
-                    />
-                    <TagFilter />
-                    <SendToGroupButton tagIds={tagIds} audience="case_files" />
-                </div>
-
                 <BulkTagBar type="case_file" ids={selected} onDone={() => setSelected([])} />
 
-                {isLoading ? (
-                    <CaseListSkeleton />
-                ) : caseFiles.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}</p>
-                ) : filtered.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('no_search_matches', { query: search.trim() })}</p>
-                ) : (
-                    <ul className="divide-y rounded-xl border">
-                        {filtered.map((caseFile) => (
-                            <li key={caseFile.id} className="flex items-center gap-3 pl-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
-                                <Checkbox
-                                    checked={selected.includes(caseFile.id)}
-                                    onCheckedChange={(checked) =>
-                                        setSelected((current) => (checked ? [...current, caseFile.id] : current.filter((id) => id !== caseFile.id)))
-                                    }
-                                    aria-label={t('select_case', { name: caseLabel(caseFile) })}
-                                />
-                                <Link to={`/cases/${caseFile.id}`} className="block min-w-0 flex-1 py-4 pr-4">
-                                    <div className="flex items-center gap-2">
-                                        <p className="font-medium">{caseLabel(caseFile)}</p>
-                                        {caseFile.status === 'closed' && <Badge variant="secondary">{t('status_closed')}</Badge>}
-                                    </div>
-                                    <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                                        {[caseFile.customer.name, caseFile.address].filter(Boolean).join(' · ')}
-                                    </p>
-                                    {caseFile.tags.length > 0 && (
-                                        <div className="mt-1 flex flex-wrap gap-1">
-                                            {caseFile.tags.map((tag) => (
-                                                <TagChip key={tag.id} tag={tag} />
-                                            ))}
-                                        </div>
-                                    )}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <DataTable
+                    queryKey="cases"
+                    endpoint="/api/cases"
+                    params={tagQuery}
+                    columns={columns}
+                    defaultSort={{ sort: 'updated', dir: 'desc' }}
+                    views={{ param: 'status', options: STATUS_FILTERS.map((value) => ({ value, label: t(`filter_${value}`) })) }}
+                    searchPlaceholder={t('search_placeholder')}
+                    emptyText={tagIds.length > 0 ? t('no_tag_matches') : t(`empty_${status}`)}
+                    rowHref={(caseFile) => `/cases/${caseFile.id}`}
+                    toolbar={
+                        <>
+                            <TagFilter triggerClassName="h-10" />
+                            <SendToGroupButton tagIds={tagIds} audience="case_files" />
+                        </>
+                    }
+                    selection={{ selected, onChange: setSelected, label: (caseFile) => t('select_case', { name: caseLabel(caseFile) }) }}
+                />
 
                 <CaseFormDialog open={creating} onOpenChange={setCreating} onSaved={(saved) => navigate(`/cases/${saved.id}`)} />
             </div>
@@ -145,15 +75,39 @@ export default function CasesIndex() {
     );
 }
 
-function CaseListSkeleton() {
-    return (
-        <ul className="divide-y rounded-xl border">
-            {Array.from({ length: 5 }).map((_, i) => (
-                <li key={i} className="p-4">
-                    <Skeleton className="h-4 w-48" />
-                    <Skeleton className="mt-2 h-3.5 w-64" />
-                </li>
-            ))}
-        </ul>
-    );
+function caseColumns(t: TFunction): DataTableColumn<CaseFile>[] {
+    return [
+        {
+            id: 'title',
+            header: t('case_title'),
+            cell: ({ row }) => (
+                <span className="flex flex-wrap items-center gap-2">
+                    <Link to={`/cases/${row.original.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                        {caseLabel(row.original)}
+                    </Link>
+                    {row.original.status === 'closed' && <Badge variant="secondary">{t('status_closed')}</Badge>}
+                </span>
+            ),
+            meta: { sortable: true, cardTitle: true },
+        },
+        { id: 'customer', header: t('customer'), cell: ({ row }) => row.original.customer.name, meta: { sortable: true } },
+        { id: 'address', header: t('address'), cell: ({ row }) => row.original.address },
+        {
+            id: 'tags',
+            header: t('tags'),
+            cell: ({ row }) => (
+                <div className="flex flex-wrap gap-1">
+                    {row.original.tags.map((tag) => (
+                        <TagChip key={tag.id} tag={tag} />
+                    ))}
+                </div>
+            ),
+        },
+        {
+            id: 'updated',
+            header: t('updated'),
+            cell: ({ row }) => <span className="text-muted-foreground whitespace-nowrap">{formatTimestamp(row.original.updatedAt)}</span>,
+            meta: { sortable: true },
+        },
+    ];
 }

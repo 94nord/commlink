@@ -10,5 +10,21 @@
     "sr_close": "Close",
     "sr_toggle_sidebar": "Toggle Sidebar",
     "sr_sidebar_navigation": "Sidebar Navigation",
-    "sr_more": "More"
+    "sr_more": "More",
+    "table_search": "Search",
+    "table_rows": "Rows",
+    "table_views": "View",
+    "table_sort": "Sort",
+    "table_sort_default": "Default order",
+    "table_sort_asc": "{{column}} (ascending)",
+    "table_sort_desc": "{{column}} (descending)",
+    "table_filters": "Filters",
+    "table_reset": "Reset",
+    "table_select_page": "Select all on this page",
+    "table_loading_failed": "The list could not be loaded.",
+    "pager_pages": "Pages",
+    "pager_showing": "Showing {{from}}–{{to}} of {{total}}",
+    "pager_previous": "Previous",
+    "pager_next": "Next",
+    "pager_page_of": "Page {{page}} of {{last}}"
 }

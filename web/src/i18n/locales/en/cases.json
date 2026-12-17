@@ -34,5 +34,7 @@
     "messages_heading": "Messages",
     "messages_empty": "No messages about this case yet.",
     "send_message": "Send message",
-    "message_from_firm": "Us"
+    "message_from_firm": "Us",
+    "tags": "Tags",
+    "updated": "Updated"
 }

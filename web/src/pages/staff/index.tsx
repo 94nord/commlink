@@ -1,5 +1,7 @@
 import { api, ApiError } from '@/api/client';
 import ConfirmDialog from '@/components/confirm-dialog';
+import DataTable from '@/components/data-table/data-table';
+import type { DataTableColumn } from '@/components/data-table/types';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,11 +9,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,20 +33,6 @@ export default function StaffIndex() {
     usePageTitle(t('title'));
     const breadcrumbs: BreadcrumbItem[] = [{ title: t('title'), href: '/staff' }];
     const queryClient = useQueryClient();
-    const { data, isLoading } = useQuery({
-        queryKey: ['staff'],
-        queryFn: () => api.get<{ staff: StaffListItem[] }>('/api/staff'),
-    });
-    const staff = data?.staff ?? [];
-
-    const [search, setSearch] = useState('');
-    // No pagination on this endpoint yet, so filtering the fetched list is
-    // enough; see link-customer-dialog.tsx for the same pattern.
-    const trimmedSearch = search.trim().toLowerCase();
-    const filtered =
-        trimmedSearch === ''
-            ? staff
-            : staff.filter((member) => member.name.toLowerCase().includes(trimmedSearch) || member.email?.toLowerCase().includes(trimmedSearch));
 
     const [addOpen, setAddOpen] = useState(false);
     const [addForm, setAddForm] = useState(emptyForm);
@@ -126,6 +113,70 @@ export default function StaffIndex() {
         inviteStaff.mutate(member.id);
     }
 
+    const columns: DataTableColumn<StaffListItem>[] = [
+        {
+            id: 'name',
+            header: t('name'),
+            cell: ({ row: { original: member } }) => (
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{member.name}</span>
+                    {member.isFounder && <Badge variant="secondary">{t('founder_badge')}</Badge>}
+                    {member.isAdmin && <Badge variant="secondary">{t('admin_badge')}</Badge>}
+                    {member.hasLogin ? (
+                        <Badge variant="outline">{t('can_log_in_badge')}</Badge>
+                    ) : (
+                        member.email && <Badge variant="outline">{t('invited_badge')}</Badge>
+                    )}
+                </div>
+            ),
+            meta: { sortable: true, cardTitle: true },
+        },
+        { id: 'email', header: t('email', { ns: 'customers' }), cell: ({ row }) => row.original.email, meta: { sortable: true } },
+        {
+            id: 'actions',
+            header: '',
+            cell: ({ row: { original: member } }) => (
+                <div className="flex items-center justify-end gap-1">
+                    {member.email && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                            disabled={invitingId === member.id}
+                            onClick={() => invite(member)}
+                        >
+                            {member.hasLogin ? t('resend_invite') : t('invite_to_log_in')}
+                        </Button>
+                    )}
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                        onClick={() => openEdit(member)}
+                    >
+                        <Pencil className="h-4 w-4" />
+                        <span className="sr-only">{t('edit_staff_member_sr')}</span>
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-neutral-400 hover:text-red-600 disabled:opacity-40"
+                        disabled={member.isFounder}
+                        title={member.isFounder ? t('founder_cannot_be_deleted') : undefined}
+                        onClick={() => {
+                            setDeleteError(undefined);
+                            setDeletingId(member.id);
+                        }}
+                    >
+                        <Trash2 className="h-4 w-4" />
+                        <span className="sr-only">{t('delete_staff_member_sr')}</span>
+                    </Button>
+                </div>
+            ),
+            meta: { className: 'text-right' },
+        },
+    ];
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <div className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
@@ -191,79 +242,14 @@ export default function StaffIndex() {
 
                 {deleteError && <p className="text-sm text-red-600 dark:text-red-400">{deleteError}</p>}
 
-                {staff.length > 0 && (
-                    <Input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder={t('search_placeholder')}
-                        aria-label={t('search_placeholder')}
-                        className="max-w-sm"
-                    />
-                )}
-
-                {isLoading ? (
-                    <StaffListSkeleton />
-                ) : staff.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('empty_list')}</p>
-                ) : filtered.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('no_search_matches', { query: search.trim() })}</p>
-                ) : (
-                    <ul className="divide-y rounded-xl border">
-                        {filtered.map((member) => (
-                            <li key={member.id} className="flex items-center justify-between gap-4 p-4">
-                                <div className="min-w-0">
-                                    <div className="flex items-center gap-2">
-                                        <span className="font-medium">{member.name}</span>
-                                        {member.isFounder && <Badge variant="secondary">{t('founder_badge')}</Badge>}
-                                        {member.isAdmin && <Badge variant="secondary">{t('admin_badge')}</Badge>}
-                                        {member.hasLogin ? (
-                                            <Badge variant="outline">{t('can_log_in_badge')}</Badge>
-                                        ) : (
-                                            member.email && <Badge variant="outline">{t('invited_badge')}</Badge>
-                                        )}
-                                    </div>
-                                    {member.email && <p className="text-sm text-neutral-600 dark:text-neutral-400">{member.email}</p>}
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    {member.email && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
-                                            disabled={invitingId === member.id}
-                                            onClick={() => invite(member)}
-                                        >
-                                            {member.hasLogin ? t('resend_invite') : t('invite_to_log_in')}
-                                        </Button>
-                                    )}
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
-                                        onClick={() => openEdit(member)}
-                                    >
-                                        <Pencil className="h-4 w-4" />
-                                        <span className="sr-only">{t('edit_staff_member_sr')}</span>
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="text-neutral-400 hover:text-red-600 disabled:opacity-40"
-                                        disabled={member.isFounder}
-                                        title={member.isFounder ? t('founder_cannot_be_deleted') : undefined}
-                                        onClick={() => {
-                                            setDeleteError(undefined);
-                                            setDeletingId(member.id);
-                                        }}
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                        <span className="sr-only">{t('delete_staff_member_sr')}</span>
-                                    </Button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <DataTable
+                    queryKey="staff"
+                    endpoint="/api/staff"
+                    columns={columns}
+                    defaultSort={{ sort: 'name', dir: 'asc' }}
+                    searchPlaceholder={t('search_placeholder')}
+                    emptyText={t('empty_list')}
+                />
 
                 {/* Edit staff dialog */}
                 <Dialog
@@ -332,21 +318,5 @@ export default function StaffIndex() {
                 />
             </div>
         </AppLayout>
-    );
-}
-
-/** Stand-ins for a handful of rows, shaped like the real ones so the list doesn't jump once data arrives. */
-function StaffListSkeleton() {
-    return (
-        <ul className="divide-y rounded-xl border">
-            {Array.from({ length: 6 }).map((_, i) => (
-                <li key={i} className="flex items-center justify-between gap-4 p-4">
-                    <div>
-                        <Skeleton className="h-4 w-36" />
-                        <Skeleton className="mt-2 h-3.5 w-48" />
-                    </div>
-                </li>
-            ))}
-        </ul>
     );
 }

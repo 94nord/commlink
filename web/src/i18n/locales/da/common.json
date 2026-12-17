@@ -10,5 +10,21 @@
     "sr_close": "Luk",
     "sr_toggle_sidebar": "Skift sidebjælke",
     "sr_sidebar_navigation": "Navigation i sidebjælke",
-    "sr_more": "Mere"
+    "sr_more": "Mere",
+    "table_search": "Søg",
+    "table_rows": "Rækker",
+    "table_views": "Visning",
+    "table_sort": "Sortér",
+    "table_sort_default": "Standardrækkefølge",
+    "table_sort_asc": "{{column}} (stigende)",
+    "table_sort_desc": "{{column}} (faldende)",
+    "table_filters": "Filtre",
+    "table_reset": "Nulstil",
+    "table_select_page": "Vælg alle på siden",
+    "table_loading_failed": "Listen kunne ikke hentes.",
+    "pager_pages": "Sider",
+    "pager_showing": "Viser {{from}}–{{to}} af {{total}}",
+    "pager_previous": "Forrige",
+    "pager_next": "Næste",
+    "pager_page_of": "Side {{page}} af {{last}}"
 }

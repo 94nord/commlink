@@ -11,6 +11,7 @@ use App\Inbox\Actions\AddCustomerAddress;
 use App\Invitations\Managing\EraseCustomerFromInvitations;
 use App\Models\Customer;
 use App\Support\EventRecorder;
+use App\Support\TableQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,16 +23,41 @@ class CustomerController extends Controller
     {
         // Only people somebody has named. The rest are numbers the inbox
         // knows about and the address book has nothing to say about.
-        $request->validate(['tag' => ['nullable', 'array'], 'tag.*' => ['integer']]);
+        $sortable = [
+            'name' => 'customers.name',
+            'email' => 'customers.email',
+            'address' => 'customers.address',
+            'created' => 'customers.created_at',
+        ];
+        $validated = $request->validate([
+            'tag' => ['nullable', 'array'],
+            'tag.*' => ['integer'],
+            ...TableQuery::rules(array_keys($sortable)),
+        ]);
 
-        $customers = $request->user()->corporation->customers()
+        $query = $request->user()->corporation->customers()
             ->named()
             ->with(['identities' => $this->withHistoryFlag(), 'tags.project'])
             // Every tag asked for, on the customer itself — a sag's tags
             // never count for its customer (docs/cases-plan.md, decision 9).
-            ->when($request->filled('tag'), fn ($query) => $query->withAllTags(array_map('intval', (array) $request->query('tag'))))
-            ->orderBy('name')
-            ->get();
+            ->when($request->filled('tag'), fn ($query) => $query->withAllTags(array_map('intval', (array) $request->query('tag'))));
+
+        // The customer table asks for one page at a time; the pickers and
+        // dialogs still take the whole list.
+        if (TableQuery::wanted($request)) {
+            TableQuery::search($query, $validated['q'] ?? null, [
+                'customers.name',
+                'customers.email',
+                'customers.address',
+                fn ($q, string $like) => $q->whereHas('identities', fn ($identities) => $identities
+                    ->whereRaw('lower(identities.value) like ? escape ?', [$like, '\\'])),
+            ]);
+            TableQuery::sort($query, $validated, $sortable, ['name', 'asc']);
+
+            return TableQuery::page($query, fn ($customer) => $this->present($customer));
+        }
+
+        $customers = $query->orderBy('name')->get();
 
         return response()->json([
             'customers' => $customers->map(fn ($customer) => $this->present($customer)),

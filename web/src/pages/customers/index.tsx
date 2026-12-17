@@ -1,4 +1,6 @@
 import { api, ApiError } from '@/api/client';
+import DataTable from '@/components/data-table/data-table';
+import type { DataTableColumn } from '@/components/data-table/types';
 import InputError from '@/components/input-error';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
 import SendToGroupButton from '@/components/tags/send-to-group-button';
@@ -6,15 +8,14 @@ import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { type TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { FormEventHandler, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -34,27 +35,8 @@ export default function CustomersIndex() {
     const breadcrumbs: BreadcrumbItem[] = [{ title: t('title'), href: '/customers' }];
     const queryClient = useQueryClient();
     const { tagIds, query: tagQuery } = useTagFilter();
-    const { data, isLoading } = useQuery({
-        // The unfiltered list keeps the plain key other pages share.
-        queryKey: tagIds.length === 0 ? ['customers'] : ['customers', { tags: tagIds }],
-        queryFn: () => api.get<{ customers: CustomerListItem[] }>(`/api/customers?${tagQuery.slice(1)}`),
-    });
     const [selected, setSelected] = useState<number[]>([]);
-    const customers = data?.customers ?? [];
-
-    const [search, setSearch] = useState('');
-    // Matches the same fields shown in each row. No pagination on this
-    // endpoint yet, so filtering the fetched list is enough; see
-    // link-customer-dialog.tsx for the same pattern.
-    const trimmedSearch = search.trim().toLowerCase();
-    const filtered =
-        trimmedSearch === ''
-            ? customers
-            : customers.filter((customer) =>
-                  [customer.name, customer.email, customer.address, ...customer.phones.map((p) => p.value)]
-                      .filter(Boolean)
-                      .some((field) => field!.toLowerCase().includes(trimmedSearch)),
-              );
+    const columns = customerColumns(t);
 
     const [open, setOpen] = useState(false);
     const [name, setName] = useState('');
@@ -168,69 +150,61 @@ export default function CustomersIndex() {
                     </Dialog>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <Input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder={t('search_placeholder')}
-                        aria-label={t('search_placeholder')}
-                        className="max-w-sm"
-                    />
-                    <TagFilter />
-                    <SendToGroupButton tagIds={tagIds} audience="customers" />
-                </div>
-
                 <BulkTagBar type="customer" ids={selected} onDone={() => setSelected([])} />
 
-                {isLoading ? (
-                    <CustomerListSkeleton />
-                ) : customers.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{tagIds.length > 0 ? t('no_tag_matches') : t('empty_list')}</p>
-                ) : filtered.length === 0 ? (
-                    <p className="text-sm text-neutral-600 dark:text-neutral-400">{t('no_search_matches', { query: search.trim() })}</p>
-                ) : (
-                    <ul className="divide-y rounded-xl border">
-                        {filtered.map((customer) => (
-                            <li key={customer.id} className="flex items-center gap-3 pl-4 hover:bg-neutral-50 dark:hover:bg-neutral-900">
-                                <Checkbox
-                                    checked={selected.includes(customer.id)}
-                                    onCheckedChange={(checked) =>
-                                        setSelected((current) => (checked ? [...current, customer.id] : current.filter((id) => id !== customer.id)))
-                                    }
-                                    aria-label={t('select_customer', { name: customer.name })}
-                                />
-                                <Link to={`/customers/${customer.id}`} className="block min-w-0 flex-1 py-4 pr-4">
-                                    <p className="font-medium">{customer.name}</p>
-                                    <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                                        {[...customer.phones.map((p) => p.value), customer.email, customer.address].filter(Boolean).join(' · ')}
-                                    </p>
-                                    {customer.tags.length > 0 && (
-                                        <div className="mt-1 flex flex-wrap gap-1">
-                                            {customer.tags.map((tag) => (
-                                                <TagChip key={tag.id} tag={tag} />
-                                            ))}
-                                        </div>
-                                    )}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <DataTable
+                    queryKey="customers"
+                    endpoint="/api/customers"
+                    params={tagQuery}
+                    columns={columns}
+                    defaultSort={{ sort: 'name', dir: 'asc' }}
+                    searchPlaceholder={t('search_placeholder')}
+                    emptyText={tagIds.length > 0 ? t('no_tag_matches') : t('empty_list')}
+                    rowHref={(customer) => `/customers/${customer.id}`}
+                    toolbar={
+                        <>
+                            <TagFilter triggerClassName="h-10" />
+                            <SendToGroupButton tagIds={tagIds} audience="customers" />
+                        </>
+                    }
+                    selection={{ selected, onChange: setSelected, label: (customer) => t('select_customer', { name: customer.name }) }}
+                />
             </div>
         </AppLayout>
     );
 }
 
-/** Stand-ins for a handful of rows, shaped like the real ones so the list doesn't jump once data arrives. */
-function CustomerListSkeleton() {
-    return (
-        <ul className="divide-y rounded-xl border">
-            {Array.from({ length: 6 }).map((_, i) => (
-                <li key={i} className="p-4">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="mt-2 h-3.5 w-56" />
-                </li>
-            ))}
-        </ul>
-    );
+function customerColumns(t: TFunction): DataTableColumn<CustomerListItem>[] {
+    return [
+        {
+            id: 'name',
+            header: t('name'),
+            // A real link, for the keyboard, screen readers and a new tab;
+            // a click anywhere else on the row goes to the same place.
+            cell: ({ row }) => (
+                <Link to={`/customers/${row.original.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                    {row.original.name}
+                </Link>
+            ),
+            meta: { sortable: true, cardTitle: true },
+        },
+        {
+            id: 'phone',
+            header: t('phone'),
+            cell: ({ row }) => <span className="tabular-nums">{row.original.phones.map((phone) => phone.value).join(', ')}</span>,
+        },
+        { id: 'email', header: t('email'), cell: ({ row }) => row.original.email, meta: { sortable: true } },
+        { id: 'address', header: t('address'), cell: ({ row }) => row.original.address, meta: { sortable: true } },
+        {
+            id: 'tags',
+            header: t('tags'),
+            cell: ({ row }) => (
+                <div className="flex flex-wrap gap-1">
+                    {row.original.tags.map((tag) => (
+                        <TagChip key={tag.id} tag={tag} />
+                    ))}
+                </div>
+            ),
+        },
+    ];
 }
