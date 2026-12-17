@@ -3,7 +3,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import AttachmentView from '@/pages/inbox/attachment';
-import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import { formatExact, formatTimestamp, type MessageItem, type OriginalEmail } from '@/pages/inbox/shared';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, ChevronRight, Megaphone } from 'lucide-react';
@@ -82,8 +81,6 @@ export function EmailMessage({
                         {formatTimestamp(message.sentAt)}
                     </time>
                 </header>
-
-                <CaseFileChip caseFile={message.caseFile} className="px-4 pt-1" />
 
                 {/* An invitation is otherwise just an email: the chip says
                     which one it was, so nobody has to recognise the text. */}

@@ -39,9 +39,6 @@ test('a message sent from a case is about that case, and the case lists it', asy
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.waitForURL(/\/inbox\/\d+/);
 
-    // The chip on the message names the case.
-    await expect(conversation(page).getByRole('link', { name: '2001 · Leaking roof' })).toBeVisible();
-
     await page.goto(casePath);
     await expect(page.getByText('We will look at the roof on Monday.')).toBeVisible();
     // Messages are about it now, so it is closed rather than deleted.

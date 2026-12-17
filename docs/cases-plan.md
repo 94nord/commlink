@@ -399,8 +399,8 @@ Built 2026-12-17, decided with the first customer in mind:
 - The composer's sag selector is gone. A message is about a sag when sent
   from the sag's page (`?case=`, shown as a chip that can be dropped); the
   composer no longer suggests the person's only open sag. The "Link to
-  case" offer under every message is gone too: a message's sag is shown,
-  read only. (`PATCH …/messages/{id}` still exists on the server.)
+  case" offer under every message is gone too, and so is the sag chip on
+  each message: the thread's sag picker and the sag's page show it. (`PATCH …/messages/{id}` still exists on the server.)
 - **A thread can be linked to a sag** (`threads.case_file_id`), on any
   channel — SMS included, where the number's one thread then means the
   whole exchange. The picker sits above the timeline for the thread on

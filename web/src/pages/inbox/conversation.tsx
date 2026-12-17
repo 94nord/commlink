@@ -7,7 +7,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { caseLabel } from '@/pages/cases/types';
 import AttachmentView from '@/pages/inbox/attachment';
-import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import CustomerSheet from '@/pages/inbox/customer-box';
 import ThreadCasePicker from '@/pages/inbox/thread-case-picker';
@@ -1105,7 +1104,6 @@ function Bubble({
                     {formatTimestamp(message.sentAt)}
                 </span>
                 {message.automatic && <span>· {t('automatic_reply')}</span>}
-                <CaseFileChip caseFile={message.caseFile} className="ml-2" />
             </div>
         </li>
     );

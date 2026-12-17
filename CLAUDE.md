@@ -168,8 +168,8 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   /conversations/{id}/threads/{thread}`). Linking moves the thread's
   messages about no sag along, and new ones in it — either direction, SMS
   too — inherit it. There is no picking a sag on each message, and the
-  composer has no sag selector; a message's sag shows as a read-only link
-  on it. An email
+  composer has no sag selector; a message does not show its sag (the
+  thread's sag picker and the sag's own page do). An email
   reply inherits it through threading (adapters with `threadsByKey`); SMS
   never guesses. A reply on a closed sag links to it
   without reopening it.
