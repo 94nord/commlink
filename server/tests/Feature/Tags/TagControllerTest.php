@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tags;
 
+use App\Enums\TagColor;
 use App\Models\CaseFile;
 use App\Models\Customer;
 use App\Models\Event;
@@ -47,6 +48,31 @@ class TagControllerTest extends TestCase
             ->assertJsonPath('tag.projectName', $project->name);
 
         $this->assertSame(2, Event::where('type', 'tag.created')->count());
+    }
+
+    public function test_each_new_tag_gets_the_least_used_colour_and_it_can_be_changed()
+    {
+        $user = User::factory()->create();
+        Tag::factory()->for($user->corporation)->create(['color' => TagColor::Red]);
+
+        // Red is taken, so the next in the palette.
+        $id = $this->actingAs($user)->postJson('/api/tags', ['name' => 'Akut'])
+            ->assertCreated()
+            ->assertJsonPath('tag.color', 'orange')
+            ->json('tag.id');
+        $this->actingAs($user)->postJson('/api/tags', ['name' => 'Erhverv', 'color' => 'teal'])
+            ->assertJsonPath('tag.color', 'teal');
+
+        $this->actingAs($user)->patchJson("/api/tags/{$id}", ['name' => 'Akut', 'color' => 'violet'])
+            ->assertOk()
+            ->assertJsonPath('tag.color', 'violet');
+        $this->actingAs($user)->patchJson("/api/tags/{$id}", ['name' => 'Akut', 'color' => 'gold'])
+            ->assertJsonValidationErrors('color');
+
+        // On a record, too.
+        $customer = Customer::factory()->for($user->corporation)->create();
+        $customer->tags()->attach($id);
+        $this->assertSame('violet', $customer->fresh()->presentTags()[0]['color']);
     }
 
     public function test_a_name_is_unique_within_its_projekt_and_among_standalone_tags_ignoring_case()

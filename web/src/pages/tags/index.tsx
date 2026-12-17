@@ -1,6 +1,7 @@
 import { api, ApiError } from '@/api/client';
 import ConfirmDialog from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
+import { TAG_COLORS, tagDotClass, type TagColor } from '@/components/tags/colors';
 import { useTagPool, type PoolProject, type PoolTag } from '@/components/tags/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal } from 'lucide-react';
@@ -73,6 +75,7 @@ export default function TagsIndex() {
     const tagRow = (tag: PoolTag, projectId: number | null) => (
         <li key={tag.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
             <span>
+                <span className={cn('mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle', tagDotClass(tag.color))} aria-hidden />
                 <span>{tag.name}</span> <span className="text-neutral-400">· {t('usage', { count: tag.usage })}</span>
             </span>
             <DropdownMenu>
@@ -204,6 +207,8 @@ function EditDialog({
     const { t } = useTranslation('tags');
     const initialName = editing.kind === 'rename-project' ? editing.project.name : editing.kind === 'rename-tag' ? editing.tag.name : '';
     const [name, setName] = useState(initialName);
+    // A new tag left on null gets the least-used colour from the server.
+    const [color, setColor] = useState<TagColor | null>(editing.kind === 'rename-tag' ? editing.tag.color : null);
     const [into, setInto] = useState('');
     const [errors, setErrors] = useState<Record<string, string[]>>({});
 
@@ -215,9 +220,9 @@ function EditDialog({
                 case 'rename-project':
                     return api.patch(`/api/projects/${editing.project.id}`, { name });
                 case 'new-tag':
-                    return api.post('/api/tags', { name, project_id: editing.projectId });
+                    return api.post('/api/tags', { name, project_id: editing.projectId, ...(color ? { color } : {}) });
                 case 'rename-tag':
-                    return api.patch(`/api/tags/${editing.tag.id}`, { name, project_id: editing.projectId });
+                    return api.patch(`/api/tags/${editing.tag.id}`, { name, project_id: editing.projectId, ...(color ? { color } : {}) });
                 case 'merge-tag':
                     return api.post(`/api/tags/${editing.tag.id}/merge`, { into: Number(into) });
             }
@@ -281,6 +286,29 @@ function EditDialog({
                             <Input id="tag-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
                             <InputError message={errors.name?.[0]} />
                         </div>
+                    )}
+                    {(editing.kind === 'new-tag' || editing.kind === 'rename-tag') && (
+                        <fieldset className="grid gap-2">
+                            <legend className="mb-2 text-sm font-medium">{t('color')}</legend>
+                            <div className="flex flex-wrap gap-2">
+                                {TAG_COLORS.map((option) => (
+                                    <button
+                                        key={option}
+                                        type="button"
+                                        aria-label={t(`color_${option}`)}
+                                        aria-pressed={color === option}
+                                        onClick={() => setColor(option)}
+                                        className={cn(
+                                            'h-7 w-7 rounded-full ring-offset-2 ring-offset-white transition dark:ring-offset-neutral-950',
+                                            tagDotClass(option),
+                                            color === option ? 'ring-2 ring-neutral-900 dark:ring-neutral-100' : 'hover:scale-110',
+                                        )}
+                                    />
+                                ))}
+                            </div>
+                            {color === null && <p className="text-muted-foreground text-xs">{t('color_auto')}</p>}
+                            <InputError message={errors.color?.[0]} />
+                        </fieldset>
                     )}
                     <div className="flex justify-end gap-3">
                         <Button type="button" variant="outline" onClick={onClose}>

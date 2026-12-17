@@ -41,6 +41,7 @@ trait HasTags
         return $this->tags->map(fn (Tag $tag) => [
             'id' => $tag->id,
             'name' => $tag->name,
+            'color' => $tag->color->value,
             'projectId' => $tag->project_id,
             'projectName' => $tag->project?->name,
         ])->values()->all();

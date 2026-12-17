@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\TagColor;
 use App\Models\Corporation;
 use App\Models\Tag;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,6 +21,7 @@ class TagFactory extends Factory
             'corporation_id' => Corporation::factory(),
             'project_id' => null,
             'name' => ucfirst(fake()->unique()->word()),
+            'color' => fake()->randomElement(TagColor::cases()),
         ];
     }
 }

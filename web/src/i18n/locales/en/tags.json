@@ -43,5 +43,19 @@
     "delete_project_title": "Delete {{name}}?",
     "delete_project_description": "The project and all its tags are deleted and taken off every customer and case. To keep them as history, archive it instead.",
     "delete_tag_title": "Delete {{name}}?",
-    "delete_tag_description": "The tag is taken off every customer and case that carries it."
+    "delete_tag_description": "The tag is taken off every customer and case that carries it.",
+    "color": "Colour",
+    "color_auto": "Left unpicked, it gets the colour fewest tags have.",
+    "color_red": "Red",
+    "color_orange": "Orange",
+    "color_amber": "Amber",
+    "color_lime": "Lime",
+    "color_green": "Green",
+    "color_teal": "Teal",
+    "color_cyan": "Cyan",
+    "color_blue": "Blue",
+    "color_indigo": "Indigo",
+    "color_violet": "Violet",
+    "color_pink": "Pink",
+    "color_slate": "Slate"
 }

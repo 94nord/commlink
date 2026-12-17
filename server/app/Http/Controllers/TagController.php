@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TagColor;
 use App\Models\Project;
 use App\Models\Tag;
 use App\Support\EventRecorder;
@@ -39,7 +40,7 @@ class TagController extends Controller
             ->pluck('uses', 'tag_id');
 
         $tags = $corporation->tags()->orderBy('name')->get();
-        $present = fn (Tag $tag) => ['id' => $tag->id, 'name' => $tag->name, 'usage' => (int) ($usage[$tag->id] ?? 0)];
+        $present = fn (Tag $tag) => ['id' => $tag->id, 'name' => $tag->name, 'color' => $tag->color->value, 'usage' => (int) ($usage[$tag->id] ?? 0)];
 
         $projects = $corporation->projects()->orderBy('name')->get()->map(fn (Project $project) => [
             'id' => $project->id,
@@ -60,13 +61,19 @@ class TagController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('corporation_id', $corporation->id)],
+            // Picked by the server when left out: the least-used colour.
+            'color' => ['nullable', Rule::enum(TagColor::class)],
         ]);
 
         $projectId = $validated['project_id'] ?? null;
         $this->ensureNameFree($corporation->id, $projectId, $validated['name']);
 
         $tag = DB::transaction(function () use ($corporation, $projectId, $validated) {
-            $tag = $corporation->tags()->create(['project_id' => $projectId, 'name' => trim($validated['name'])]);
+            $tag = $corporation->tags()->create([
+                'project_id' => $projectId,
+                'name' => trim($validated['name']),
+                'color' => $validated['color'] ?? TagColor::nextFor($corporation),
+            ]);
             EventRecorder::record($corporation, 'tag.created', subject: $tag);
 
             return $tag;
@@ -76,7 +83,7 @@ class TagController extends Controller
     }
 
     /**
-     * Rename, or move to another projekt (or out of one).
+     * Rename, recolour, or move to another projekt (or out of one).
      */
     public function update(Request $request, int $tag): JsonResponse
     {
@@ -85,13 +92,14 @@ class TagController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('corporation_id', $corporation->id)],
+            'color' => ['sometimes', Rule::enum(TagColor::class)],
         ]);
 
         $projectId = array_key_exists('project_id', $validated) ? $validated['project_id'] : $tag->project_id;
         $this->ensureNameFree($corporation->id, $projectId, $validated['name'], $tag->id);
 
         DB::transaction(function () use ($tag, $projectId, $validated) {
-            $tag->update(['name' => trim($validated['name']), 'project_id' => $projectId]);
+            $tag->update(['name' => trim($validated['name']), 'project_id' => $projectId, 'color' => $validated['color'] ?? $tag->color]);
             EventRecorder::record($tag->corporation, 'tag.renamed', subject: $tag);
         });
 
@@ -239,6 +247,7 @@ class TagController extends Controller
         return [
             'id' => $tag->id,
             'name' => $tag->name,
+            'color' => $tag->color->value,
             'projectId' => $tag->project_id,
             'projectName' => $tag->project?->name,
         ];

@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/api/client';
+import { tagDotClass } from '@/components/tags/colors';
 import { tagLabel, usableTags, useTagPool, type TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -95,11 +96,14 @@ export default function TagPicker({ onPick, exclude = [], allowCreate = true, la
                                 type="button"
                                 role="option"
                                 aria-selected={false}
-                                className="w-full rounded px-2 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 onClick={() => pick(tag)}
                             >
-                                {tag.projectName && <span className="text-neutral-400">{tag.projectName} / </span>}
-                                {tag.name}
+                                <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', tagDotClass(tag.color))} aria-hidden />
+                                <span className="min-w-0 truncate">
+                                    {tag.projectName && <span className="text-neutral-400">{tag.projectName} / </span>}
+                                    {tag.name}
+                                </span>
                             </button>
                         </li>
                     ))}

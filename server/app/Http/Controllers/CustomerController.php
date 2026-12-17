@@ -133,7 +133,7 @@ class CustomerController extends Controller
 
         // Their sager stay, so a message that pointed at one still does,
         // but closed and emptied: a title or an address is as personal as
-        // the customer's own (docs/cases-plan.md, open question 2).
+        // the customer's own (docs/cases-plan.md, decided question 2).
         $customer->caseFiles()->update([
             'title' => 'Erased case',
             'reference' => null,

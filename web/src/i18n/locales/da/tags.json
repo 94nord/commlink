@@ -43,5 +43,19 @@
     "delete_project_title": "Slet {{name}}?",
     "delete_project_description": "Projektet og alle dets tags slettes og fjernes fra alle kunder og sager. Vil du beholde dem som historik, så arkivér det i stedet.",
     "delete_tag_title": "Slet {{name}}?",
-    "delete_tag_description": "Tagget fjernes fra alle kunder og sager, der har det."
+    "delete_tag_description": "Tagget fjernes fra alle kunder og sager, der har det.",
+    "color": "Farve",
+    "color_auto": "Vælger du ingen, får den farven, færrest tags har.",
+    "color_red": "Rød",
+    "color_orange": "Orange",
+    "color_amber": "Rav",
+    "color_lime": "Lime",
+    "color_green": "Grøn",
+    "color_teal": "Blågrøn",
+    "color_cyan": "Cyan",
+    "color_blue": "Blå",
+    "color_indigo": "Indigo",
+    "color_violet": "Violet",
+    "color_pink": "Pink",
+    "color_slate": "Skifergrå"
 }

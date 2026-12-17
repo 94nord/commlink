@@ -1,10 +1,12 @@
 import { api } from '@/api/client';
+import type { TagColor } from '@/components/tags/colors';
 import { useQuery } from '@tanstack/react-query';
 
 /** A tag as it sits on a record (server: HasTags::presentTags). */
 export interface TagRef {
     id: number;
     name: string;
+    color: TagColor;
     projectId: number | null;
     projectName: string | null;
 }
@@ -12,6 +14,7 @@ export interface TagRef {
 export interface PoolTag {
     id: number;
     name: string;
+    color: TagColor;
     usage: number;
 }
 
@@ -47,8 +50,10 @@ export function usableTags(pool: TagPool | undefined): TagRef[] {
     return [
         ...pool.projects
             .filter((project) => project.archivedAt === null)
-            .flatMap((project) => project.tags.map((tag) => ({ id: tag.id, name: tag.name, projectId: project.id, projectName: project.name }))),
-        ...pool.tags.map((tag) => ({ id: tag.id, name: tag.name, projectId: null, projectName: null })),
+            .flatMap((project) =>
+                project.tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color, projectId: project.id, projectName: project.name })),
+            ),
+        ...pool.tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color, projectId: null, projectName: null })),
     ];
 }
 

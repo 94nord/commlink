@@ -9,9 +9,9 @@ function allTags(pool: TagPool | undefined): TagRef[] {
     if (!pool) return [];
     return [
         ...pool.projects.flatMap((project) =>
-            project.tags.map((tag) => ({ id: tag.id, name: tag.name, projectId: project.id, projectName: project.name })),
+            project.tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color, projectId: project.id, projectName: project.name })),
         ),
-        ...pool.tags.map((tag) => ({ id: tag.id, name: tag.name, projectId: null, projectName: null })),
+        ...pool.tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color, projectId: null, projectName: null })),
     ];
 }
 

@@ -405,19 +405,25 @@ How it turned out:
 - Invitationer as a layer on a sag.
 - A sag as the field staff's entry point in `app/`.
 
-## Open questions
+## Decided questions
 
-1. **Which slices must ship before launch?** `docs/product.md` names this
-   plan but not the cut. A guess: 1, 2 and 5 cover "sager" and "send to a
-   group"; 3, 4 and 6 make the inbox use them.
-2. **Customer erasure and sager.** Scrub title and address, delete the sag,
-   or keep it? Titles often contain an address.
-3. **A reply that inherits a closed sag** — just link it, or also reopen the
-   sag?
-4. **One template renderer or two.** Invitations has placeholder rendering
-   inside its module; extracting it lets udsendelser share it, but touches
-   shelved code.
-5. **Is the case number unique per firm?** Free text for now; Ordrestyring
-   may make it an identifier later.
-6. **Sager and tags as modules** (`corporation_modules`) or core for every
-   firm? This plan assumes core.
+These were open while the plan was written; all were settled while the
+slices were built (2026-12-17).
+
+1. **Which slices ship before launch?** All six are built, so the cut no
+   longer decides what exists — only what is switched on and shown to the
+   first customer, which `docs/product.md` settles at launch.
+2. **Customer erasure and sager.** The sager are **kept, closed and
+   scrubbed**: title becomes "Erased case", case number and address are
+   cleared, and their tags are taken off — so a message that pointed at a
+   sag still does, but nothing personal survives on it
+   (`CustomerController::destroy`).
+3. **A reply that inherits a closed sag** is **linked, not reopened**.
+   Reopening stays a decision a person makes.
+4. **One template renderer or two.** **Two**: udsendelser have their own
+   small `App\Broadcasts\BroadcastRenderer` (now with `{name|fallback}`),
+   and the shelved invitations code is untouched.
+5. **Is the case number unique per firm?** **No** — free text, not unique,
+   until Ordrestyring makes it an identifier.
+6. **Sager and tags as modules or core?** **Core**, for every firm; no
+   `corporation_modules` entry.

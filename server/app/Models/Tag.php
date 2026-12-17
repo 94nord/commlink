@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TagColor;
 use Database\Factories\TagFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -41,7 +42,15 @@ class Tag extends Model
         'corporation_id',
         'project_id',
         'name',
+        'color',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'color' => TagColor::class,
+        ];
+    }
 
     public function corporation(): BelongsTo
     {
