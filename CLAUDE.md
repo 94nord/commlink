@@ -154,7 +154,9 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   2026-12-17). Everywhere tags are shown and changed it is one component,
   `web/src/components/tags/tag-list.tsx` (`TagsField` binds it to a
   record, `TagFilter` to the URL).
-  The inbox tag filter matches the person's tags or a sag a message is about; filtering by several tags means all of them. A tag's colour
+  The inbox has no tag filter button for now (conversations carry no
+  tags); `tag` in the URL or a saved view still matches the person's tags
+  or a sag a message is about; filtering by several tags means all of them. A tag's colour
   is never stored or picked: its name prefers one of nine distinct colours
   (`TagColor::forName`), and `App\Tags\TagPalette` moves a newer tag on to
   the next free colour when an older one in the firm has it. The web

@@ -1,7 +1,6 @@
 import { api, ApiError } from '@/api/client';
 import ConfirmDialog from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
-import TagFilter from '@/components/tags/tag-filter';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -16,7 +15,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
  * Above the inbox list: search (on the server — name, any address, case
- * number, message text), tags, channel and sag. A combination can be saved
+ * number, message text); tags, channel and sag are left to the URL and
+ * saved views for now. A combination can be saved
  * as a visning for the whole firm; an open visning can be renamed, moved,
  * updated to what is on screen, or deleted (docs/cases-plan.md, slice 6).
  */
@@ -97,10 +97,9 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                 placeholder={t('search_placeholder')}
                 aria-label={t('search_placeholder')}
             />
-            {/* Top-aligned: picked tags wrap under the filter button, and the
-                buttons on the right stay level with it. */}
+            {/* No tag filter here for now: conversations carry no tags.
+                The server still reads `tag` from the URL and saved views. */}
             <div className="flex flex-wrap items-start gap-1.5">
-                <TagFilter triggerClassName="h-10 px-3 text-sm" className="min-w-0 flex-1" />
                 <div className="ml-auto flex items-center gap-1">
                     {view === null && hasFilters(filters) && (
                         <Button size="sm" variant="outline" className="h-10" onClick={() => setNaming('new')}>
