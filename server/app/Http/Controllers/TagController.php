@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\TagColor;
 use App\Models\Project;
 use App\Models\Tag;
 use App\Support\EventRecorder;
@@ -61,8 +60,6 @@ class TagController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('corporation_id', $corporation->id)],
-            // Picked by the server when left out: the least-used colour.
-            'color' => ['nullable', Rule::enum(TagColor::class)],
         ]);
 
         $projectId = $validated['project_id'] ?? null;
@@ -72,7 +69,6 @@ class TagController extends Controller
             $tag = $corporation->tags()->create([
                 'project_id' => $projectId,
                 'name' => trim($validated['name']),
-                'color' => $validated['color'] ?? TagColor::nextFor($corporation),
             ]);
             EventRecorder::record($corporation, 'tag.created', subject: $tag);
 
@@ -83,7 +79,7 @@ class TagController extends Controller
     }
 
     /**
-     * Rename, recolour, or move to another projekt (or out of one).
+     * Rename, or move to another projekt (or out of one).
      */
     public function update(Request $request, int $tag): JsonResponse
     {
@@ -92,14 +88,13 @@ class TagController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('corporation_id', $corporation->id)],
-            'color' => ['sometimes', Rule::enum(TagColor::class)],
         ]);
 
         $projectId = array_key_exists('project_id', $validated) ? $validated['project_id'] : $tag->project_id;
         $this->ensureNameFree($corporation->id, $projectId, $validated['name'], $tag->id);
 
         DB::transaction(function () use ($tag, $projectId, $validated) {
-            $tag->update(['name' => trim($validated['name']), 'project_id' => $projectId, 'color' => $validated['color'] ?? $tag->color]);
+            $tag->update(['name' => trim($validated['name']), 'project_id' => $projectId]);
             EventRecorder::record($tag->corporation, 'tag.renamed', subject: $tag);
         });
 

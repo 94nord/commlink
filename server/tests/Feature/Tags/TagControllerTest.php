@@ -50,29 +50,42 @@ class TagControllerTest extends TestCase
         $this->assertSame(2, Event::where('type', 'tag.created')->count());
     }
 
-    public function test_each_new_tag_gets_the_least_used_colour_and_it_can_be_changed()
+    public function test_a_tags_colour_follows_its_name_and_stays_apart_from_the_firms_others()
     {
         $user = User::factory()->create();
-        Tag::factory()->for($user->corporation)->create(['color' => TagColor::Red]);
 
-        // Red is taken, so the next in the palette.
-        $id = $this->actingAs($user)->postJson('/api/tags', ['name' => 'Akut'])
-            ->assertCreated()
-            ->assertJsonPath('tag.color', 'orange')
-            ->json('tag.id');
-        $this->actingAs($user)->postJson('/api/tags', ['name' => 'Erhverv', 'color' => 'teal'])
-            ->assertJsonPath('tag.color', 'teal');
+        // Same name, same colour, whatever the case or spacing.
+        $this->assertSame(TagColor::forName('Akut'), TagColor::forName(' AKUT '));
 
-        $this->actingAs($user)->patchJson("/api/tags/{$id}", ['name' => 'Akut', 'color' => 'violet'])
-            ->assertOk()
-            ->assertJsonPath('tag.color', 'violet');
-        $this->actingAs($user)->patchJson("/api/tags/{$id}", ['name' => 'Akut', 'color' => 'gold'])
-            ->assertJsonValidationErrors('color');
+        // Two names that prefer the same colour: the newer moves on.
+        [$first, $second] = $this->namesSharingAColour();
+        $older = $this->actingAs($user)->postJson('/api/tags', ['name' => $first])->json('tag.color');
+        $newer = $this->actingAs($user)->postJson('/api/tags', ['name' => $second])->json('tag.color');
 
-        // On a record, too.
-        $customer = Customer::factory()->for($user->corporation)->create();
-        $customer->tags()->attach($id);
-        $this->assertSame('violet', $customer->fresh()->presentTags()[0]['color']);
+        $this->assertSame(TagColor::forName($first)->value, $older);
+        $this->assertNotSame($older, $newer);
+
+        // As many tags as colours: every one different.
+        for ($i = 0; count(Tag::where('corporation_id', $user->corporation_id)->get()) < count(TagColor::cases()); $i++) {
+            Tag::factory()->for($user->corporation)->create(['name' => "Tag {$i}"]);
+        }
+        $colours = collect($this->actingAs($user)->getJson('/api/tags')->json('tags'))->pluck('color');
+        $this->assertCount(count(TagColor::cases()), $colours->unique());
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function namesSharingAColour(): array
+    {
+        $seen = [];
+        for ($i = 0; ; $i++) {
+            $colour = TagColor::forName("Navn {$i}")->value;
+            if (isset($seen[$colour])) {
+                return [$seen[$colour], "Navn {$i}"];
+            }
+            $seen[$colour] = "Navn {$i}";
+        }
     }
 
     public function test_a_name_is_unique_within_its_projekt_and_among_standalone_tags_ignoring_case()

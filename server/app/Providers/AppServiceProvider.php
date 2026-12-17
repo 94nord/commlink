@@ -20,6 +20,7 @@ use App\Invitations\Actions\InvitationActionRegistry;
 use App\Models\InvitationRecipient;
 use App\Models\UploadLink;
 use App\Support\FrontendUrl;
+use App\Tags\TagPalette;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -34,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Per request (and per queued job): a tag's colour depends on the
+        // firm's other tags, worked out once and dropped afterwards.
+        $this->app->scoped(TagPalette::class);
+
         // How texts actually leave the building — swappable like a mail
         // driver so dev and test need no provider account.
         $this->app->singleton(SmsTransport::class, function (): SmsTransport {

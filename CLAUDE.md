@@ -150,9 +150,11 @@ sync into our own copy (customer→case→message, adapter pattern), read via
 - **Tags** are one shared pool per firm (`/tags`). A tag stands alone or
   belongs to a **projekt**; archiving a projekt hides its tags from
   pickers. They attach to customers and sager through polymorphic
-  `taggables`; filtering by several tags means all of them. Every tag has
-  a colour from `App\Enums\TagColor` (a new one gets the least-used
-  colour; the web palette lives in `web/src/components/tags/colors.ts`).
+  `taggables`; filtering by several tags means all of them. A tag's colour
+  is never stored or picked: its name prefers one of nine distinct colours
+  (`TagColor::forName`), and `App\Tags\TagPalette` moves a newer tag on to
+  the next free colour when an older one in the firm has it. The web
+  palette lives in `web/src/components/tags/colors.ts`.
 - **A message can be about a sag** (`messages.case_file_id`), chosen when
   sending. An email reply inherits it through threading (adapters with
   `threadsByKey`); SMS never guesses. A reply on a closed sag links to it

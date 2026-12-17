@@ -2,41 +2,43 @@
 
 namespace App\Enums;
 
-use App\Models\Corporation;
-
 /**
  * The palette a tag's colour comes from — names, not hex, so the web app
- * decides how each looks in light and dark. Every tag has one, so tags can
- * be told apart at a glance in a list or a filter.
+ * decides how each looks in light and dark.
+ *
+ * A tag's colour is not stored or chosen: it follows from its name by one
+ * rule (`forName`), so the same name is always the same colour, on every
+ * screen and for every firm, and different names spread over the palette.
+ * Nine clearly different colours, never two shades of one, so a colour is
+ * something to tell tags apart by.
  */
 enum TagColor: string
 {
     case Red = 'red';
     case Orange = 'orange';
-    case Amber = 'amber';
-    case Lime = 'lime';
+    case Yellow = 'yellow';
     case Green = 'green';
-    case Teal = 'teal';
     case Cyan = 'cyan';
     case Blue = 'blue';
-    case Indigo = 'indigo';
-    case Violet = 'violet';
+    case Purple = 'purple';
     case Pink = 'pink';
-    case Slate = 'slate';
+    case Gray = 'gray';
 
     /**
-     * The colour fewest of the firm's tags have, in palette order on a tie,
-     * so new tags spread over the palette before any colour repeats.
+     * The rule: FNV-1a over the name, trimmed and lower-cased, modulo the
+     * palette. "Akut", "akut " and "AKUT" are one colour.
      */
-    public static function nextFor(Corporation $corporation): self
+    public static function forName(string $name): self
     {
-        $used = $corporation->tags()->toBase()
-            ->selectRaw('color, count(*) as uses')
-            ->groupBy('color')
-            ->pluck('uses', 'color');
+        $hash = 0x811C9DC5;
 
-        return collect(self::cases())
-            ->sortBy(fn (self $color, int $index) => [(int) ($used[$color->value] ?? 0), $index])
-            ->first();
+        foreach (str_split(mb_strtolower(trim($name))) as $byte) {
+            $hash ^= ord($byte);
+            $hash = ($hash * 0x01000193) & 0xFFFFFFFF;
+        }
+
+        $cases = self::cases();
+
+        return $cases[$hash % count($cases)];
     }
 }

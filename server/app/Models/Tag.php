@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Enums\TagColor;
+use App\Tags\TagPalette;
 use Database\Factories\TagFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,14 +44,15 @@ class Tag extends Model
         'corporation_id',
         'project_id',
         'name',
-        'color',
     ];
 
-    protected function casts(): array
+    /**
+     * Follows from the name by a rule — never stored, never picked — kept
+     * apart from the firm's other tags' (App\Tags\TagPalette).
+     */
+    protected function color(): Attribute
     {
-        return [
-            'color' => TagColor::class,
-        ];
+        return Attribute::get(fn (): TagColor => app(TagPalette::class)->colorFor($this));
     }
 
     public function corporation(): BelongsTo
