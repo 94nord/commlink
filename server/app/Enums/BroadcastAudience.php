@@ -3,12 +3,14 @@
 namespace App\Enums;
 
 /**
- * Who an udsendelse goes to (docs/cases-plan.md, decision 17): one message
- * per customer carrying the tag, or one per sag carrying it — so a customer
- * with two such sager gets two, each linked to its sag.
+ * What an udsendelse's rows turned out to be — said in lists, never asked
+ * for: a recipient is always a person, optionally about one of their sager
+ * (one message per sag, so a customer with two picked sager gets two).
+ * Kept in step with the rows by Broadcast::syncAudience().
  */
 enum BroadcastAudience: string
 {
     case Customers = 'customers';
     case CaseFiles = 'case_files';
+    case Mixed = 'mixed';
 }

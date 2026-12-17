@@ -88,7 +88,7 @@ class SendBroadcastToRecipient implements ShouldQueue
             throw ValidationException::withMessages(['recipient' => __('broadcasts.recipient_has_no_email')]);
         }
 
-        $email = $renderer->render($broadcast->audience, $broadcast->subject, (string) $broadcast->body_html, $recipient);
+        $email = $renderer->render($broadcast->subject, (string) $broadcast->body_html, $recipient);
         $html = $sanitizer->sanitize($email['html']);
         $footer = $broadcast->corporation->email_footer_html;
         $footer = $footer === null || trim($footer) === '' ? null : $sanitizer->sanitize($footer);

@@ -4,15 +4,17 @@ import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
-import type { BroadcastDetail, BroadcastRecipientRow } from '@/pages/broadcasts/types';
+import RecipientPicker, { emptyPicks, pickCount, picksBody } from '@/pages/broadcasts/recipient-picker';
+import type { Audience, BroadcastDetail, BroadcastRecipientRow, Picks } from '@/pages/broadcasts/types';
 import { caseLabel } from '@/pages/cases/types';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import { formatTimestamp } from '@/pages/inbox/shared';
 import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -171,14 +173,22 @@ function Draft({ broadcast, onChange, onGone }: { broadcast: BroadcastDetail; on
                             subject={{ value: subject, placeholder: t('field_subject_placeholder'), label: t('field_subject'), onChange: setSubject }}
                         />
                     </div>
+                    {broadcast.withoutCase > 0 && broadcast.withoutCase < broadcast.recipients.length && (
+                        <p className="text-muted-foreground text-xs">
+                            {t('fallback_help', { count: broadcast.withoutCase, example: '{sag|jeres opgave}' })}
+                        </p>
+                    )}
                     <p className="text-muted-foreground text-xs">{t('field_message_help')}</p>
                     <InputError message={errors.subject ?? errors.body_html} />
                 </div>
 
                 <section aria-labelledby="recipients-heading" className="space-y-2">
-                    <h2 id="recipients-heading" className="text-sm font-semibold">
-                        {t('recipients_heading', { count: sendable })}
-                    </h2>
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 id="recipients-heading" className="text-sm font-semibold">
+                            {t('recipients_heading', { count: sendable })}
+                        </h2>
+                        <AddRecipients broadcast={broadcast} onAdded={(next) => onChange({ ...next, subject, bodyHtml })} />
+                    </div>
                     {broadcast.doubled.customers > 0 && (
                         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                             {t('doubled_warning', { count: broadcast.doubled.customers, max: broadcast.doubled.max })}
@@ -227,6 +237,69 @@ function Draft({ broadcast, onChange, onGone }: { broadcast: BroadcastDetail; on
                 onConfirm={() => discard.mutate()}
                 processing={discard.isPending}
             />
+        </>
+    );
+}
+
+/**
+ * More people on a draft, from the same picker the draft was made with;
+ * whoever is already on it shows ticked and fixed.
+ */
+function AddRecipients({ broadcast, onAdded }: { broadcast: BroadcastDetail; onAdded: (next: BroadcastDetail) => void }) {
+    const { t } = useTranslation('broadcasts');
+    const [open, setOpen] = useState(false);
+    const [tab, setTab] = useState<Audience>('customers');
+    const [picks, setPicks] = useState<Picks>(emptyPicks);
+    const [error, setError] = useState<string>();
+    const count = pickCount(picks);
+
+    const onList: Picks = {
+        customers: new Set(broadcast.recipients.filter((row) => row.caseFile === null).map((row) => row.customer.id)),
+        caseFiles: new Set(broadcast.recipients.flatMap((row) => (row.caseFile ? [row.caseFile.id] : []))),
+    };
+
+    const add = useMutation({
+        mutationFn: () => api.post<{ broadcast: BroadcastDetail }>(`/api/broadcasts/${broadcast.id}/recipients`, picksBody(picks)),
+        onSuccess: ({ broadcast: next }) => {
+            onAdded(next);
+            setPicks(emptyPicks());
+            setOpen(false);
+        },
+        onError: (err) => {
+            if (err instanceof ApiError) setError(err.fieldError('ids') ?? err.message);
+            else throw err;
+        },
+    });
+
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                <Plus className="h-4 w-4" />
+                {t('add_recipients')}
+            </Button>
+            <Sheet open={open} onOpenChange={setOpen}>
+                <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+                    <SheetHeader className="border-b px-6 py-4 text-left">
+                        <SheetTitle className="text-base">{t('add_recipients')}</SheetTitle>
+                        <SheetDescription className="sr-only">{t('add_recipients_description')}</SheetDescription>
+                    </SheetHeader>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+                        <RecipientPicker tab={tab} onTabChange={setTab} picks={picks} onPicksChange={setPicks} onList={onList} />
+                    </div>
+                    <div className="space-y-2 border-t px-6 py-3">
+                        <InputError message={error} />
+                        <Button
+                            disabled={count === 0 || add.isPending}
+                            onClick={() => {
+                                setError(undefined);
+                                add.mutate();
+                            }}
+                        >
+                            {t('add_count', { count })}
+                        </Button>
+                    </div>
+                </SheetContent>
+            </Sheet>
         </>
     );
 }

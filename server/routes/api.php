@@ -188,6 +188,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('broadcasts/{broadcast}', [BroadcastController::class, 'update'])->whereNumber('broadcast')->name('broadcasts.update');
     Route::delete('broadcasts/{broadcast}', [BroadcastController::class, 'destroy'])->whereNumber('broadcast')->name('broadcasts.destroy');
     Route::post('broadcasts/{broadcast}/send', [BroadcastController::class, 'send'])->whereNumber('broadcast')->name('broadcasts.send');
+    Route::post('broadcasts/{broadcast}/recipients', [BroadcastController::class, 'addRecipients'])->whereNumber('broadcast')->name('broadcasts.recipients.store');
     Route::delete('broadcasts/{broadcast}/recipients/{recipient}', [BroadcastController::class, 'removeRecipient'])
         ->whereNumber(['broadcast', 'recipient'])
         ->name('broadcasts.recipients.destroy');

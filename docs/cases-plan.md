@@ -343,12 +343,17 @@ How it turned out:
   exactly one tag shows "Send til gruppe".
 - Events also include `broadcast.created` and `broadcast.deleted` for drafts.
 - **Changed after slice 6: recipients are picked, not read off a tag.**
-  `/inbox/broadcasts/new` lists customers or open sager (one side per
-  udsendelse, so placeholders always mean something), filtered by tags and
-  search, with checkboxes; picks survive filter changes.
-  `POST /api/broadcasts` takes `audience` + `ids`; `tag_id`/`tag_name` stay
-  only on older broadcasts. The "other side has matches" hint went with the
-  tag. "Send til gruppe" opens the picker with the list's tags.
+  `/inbox/broadcasts/new` has two lists, customers and open sager, each
+  filtered by tags and search, ticking into one set: a recipient is always
+  a person, and a sag picked is that person about that sag. Lists mix
+  freely; `POST /api/broadcasts` takes `customer_ids` + `case_file_ids`,
+  and `POST …/{id}/recipients` adds more to a draft (anyone already on it
+  is skipped). `audience` is now derived from the rows (`customers`,
+  `case_files` or `mixed`) and only labels lists. Placeholders take a
+  fallback, `{sag|jeres opgave}`, used where the value is empty; sending
+  refuses `{sag}`, `{sagsnr}` or `{adresse}` without one while any row is
+  about no sag. `tag_id`/`tag_name` stay only on older broadcasts; the
+  "other side has matches" hint went with the tag.
 
 ### Slice 6 — Filters, search and visninger ✅ BUILT
 

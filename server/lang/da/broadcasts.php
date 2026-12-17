@@ -10,4 +10,6 @@ return [
     'recipient_has_no_email' => 'Modtageren har ingen emailadresse.',
     'send_failed' => 'Emailen kunne ikke sendes.',
     'recipients_unknown' => 'Nogle af de valgte modtagere er ikke kunder eller åbne sager i firmaet.',
+    'needs_fallback' => 'Ikke alle modtagere er om en sag, så giv :placeholders en reservetekst til dem, fx :example.',
+    'nobody_picked' => 'Vælg mindst én kunde eller sag.',
 ];

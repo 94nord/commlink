@@ -107,22 +107,36 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await page.getByRole('button', { name: 'Remove Broadcast Bo' }).click();
     await expect(page.getByRole('heading', { name: '1 recipient' })).toBeVisible();
 
+    // A sag added to the same list: customers and sager mix.
+    await page.getByRole('button', { name: 'Add recipients' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add recipients' });
+    await picker.getByRole('tab', { name: 'Cases' }).click();
+    await picker.getByRole('checkbox', { name: 'Pick 2001 · Leaking roof' }).click();
+    await picker.getByRole('button', { name: 'Add 1' }).click();
+    await expect(page.getByRole('heading', { name: '2 recipients' })).toBeVisible();
+
+    // {sag} without a fallback would leave Anna, who is about no sag, a gap.
     await page.getByLabel('Subject').fill('Spring service');
-    await page.getByRole('textbox', { name: 'Message' }).fill('Hello {navn}, time for a service.');
-    await page.getByRole('button', { name: 'Send to 1' }).click();
+    await page.getByRole('textbox', { name: 'Message' }).fill('Hello {navn}, about {sag}.');
+    await page.getByRole('button', { name: 'Send to 2' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText(/so give \{sag\} a fallback/)).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'Message' }).fill('Hello {navn}, about {sag|your home}.');
+    await page.getByRole('button', { name: 'Send to 2' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
 
     await expect(page.getByRole('heading', { name: 'Spring service', level: 1 })).toBeVisible();
-    await expect(page.getByText('Sent', { exact: true })).toBeVisible();
+    await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
 
     // Into Anna's conversation: the email, marked as part of the broadcast.
     await page.getByRole('link', { name: /Broadcast Anna/ }).click();
     await page.waitForURL(/\/inbox\/\d+/);
     await expect(conversation(page).getByRole('link', { name: 'Broadcast: Spring service' })).toBeVisible();
-    await expect(conversation(page).getByText('Hello Broadcast Anna, time for a service.')).toBeVisible();
+    await expect(conversation(page).getByText('Hello Broadcast Anna, about your home.')).toBeVisible();
 
     // Listed with its count under Broadcasts in the sidebar.
     await page.getByRole('list', { name: 'Inbox views' }).getByRole('link', { name: 'Broadcasts' }).click();
     await expect(page.getByRole('link', { name: /Spring service/ })).toBeVisible();
-    await expect(page.getByText('1 sent')).toBeVisible();
+    await expect(page.getByText('2 sent')).toBeVisible();
 });

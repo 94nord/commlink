@@ -79,7 +79,7 @@ class BroadcastTest extends TestCase
         $bo = $this->customer('Bo', null, tagged: false);
         $this->customer('Carl', 'carl@example.com', tagged: false);
 
-        $response = $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => [$anna->id, $bo->id]])
+        $response = $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id, $bo->id]])
             ->assertCreated()
             ->assertJsonPath('broadcast.tagName', null)
             ->assertJsonCount(2, 'broadcast.recipients');
@@ -101,7 +101,7 @@ class BroadcastTest extends TestCase
         $roof = $this->caseFile($anna, 'Tag', '101');
         $facade = $this->caseFile($anna, 'Facade', '102');
 
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'case_files', 'ids' => [$roof->id, $facade->id]])
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['case_file_ids' => [$roof->id, $facade->id]])
             ->assertCreated()
             ->assertJsonCount(2, 'broadcast.recipients')
             ->assertJsonPath('broadcast.doubled', ['customers' => 1, 'max' => 2])
@@ -114,17 +114,54 @@ class BroadcastTest extends TestCase
         $closed = $this->caseFile($anna, 'Lukket', '103', closed: true);
         $foreign = Customer::factory()->create();
 
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => [$anna->id, $foreign->id]])
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id, $foreign->id]])
             ->assertJsonValidationErrors('ids');
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'case_files', 'ids' => [$closed->id]])
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['case_file_ids' => [$closed->id]])
             ->assertJsonValidationErrors('ids');
         // A sag's id is not a customer's.
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'case_files', 'ids' => [$anna->id + 1000]])
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['case_file_ids' => [$anna->id + 1000]])
             ->assertJsonValidationErrors('ids');
-        $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => []])
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [], 'case_file_ids' => []])
             ->assertJsonValidationErrors('ids');
 
         $this->assertDatabaseCount('broadcasts', 0);
+    }
+
+    public function test_customers_and_sager_mix_and_a_draft_takes_more_without_doubling_anyone()
+    {
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+        $bo = $this->customer('Bo', 'bo@example.com', tagged: false);
+        $roof = $this->caseFile($bo, 'Tag', '101');
+
+        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id], 'case_file_ids' => [$roof->id]])
+            ->assertCreated()
+            ->assertJsonPath('broadcast.audience', 'mixed')
+            ->assertJsonPath('broadcast.withoutCase', 1)
+            ->assertJsonPath('broadcast.placeholders', ['navn', 'sag', 'sagsnr', 'adresse'])
+            ->json('broadcast.id');
+
+        // Anna and the roof are already on it; Bo himself is new.
+        $this->actingAs($this->user)->postJson("/api/broadcasts/{$id}/recipients", ['customer_ids' => [$anna->id, $bo->id], 'case_file_ids' => [$roof->id]])
+            ->assertOk()
+            ->assertJsonCount(3, 'broadcast.recipients')
+            ->assertJsonPath('broadcast.withoutCase', 2);
+    }
+
+    public function test_a_sag_placeholder_needs_a_fallback_when_someone_is_about_no_sag()
+    {
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+        $bo = $this->customer('Bo', 'bo@example.com', tagged: false);
+        $roof = $this->caseFile($bo, 'Tag', '101');
+        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id], 'case_file_ids' => [$roof->id]])->json('broadcast.id');
+
+        $this->actingAs($this->user)->patchJson("/api/broadcasts/{$id}", ['subject' => 'Om {sag}', 'body_html' => '<p>Hej {navn}</p>']);
+        $this->actingAs($this->user)->postJson("/api/broadcasts/{$id}/send")->assertJsonValidationErrors('body_html');
+        $this->assertCount(0, $this->transport->sent);
+
+        $this->actingAs($this->user)->patchJson("/api/broadcasts/{$id}", ['subject' => 'Om {sag|jeres opgave}']);
+        $this->actingAs($this->user)->postJson("/api/broadcasts/{$id}/send")->assertOk();
+
+        $this->assertEqualsCanonicalizing(['Om jeres opgave', 'Om Tag'], collect($this->transport->sent)->pluck('subject')->all());
     }
 
     public function test_each_sag_gets_its_own_email_on_a_new_thread_quietly_and_linked_to_the_sag()
@@ -242,7 +279,7 @@ class BroadcastTest extends TestCase
         $this->actingAs($other)->getJson("/api/broadcasts/{$id}")->assertNotFound();
         $this->actingAs($other)->postJson("/api/broadcasts/{$id}/send")->assertNotFound();
         $anna = Customer::where('name', 'Anna')->sole();
-        $this->actingAs($other)->postJson('/api/broadcasts', ['audience' => 'customers', 'ids' => [$anna->id]])
+        $this->actingAs($other)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id]])
             ->assertJsonValidationErrors('ids');
     }
 
@@ -253,7 +290,7 @@ class BroadcastTest extends TestCase
             ? $this->corporation->customers()->withAllTags([$this->tag->id])->pluck('id')->all()
             : $this->corporation->caseFiles()->open()->withAllTags([$this->tag->id])->pluck('id')->all();
 
-        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['audience' => $audience, 'ids' => $ids])
+        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', [$audience === 'customers' ? 'customer_ids' : 'case_file_ids' => $ids])
             ->assertCreated()
             ->json('broadcast.id');
 

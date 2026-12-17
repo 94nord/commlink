@@ -51,6 +51,21 @@ class Broadcast extends Model
         return $this->hasMany(BroadcastRecipient::class);
     }
 
+    /**
+     * Name the rows for lists: all about sager, none, or some of each.
+     */
+    public function syncAudience(): void
+    {
+        $withCase = $this->recipients()->whereNotNull('case_file_id')->count();
+        $total = $this->recipients()->count();
+
+        $this->update(['audience' => match (true) {
+            $total > 0 && $withCase === $total => BroadcastAudience::CaseFiles,
+            $withCase === 0 => BroadcastAudience::Customers,
+            default => BroadcastAudience::Mixed,
+        }]);
+    }
+
     public function isSent(): bool
     {
         return $this->sent_at !== null;

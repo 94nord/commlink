@@ -1,11 +1,15 @@
 import type { CaseRef } from '@/pages/inbox/shared';
 
+/** Which list a picker shows. */
 export type Audience = 'customers' | 'case_files';
+
+/** What a broadcast's rows turned out to be (server: Broadcast::syncAudience). */
+export type BroadcastAudience = Audience | 'mixed';
 
 /** An udsendelse in the list (server: BroadcastController::summary). */
 export interface BroadcastSummary {
     id: number;
-    audience: Audience;
+    audience: BroadcastAudience;
     tagId: number | null;
     /** Set only on broadcasts made from a tag, before recipients were picked. */
     tagName: string | null;
@@ -33,7 +37,14 @@ export interface BroadcastDetail extends BroadcastSummary {
     bodyHtml: string | null;
     placeholders: string[];
     recipients: BroadcastRecipientRow[];
-    /** People on more than one row — only possible when sending to sager. */
+    /** People on more than one row — one per picked sag, plus themselves. */
     doubled: { customers: number; max: number };
-    /** Set while this side has nobody but the other does. */
+    /** Rows to be sent to about no sag: who a sag placeholder needs a fallback for. */
+    withoutCase: number;
+}
+
+/** What a picker has ticked, by list. */
+export interface Picks {
+    customers: Set<number>;
+    caseFiles: Set<number>;
 }

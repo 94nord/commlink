@@ -14,11 +14,10 @@ use App\Support\EventRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Udsendelser (docs/cases-plan.md, slice 5): pick customers or sager from a
+ * Udsendelser (docs/cases-plan.md, slice 5): pick customers and sager from a
  * filterable list, look at the frozen list, write the message, send. A draft can be edited, have rows
  * removed, or be thrown away; a sent one is a record.
  */
@@ -53,29 +52,23 @@ class BroadcastController extends Controller
     }
 
     /**
-     * A draft from the customers, or the open sager, picked on the new
-     * broadcast page — one side per udsendelse — with its recipients frozen
-     * now (decision 18).
+     * A draft from the customers and open sager picked on the new broadcast
+     * page, in any mix, with its recipients frozen now (decision 18).
      */
     public function store(Request $request, RecipientResolver $resolver): JsonResponse
     {
         $corporation = $request->user()->corporation;
-        $validated = $request->validate([
-            'audience' => ['required', Rule::enum(BroadcastAudience::class)],
-            'ids' => ['required', 'array', 'min:1', 'max:2000'],
-            'ids.*' => ['integer', 'distinct'],
-        ]);
+        [$customerIds, $caseFileIds] = $this->picks($request);
+        $rows = $resolver->rows($corporation, $customerIds, $caseFileIds);
 
-        $audience = BroadcastAudience::from($validated['audience']);
-        $rows = $resolver->rows($corporation, $audience, array_map('intval', $validated['ids']));
-
-        $broadcast = DB::transaction(function () use ($request, $corporation, $audience, $rows) {
+        $broadcast = DB::transaction(function () use ($request, $corporation, $rows) {
             $broadcast = $corporation->broadcasts()->create([
                 'user_id' => $request->user()->id,
-                'audience' => $audience,
+                'audience' => BroadcastAudience::Customers,
             ]);
 
             $broadcast->recipients()->createMany($rows->all());
+            $broadcast->syncAudience();
 
             EventRecorder::record($corporation, 'broadcast.created', subject: $broadcast, actor: $request->user(), payload: [
                 'recipients' => $rows->count(),
@@ -85,6 +78,46 @@ class BroadcastController extends Controller
         });
 
         return response()->json(['broadcast' => $this->detail($broadcast)], 201);
+    }
+
+    /**
+     * More people on a draft, picked from the same list; anyone already on
+     * it is left as they are.
+     */
+    public function addRecipients(Request $request, int $broadcast, RecipientResolver $resolver): JsonResponse
+    {
+        $broadcast = $this->draft($request, $broadcast);
+        [$customerIds, $caseFileIds] = $this->picks($request);
+        $rows = $resolver->rows($broadcast->corporation, $customerIds, $caseFileIds, $broadcast->recipients()->get());
+
+        DB::transaction(function () use ($broadcast, $rows) {
+            $broadcast->recipients()->createMany($rows->all());
+            $broadcast->syncAudience();
+        });
+
+        return response()->json(['broadcast' => $this->detail($broadcast)]);
+    }
+
+    /**
+     * @return array{0: list<int>, 1: list<int>}
+     */
+    private function picks(Request $request): array
+    {
+        $validated = $request->validate([
+            'customer_ids' => ['array', 'max:2000'],
+            'customer_ids.*' => ['integer', 'distinct'],
+            'case_file_ids' => ['array', 'max:2000'],
+            'case_file_ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $customerIds = array_map('intval', $validated['customer_ids'] ?? []);
+        $caseFileIds = array_map('intval', $validated['case_file_ids'] ?? []);
+
+        if ($customerIds === [] && $caseFileIds === []) {
+            throw ValidationException::withMessages(['ids' => __('broadcasts.nobody_picked')]);
+        }
+
+        return [$customerIds, $caseFileIds];
     }
 
     public function show(Request $request, int $broadcast): JsonResponse
@@ -125,6 +158,7 @@ class BroadcastController extends Controller
     {
         $broadcast = $this->draft($request, $broadcast);
         $broadcast->recipients()->findOrFail($recipient)->delete();
+        $broadcast->syncAudience();
 
         return response()->json(['broadcast' => $this->detail($broadcast)]);
     }
@@ -197,7 +231,7 @@ class BroadcastController extends Controller
 
         return $this->summary($broadcast) + [
             'bodyHtml' => $broadcast->body_html,
-            'placeholders' => $renderer->placeholders($broadcast->audience),
+            'placeholders' => $renderer->placeholders(),
             'recipients' => $recipients->map(fn (BroadcastRecipient $recipient) => [
                 'id' => $recipient->id,
                 'status' => $recipient->status->value,
@@ -217,6 +251,9 @@ class BroadcastController extends Controller
                 'threadId' => $recipient->message?->thread_id,
             ]),
             'doubled' => ['customers' => $doubled->count(), 'max' => $doubled->max() ?? 0],
+            // How many will be sent to about no sag: the people a sag
+            // placeholder needs a fallback for.
+            'withoutCase' => $recipients->where('status', BroadcastRecipientStatus::Pending)->whereNull('case_file_id')->count(),
         ];
     }
 }

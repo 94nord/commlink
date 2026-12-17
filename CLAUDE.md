@@ -156,9 +156,11 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   `threadsByKey`); SMS never guesses. A reply on a closed sag links to it
   without reopening it.
 - **Udsendelser** (`Broadcast`, `BroadcastRecipient`, `App\Broadcasts\*`,
-  `/inbox/broadcasts`): email to customers *or* open sager — one side per
-  udsendelse — picked from a list filtered by tag and search. A draft
-  freezes its recipients;
+  `/inbox/broadcasts`): email to customers and open sager, in any mix,
+  picked from lists filtered by tag and search (a sag picked is its
+  customer, about that sag). A draft freezes its rows and can take more;
+  `{sag|fallback}` covers rows about no sag, and sending refuses a sag
+  placeholder without one when such rows exist;
   sending runs one quiet job per recipient on a new thread, and
   `TrackBroadcastRecipient` records replies and bounces off the spine.
   Placeholders use their own renderer, not the invitations' one.

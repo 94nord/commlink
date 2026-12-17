@@ -83,10 +83,21 @@ class SendBroadcast
 
         // A placeholder nothing can fill would reach every recipient as
         // literal braces.
-        $unknown = $this->renderer->unknown($broadcast->audience, $broadcast->subject.' '.$broadcast->body_html);
+        $text = $broadcast->subject.' '.$broadcast->body_html;
+        $unknown = $this->renderer->unknown($text);
         if ($unknown !== []) {
             $errors['body_html'][] = __('broadcasts.unknown_placeholders', [
                 'placeholders' => implode(', ', array_map(fn ($p) => '{'.$p.'}', $unknown)),
+            ]);
+        }
+
+        // …and one with nothing to fill it from would reach the people who
+        // are about no sag as a gap in the sentence.
+        $needsFallback = $this->renderer->needsFallback($text, $broadcast->recipients);
+        if ($needsFallback !== []) {
+            $errors['body_html'][] = __('broadcasts.needs_fallback', [
+                'placeholders' => implode(', ', array_map(fn ($p) => '{'.$p.'}', $needsFallback)),
+                'example' => '{'.$needsFallback[0].'|…}',
             ]);
         }
 
