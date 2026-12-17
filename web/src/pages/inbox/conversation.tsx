@@ -57,6 +57,13 @@ const ALL_THREADS = 'all';
  * single timeline, with the reply box underneath. Which address a reply
  * actually leaves on is the server's decision, not something shown here.
  */
+
+/**
+ * The composer's small dropdowns (receiver, reply-in, case): as wide as
+ * what they say, so the arrow sits by the text rather than out at the edge.
+ */
+const COMPOSER_SELECT = 'h-8 w-auto max-w-[16rem] min-w-0 gap-1.5 px-2.5';
+
 export default function ConversationPane({ id, initialDisplayName }: { id: number; initialDisplayName: string | null }) {
     const { t } = useTranslation('inbox');
     const queryClient = useQueryClient();
@@ -873,43 +880,49 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                                 <label htmlFor="reply-receiver" className="text-xs text-neutral-600 dark:text-neutral-400">
                                                     {t('receiver_label')}
                                                 </label>
-                                                <select
-                                                    id="reply-receiver"
-                                                    value={String(sendIdentity?.id ?? '')}
+                                                <Select
+                                                    value={sendIdentity ? String(sendIdentity.id) : undefined}
                                                     disabled={addressLocked}
-                                                    onChange={(e) => selectIdentity(Number(e.target.value))}
-                                                    className="border-input bg-background h-8 min-w-0 rounded-md border px-2 text-sm disabled:opacity-60"
+                                                    onValueChange={(value) => selectIdentity(Number(value))}
                                                 >
-                                                    {receivers.map((item) => (
-                                                        <option key={item.id} value={item.id}>
-                                                            {item.value}
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                                    <SelectTrigger id="reply-receiver" className={COMPOSER_SELECT}>
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {receivers.map((item) => (
+                                                            <SelectItem key={item.id} value={String(item.id)}>
+                                                                {item.value}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
                                             </div>
                                         )}
 
                                         {showsThreadSelector && (
-                                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                                            <div className="flex min-w-0 items-center gap-2">
                                                 <label htmlFor="reply-target" className="shrink-0 text-xs text-neutral-600 dark:text-neutral-400">
                                                     {t('reply_target')}
                                                 </label>
-                                                <select
-                                                    id="reply-target"
+                                                <Select
                                                     value={lockedToThread ? String(thread) : targetedId ? String(targetedId) : 'new'}
                                                     disabled={lockedToThread}
-                                                    onChange={(e) => setTarget(e.target.value === 'new' ? 'new' : Number(e.target.value))}
-                                                    className="border-input bg-background h-8 min-w-0 flex-1 truncate rounded-md border px-2 text-sm disabled:opacity-60"
+                                                    onValueChange={(value) => setTarget(value === 'new' ? 'new' : Number(value))}
                                                 >
-                                                    {/* Default, because "all exchanges" is
-                                                    not somewhere a message can go. */}
-                                                    <option value="new">{t('new_thread')}</option>
-                                                    {sendThreads.map((item) => (
-                                                        <option key={item.id} value={item.id}>
-                                                            {item.subject ?? t('untitled_thread')}
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                                    <SelectTrigger id="reply-target" className={COMPOSER_SELECT}>
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {/* Default, because "all exchanges" is
+                                                        not somewhere a message can go. */}
+                                                        <SelectItem value="new">{t('new_thread')}</SelectItem>
+                                                        {sendThreads.map((item) => (
+                                                            <SelectItem key={item.id} value={String(item.id)}>
+                                                                {item.subject ?? t('untitled_thread')}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
                                             </div>
                                         )}
 
@@ -918,19 +931,22 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                                 <label htmlFor="reply-case" className="shrink-0 text-xs text-neutral-600 dark:text-neutral-400">
                                                     {t('case_label')}
                                                 </label>
-                                                <select
-                                                    id="reply-case"
+                                                <Select
                                                     value={chosenCaseId === null ? 'none' : String(chosenCaseId)}
-                                                    onChange={(e) => setCaseChoice(e.target.value === 'none' ? 'none' : Number(e.target.value))}
-                                                    className="border-input bg-background h-8 max-w-[16rem] min-w-0 truncate rounded-md border px-2 text-sm"
+                                                    onValueChange={(value) => setCaseChoice(value === 'none' ? 'none' : Number(value))}
                                                 >
-                                                    <option value="none">{t('case_none')}</option>
-                                                    {openCaseFiles.map((item) => (
-                                                        <option key={item.id} value={item.id}>
-                                                            {caseLabel(item)}
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                                    <SelectTrigger id="reply-case" className={COMPOSER_SELECT}>
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">{t('case_none')}</SelectItem>
+                                                        {openCaseFiles.map((item) => (
+                                                            <SelectItem key={item.id} value={String(item.id)}>
+                                                                {caseLabel(item)}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
                                             </div>
                                         )}
                                     </div>

@@ -5,8 +5,8 @@ import { receiveEmail, receiveSms, setModule } from './fixtures';
 const thread = (page: Page) => page.getByRole('region', { name: 'Conversation' });
 
 // The thread picker and its open list. The list is scoped rather than
-// queried bare, because the composer's own "Regarding" select is a native
-// <select> carrying these very same subjects as <option>s.
+// queried bare, because the composer's own "Regarding" dropdown carries
+// these very same subjects as options.
 const threadPicker = (page: Page) => page.getByRole('combobox', { name: 'Conversations on this address' });
 const threadList = (page: Page) => page.getByRole('listbox', { name: 'Conversations on this address' });
 
@@ -41,7 +41,7 @@ test('an email arrives, opens a named exchange, and can be answered', async ({ p
 
     // The mail that arrived is the exchange to answer, so the reply already
     // points at it — "new" is only offered when there is nothing to reply to.
-    await expect(page.getByLabel('Regarding').locator('option:checked')).toHaveText(/Utæt radiator/);
+    await expect(page.getByRole('combobox', { name: 'Regarding' })).toHaveText(/Utæt radiator/);
 
     await page.getByRole('textbox', { name: 'Reply' }).fill('Vi kommer tirsdag');
 
@@ -100,8 +100,9 @@ test('a new exchange can be started, and needs a subject first', async ({ page, 
     // exchange is something the selector has to be told; the subject field
     // is then part of the message being written.
     await page.getByRole('textbox', { name: 'Reply' }).click();
-    await page.getByLabel('Regarding').selectOption('new');
-    await expect(page.getByLabel('Regarding')).toHaveValue('new');
+    await page.getByRole('combobox', { name: 'Regarding' }).click();
+    await page.getByRole('option', { name: 'New conversation' }).click();
+    await expect(page.getByRole('combobox', { name: 'Regarding' })).toHaveText(/New conversation/);
 
     // Send stays shut until the new exchange has a name.
     await page.getByRole('textbox', { name: 'Reply' }).fill('Vi har en ledig tid');

@@ -97,7 +97,9 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                 placeholder={t('search_placeholder')}
                 aria-label={t('search_placeholder')}
             />
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Top-aligned: picked tags wrap under the filter button, and the
+                buttons on the right stay level with it. */}
+            <div className="flex flex-wrap items-start gap-1.5">
                 <TagFilter triggerClassName="h-10 px-3 text-sm" className="min-w-0 flex-1" />
                 <div className="ml-auto flex items-center gap-1">
                     {view === null && hasFilters(filters) && (
