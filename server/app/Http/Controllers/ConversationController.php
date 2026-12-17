@@ -615,7 +615,7 @@ class ConversationController extends Controller
         }
 
         return $conversation->customer->threads()
-            ->with('identity')
+            ->with(['identity', 'caseFile:id,title,reference'])
             ->withMax('messages as last_activity_at', 'sent_at')
             ->withCount('messages')
             ->get()
@@ -639,6 +639,12 @@ class ConversationController extends Controller
                     'addressType' => $addressType->value,
                     'supportsRichText' => $capabilities->supportsRichText,
                     'threadsByKey' => $capabilities->threadsByKey,
+                    // The sag the whole exchange is about, if linked.
+                    'caseFile' => $thread->caseFile === null ? null : [
+                        'id' => $thread->caseFile->id,
+                        'title' => $thread->caseFile->title,
+                        'reference' => $thread->caseFile->reference,
+                    ],
                 ];
             })
             ->all();

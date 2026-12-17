@@ -33,6 +33,7 @@ class Thread extends Model
         'external_key',
         'subject',
         'corporation_address_id',
+        'case_file_id',
     ];
 
     public function corporation(): BelongsTo
@@ -57,6 +58,16 @@ class Thread extends Model
     public function corporationAddress(): BelongsTo
     {
         return $this->belongsTo(CorporationAddress::class);
+    }
+
+    /**
+     * The sag this exchange is about, when somebody linked it. Its messages
+     * carry the link themselves (`messages.case_file_id`); this is what new
+     * ones in the thread inherit.
+     */
+    public function caseFile(): BelongsTo
+    {
+        return $this->belongsTo(CaseFile::class);
     }
 
     public function messages(): HasMany

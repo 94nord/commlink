@@ -162,9 +162,14 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   the next free colour when an older one in the firm has it. The web
   palette lives in `web/src/components/tags/colors.ts`.
 - **A message can be about a sag** (`messages.case_file_id`): set when a
-  message is sent from the sag's own page (`?case=`) — there is no
-  picking a sag on each message, and the composer has no sag selector; a
-  message's sag shows as a read-only link on it. An email
+  message is sent from the sag's own page (`?case=`), or when its **thread
+  is linked to a sag** (`threads.case_file_id`, picked above the timeline
+  for the thread on screen when the person has sager; `PATCH
+  /conversations/{id}/threads/{thread}`). Linking moves the thread's
+  messages about no sag along, and new ones in it — either direction, SMS
+  too — inherit it. There is no picking a sag on each message, and the
+  composer has no sag selector; a message's sag shows as a read-only link
+  on it. An email
   reply inherits it through threading (adapters with `threadsByKey`); SMS
   never guesses. A reply on a closed sag links to it
   without reopening it.

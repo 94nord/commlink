@@ -189,11 +189,16 @@ class IngestInboundMessage
      * separate exchanges — email, one subject each — a reply is about what
      * the firm last sent in that thread. On a channel with one endless
      * thread per address (SMS), nothing can be said, so nothing is guessed.
+     * A thread somebody linked to a sag says it outright, on any channel.
      *
      * Asked of the adapter's capabilities, never of the channel itself.
      */
     private function inheritedCaseFile(ChannelAdapter $adapter, Thread $thread): ?int
     {
+        if ($thread->case_file_id !== null) {
+            return $thread->case_file_id;
+        }
+
         if (! $adapter->capabilities()->threadsByKey) {
             return null;
         }

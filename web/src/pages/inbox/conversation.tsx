@@ -10,6 +10,7 @@ import AttachmentView from '@/pages/inbox/attachment';
 import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import CustomerSheet from '@/pages/inbox/customer-box';
+import ThreadCasePicker from '@/pages/inbox/thread-case-picker';
 import { EmailMessage } from '@/pages/inbox/email-message';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
 import NoteCard from '@/pages/inbox/note-card';
@@ -337,6 +338,11 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const viewedIdentityId = identity ?? (identities.length === 1 ? identities[0].id : null);
     const selectedIdentity = identities.find((item) => item.id === viewedIdentityId) ?? null;
     const identityThreads = threads.filter((item) => item.identityId === viewedIdentityId);
+    // The one exchange on screen: the open thread, or an address's only
+    // one (an SMS number). Its sag can be picked above the timeline.
+    const focusedThread = (thread !== null ? threadsById.get(thread) : identityThreads.length === 1 ? identityThreads[0] : undefined) ?? null;
+    const showsThreadCase =
+        !!conversation && !isReadOnly && focusedThread !== null && (openCaseFiles.length > 0 || focusedThread.caseFile !== null);
 
     // Capabilities come from the address itself, so an address nobody has
     // written to yet still knows it threads and still offers a subject.
@@ -642,7 +648,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 exchange picker is drawn only for an address that threads.
                 Its trigger names the open exchange, so nothing below has to
                 repeat it as a title. */}
-            {(identities.length > 1 || (threadsByKey && identityThreads.length > 0)) && (
+            {(identities.length > 1 || (threadsByKey && identityThreads.length > 0) || showsThreadCase) && (
                 <div className="flex items-center gap-2 border-b px-4 py-2">
                     {identities.length > 1 && (
                         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto" role="group" aria-label={t('addresses_label')}>
@@ -700,6 +706,12 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                     ))}
                                 </SelectContent>
                             </Select>
+                        </div>
+                    )}
+
+                    {showsThreadCase && (
+                        <div className="ml-auto shrink-0">
+                            <ThreadCasePicker conversationId={conversation.id} thread={focusedThread} openCaseFiles={openCaseFiles} />
                         </div>
                     )}
                 </div>

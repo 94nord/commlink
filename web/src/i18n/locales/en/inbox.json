@@ -148,5 +148,7 @@
     "customer_box_cases": "Open cases",
     "customer_box_no_open_cases": "No open cases.",
     "reply_about_case": "About {{case}}",
-    "reply_about_case_remove": "Not about this case"
+    "reply_about_case_remove": "Not about this case",
+    "thread_case_label": "Case for this thread",
+    "thread_case_none": "No case"
 }

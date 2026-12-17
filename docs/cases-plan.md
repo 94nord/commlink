@@ -401,6 +401,14 @@ Built 2026-12-17, decided with the first customer in mind:
   composer no longer suggests the person's only open sag. The "Link to
   case" offer under every message is gone too: a message's sag is shown,
   read only. (`PATCH …/messages/{id}` still exists on the server.)
+- **A thread can be linked to a sag** (`threads.case_file_id`), on any
+  channel — SMS included, where the number's one thread then means the
+  whole exchange. The picker sits above the timeline for the thread on
+  screen, shown when the person has open sager or the thread already has
+  one. Linking moves the thread's messages that are about no sag (or about
+  the sag it had before); a message sent about another sag keeps it. New
+  messages in the thread, both ways, inherit the link; taking it off lets
+  the thread's messages go.
 - **Conversations carry no tags.** Tagging conversations was built and
   removed again the same day: tags belong to customers and sager only.
   Every place tags are shown and changed uses one control, `TagList`.

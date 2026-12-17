@@ -123,7 +123,8 @@ class SendOutboundMessage
             $message = $thread->messages()->create([
                 'corporation_id' => $thread->corporation_id,
                 'user_id' => $author?->id,
-                'case_file_id' => $caseFile?->id,
+                // Named for this message, else the sag the thread is linked to.
+                'case_file_id' => $caseFile?->id ?? $thread->case_file_id,
                 'channel' => $channel,
                 'direction' => MessageDirection::Outbound,
                 'body' => $body,

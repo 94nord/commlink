@@ -219,6 +219,70 @@ class CaseFileMessagesTest extends TestCase
         $this->assertNotNull($caseFile->fresh());
     }
 
+    public function test_a_thread_linked_to_a_sag_takes_its_messages_and_the_ones_after_along()
+    {
+        $thread = $this->smsThread();
+        $caseFile = CaseFile::factory()->for($this->customer)->create(['title' => 'Vandskade']);
+        $other = CaseFile::factory()->for($this->customer)->create();
+        $plain = $this->outbound($thread, Channel::Sms, null);
+        $aboutOther = $this->outbound($thread, Channel::Sms, $other);
+
+        $this->actingAs($this->user)->patchJson("/api/conversations/{$this->conversation->id}/threads/{$thread->id}", ['caseFileId' => $caseFile->id])
+            ->assertOk()
+            ->assertJsonPath('caseFile.title', 'Vandskade');
+
+        $this->assertSame($caseFile->id, $plain->fresh()->case_file_id);
+        // Sent about another sag on purpose: kept.
+        $this->assertSame($other->id, $aboutOther->fresh()->case_file_id);
+
+        // A text arriving in the thread now follows it, SMS or not.
+        $adapter = app(SmsChannelAdapter::class);
+        app(IngestInboundMessage::class)->handle($this->corporation, $adapter, $adapter->receive([
+            'from' => '+4520123456',
+            'to' => '+4533221100',
+            'body' => 'Tak',
+            'provider_id' => 'SM2',
+            'media' => [],
+        ]));
+        $this->assertSame($caseFile->id, Message::query()->where('direction', MessageDirection::Inbound)->sole()->case_file_id);
+
+        // And so does a reply sent in it.
+        $this->actingAs($this->user)->postJson("/api/conversations/{$this->conversation->id}/messages", ['body' => 'Vi kommer', 'threadId' => $thread->id])
+            ->assertCreated()
+            ->assertJsonPath('message.caseFile.id', $caseFile->id);
+
+        $this->actingAs($this->user)->getJson("/api/conversations/{$this->conversation->id}")
+            ->assertJsonPath('conversation.threads.0.caseFile.id', $caseFile->id);
+    }
+
+    public function test_taking_a_thread_off_its_sag_lets_its_messages_go()
+    {
+        $thread = $this->smsThread();
+        $caseFile = CaseFile::factory()->for($this->customer)->create();
+        $other = CaseFile::factory()->for($this->customer)->create();
+        $thread->update(['case_file_id' => $caseFile->id]);
+        $linked = $this->outbound($thread, Channel::Sms, $caseFile);
+        $aboutOther = $this->outbound($thread, Channel::Sms, $other);
+
+        $this->actingAs($this->user)->patchJson("/api/conversations/{$this->conversation->id}/threads/{$thread->id}", ['caseFileId' => null])
+            ->assertOk();
+
+        $this->assertNull($thread->fresh()->case_file_id);
+        $this->assertNull($linked->fresh()->case_file_id);
+        $this->assertSame($other->id, $aboutOther->fresh()->case_file_id);
+    }
+
+    public function test_a_thread_cannot_be_linked_to_another_customers_sag()
+    {
+        $thread = $this->smsThread();
+        $stranger = CaseFile::factory()->create();
+
+        $this->actingAs($this->user)->patchJson("/api/conversations/{$this->conversation->id}/threads/{$thread->id}", ['caseFileId' => $stranger->id])
+            ->assertJsonValidationErrors('caseFileId');
+
+        $this->assertNull($thread->fresh()->case_file_id);
+    }
+
     private function smsThread(): Thread
     {
         $identity = Identity::factory()->create([

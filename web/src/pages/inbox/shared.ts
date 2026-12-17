@@ -145,6 +145,8 @@ export interface ConversationThread {
     /** Whether this channel can carry formatting and separate exchanges. */
     supportsRichText: boolean;
     threadsByKey: boolean;
+    /** The sag the whole exchange is about, when somebody linked it. */
+    caseFile: CaseRef | null;
 }
 
 /**

@@ -12,6 +12,7 @@ use App\Http\Controllers\CaseFileController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationMessageController;
 use App\Http\Controllers\ConversationNoteController;
+use App\Http\Controllers\ConversationThreadController;
 use App\Http\Controllers\CorporationController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerEmailController;
@@ -240,6 +241,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('conversations/{conversation}/messages/{message}', [ConversationMessageController::class, 'update'])
         ->whereNumber(['conversation', 'message'])
         ->name('conversations.messages.update');
+    Route::patch('conversations/{conversation}/threads/{thread}', [ConversationThreadController::class, 'update'])
+        ->whereNumber(['conversation', 'thread'])->name('conversations.threads.update');
     Route::get('conversations/{conversation}/messages/{message}/original', [ConversationMessageController::class, 'original'])
         ->whereNumber(['conversation', 'message'])
         ->name('conversations.messages.original');
