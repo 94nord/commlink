@@ -12,12 +12,10 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { useInboxViews, viewHref } from '@/pages/inbox/filters';
 import { POLL_MS } from '@/pages/inbox/shared';
 import { type NavItem } from '@/types';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, CalendarCheck, ChevronLeft, ChevronRight, FolderOpen, Inbox, UserCog, Users } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import AppLogo from './app-logo';
@@ -36,20 +34,13 @@ export function AppSidebar() {
         // Under the `conversations` prefix, so everything that refreshes the
         // inbox — the socket, a send, archiving — refreshes these too.
         queryKey: ['conversations', 'counts'],
-        queryFn: () => api.get<{ awaiting: number; open: number; views: Record<string, number | null> }>('/api/conversations/counts'),
+        queryFn: () => api.get<{ awaiting: number; open: number }>('/api/conversations/counts'),
         refetchInterval: POLL_MS,
         enabled: !!user,
     });
     const inBroadcasts = location.pathname === '/inbox/broadcasts' || location.pathname.startsWith('/inbox/broadcasts/');
     const inInbox = !inBroadcasts && (location.pathname === '/inbox' || location.pathname.startsWith('/inbox/'));
     const inboxView = searchParams.get('view');
-
-    // The firm's own visninger, after the built-in ones; past ten, the rest
-    // wait behind "Show more" so the sidebar stays a sidebar.
-    const { data: viewsData } = useInboxViews();
-    const savedViews = viewsData?.views ?? [];
-    const [allViews, setAllViews] = useState(false);
-    const shownViews = allViews ? savedViews : savedViews.slice(0, 10);
 
     const baseNavItems: NavItem[] = [
         {
@@ -65,22 +56,6 @@ export function AppSidebar() {
                 },
                 { title: t('inbox_open'), url: '/inbox?view=open', isActive: inInbox && inboxView === 'open', count: counts?.open },
                 { title: t('inbox_archived'), url: '/inbox?view=archived', isActive: inInbox && inboxView === 'archived' },
-                ...shownViews.map((view) => ({
-                    title: view.name,
-                    url: viewHref(view),
-                    isActive: inInbox && inboxView === `v${view.id}`,
-                    count: counts?.views?.[view.id] ?? undefined,
-                })),
-                ...(savedViews.length > 10
-                    ? [
-                          {
-                              title: allViews ? t('inbox_views_fewer') : t('inbox_views_more', { count: savedViews.length - 10 }),
-                              url: '#more-views',
-                              isActive: false,
-                              onSelect: () => setAllViews((value) => !value),
-                          },
-                      ]
-                    : []),
                 { title: t('inbox_broadcasts'), url: '/inbox/broadcasts', isActive: inBroadcasts },
             ],
         },

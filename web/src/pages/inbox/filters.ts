@@ -1,6 +1,3 @@
-import { api } from '@/api/client';
-import { useQuery } from '@tanstack/react-query';
-
 /**
  * What narrows the inbox list — the client's mirror of
  * App\Inbox\ConversationFilters (docs/cases-plan.md, slice 6).
@@ -13,47 +10,20 @@ export interface InboxFilters {
     q: string | null;
 }
 
-/** A visning: saved filters the whole firm shares. */
-export interface InboxView {
-    id: number;
-    name: string;
-    filters: InboxFilters;
-    position: number;
-}
-
-export function useInboxViews() {
-    return useQuery({
-        queryKey: ['inbox-views'],
-        queryFn: () => api.get<{ views: InboxView[] }>('/api/inbox-views'),
-    });
-}
-
 /**
  * The list as the URL describes it. `view` is the built-in view (`open`,
- * `archived`, bare for Afventer) or a visning (`v12`), which supplies the
- * status; everything else — tags, channel, sag, search — is read from the
- * URL itself, so a visning opened from the sidebar arrives with its filters
- * spelled out, and changing one is just editing the URL.
+ * `archived`, bare for Afventer); everything else — tags, channel, sag,
+ * search — is read from the URL itself. Saved visninger are put away for
+ * now (docs/todo.md); a link to one (`?view=v12`) opens Afventer.
  */
-export function readFilters(params: URLSearchParams, views: InboxView[]): { key: string; view: InboxView | null; filters: InboxFilters } {
+export function readFilters(params: URLSearchParams): { key: string; filters: InboxFilters } {
     const viewParam = params.get('view');
-    const match = viewParam?.match(/^v(\d+)$/);
-    const view = match ? (views.find((item) => item.id === Number(match[1])) ?? null) : null;
-
-    const status: InboxFilters['status'] = view
-        ? view.filters.status
-        : viewParam === 'open' || viewParam === 'archived'
-          ? viewParam
-          : // A visning not loaded yet: open, until it is.
-            match
-            ? 'open'
-            : 'awaiting';
+    const status: InboxFilters['status'] = viewParam === 'open' || viewParam === 'archived' ? viewParam : 'awaiting';
 
     const caseParam = params.get('case');
 
     return {
-        key: match ? `v${match[1]}` : status,
-        view,
+        key: status,
         filters: {
             status,
             tags: params.getAll('tag').map(Number).filter(Number.isInteger),
@@ -67,29 +37,6 @@ export function readFilters(params: URLSearchParams, views: InboxView[]): { key:
 /** True when anything beyond the built-in view narrows the list. */
 export function hasFilters(filters: InboxFilters): boolean {
     return filters.tags.length > 0 || filters.channel !== null || filters.case !== null || filters.q !== null;
-}
-
-export function sameFilters(a: InboxFilters, b: InboxFilters): boolean {
-    const tags = (f: InboxFilters) => [...f.tags].sort((x, y) => x - y).join(',');
-
-    return a.status === b.status && tags(a) === tags(b) && a.channel === b.channel && a.case === b.case && (a.q ?? null) === (b.q ?? null);
-}
-
-/** The filter part of the URL, without the view. */
-export function filterParams(filters: InboxFilters): URLSearchParams {
-    const params = new URLSearchParams();
-    filters.tags.forEach((id) => params.append('tag', String(id)));
-    if (filters.channel) params.set('channel', filters.channel);
-    if (filters.case) params.set('case', filters.case);
-    if (filters.q) params.set('q', filters.q);
-    return params;
-}
-
-/** Where a visning lives: its id, and its filters spelled out. */
-export function viewHref(view: InboxView): string {
-    const params = filterParams(view.filters);
-    params.set('view', `v${view.id}`);
-    return `/inbox?${params}`;
 }
 
 /** The list's API query for a filter set. */

@@ -12,7 +12,5 @@
     "inbox_open": "Open",
     "inbox_archived": "Archived",
     "inbox_views": "Inbox views",
-    "inbox_broadcasts": "Broadcasts",
-    "inbox_views_more": "Show {{count}} more",
-    "inbox_views_fewer": "Show fewer"
+    "inbox_broadcasts": "Broadcasts"
 }

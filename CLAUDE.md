@@ -183,12 +183,13 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   `TrackBroadcastRecipient` records replies and bounces off the spine.
   Placeholders use their own renderer, not the invitations' one.
 - **Inbox views** sit under Indbakke in the sidebar, with counts: Afventer
-  (`/inbox`), Åbne (`?view=open`), Arkiveret (`?view=archived`), then the
-  firm's saved **visninger** (`inbox_views`, `?view=v{id}`), then
-  Udsendelser. One filter definition, `App\Inbox\ConversationFilters`,
-  serves the list, the counts and saved views. It covers status, tags,
-  channel, sag and a server-side search over name, addresses, case number
-  and message text. Filters live in the URL.
+  (`/inbox`), Åbne (`?view=open`), Arkiveret (`?view=archived`), then
+  Udsendelser. Saved **visninger** are put away in the web for now
+  (`docs/todo.md`); the server side (`inbox_views`, `?view=v{id}`) is still
+  there. One filter definition, `App\Inbox\ConversationFilters`, serves the
+  list and the counts. It covers status, tags, channel, sag and a
+  server-side search over name, addresses, case number and message text;
+  the inbox shows only the search. Filters live in the URL.
 - **Lists are one table** (`web/src/components/data-table/`, taken over
   from glad-lead-system on `@tanstack/react-table`): kunder, sager,
   personale and udsendelser. Sorting, search and paging happen on the

@@ -8,7 +8,7 @@ import { getEcho } from '@/lib/echo';
 import { cn } from '@/lib/utils';
 import ConversationPane from '@/pages/inbox/conversation';
 import FilterBar from '@/pages/inbox/filter-bar';
-import { apiQuery, hasFilters, readFilters, useInboxViews, type InboxFilters } from '@/pages/inbox/filters';
+import { apiQuery, hasFilters, readFilters, type InboxFilters } from '@/pages/inbox/filters';
 import NewConversationPane from '@/pages/inbox/new-conversation';
 import { RowChips } from '@/pages/inbox/row-chips';
 import { formatTimestamp, POLL_MS, type ConversationSummary } from '@/pages/inbox/shared';
@@ -84,12 +84,8 @@ export default function InboxIndex() {
     //
     // The view lives in the URL (`?view=open`), so a refresh keeps it; the
     // default leaves the URL bare.
-    //
-    // A visning (`?view=v12`) is a saved filter set; see filters.ts.
     const [searchParams] = useSearchParams();
-    const { data: viewsData } = useInboxViews();
-    const views = viewsData?.views ?? [];
-    const { view, filters } = readFilters(searchParams, views);
+    const { filters } = readFilters(searchParams);
     const tab: QueueTab = filters.status;
     const filtered = hasFilters(filters);
     // Into a conversation with the view and filters kept, and nothing else:
@@ -132,7 +128,7 @@ export default function InboxIndex() {
                     className={cn('flex w-full min-w-0 shrink-0 flex-col border-r md:w-80', showsThread && 'hidden md:flex')}
                 >
                     <div className="flex items-center justify-between gap-2 border-b p-4">
-                        <h1 className="truncate text-xl font-semibold">{view ? view.name : t(`tab_${tab}`)}</h1>
+                        <h1 className="truncate text-xl font-semibold">{t(`tab_${tab}`)}</h1>
                         <StartConversationDialog
                             conversations={openData?.conversations ?? conversations}
                             availableAddressTypes={availableAddressTypes}
@@ -146,7 +142,7 @@ export default function InboxIndex() {
                         />
                     </div>
 
-                    <FilterBar filters={filters} view={view} views={views} />
+                    <FilterBar filters={filters} />
 
                     <div className="min-h-0 flex-1 overflow-y-auto">
                         {isLoading ? (
