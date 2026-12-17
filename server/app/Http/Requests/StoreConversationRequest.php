@@ -32,11 +32,6 @@ class StoreConversationRequest extends FormRequest
             // The sag this first message is about; only with a customer,
             // whose own sag it must be (checked in the controller).
             'caseFileId' => ['nullable', 'integer'],
-            // Tags put on the conversation as this goes out (decided after
-            // docs/cases-plan.md, slice 6): the firm's own, checked in the
-            // controller.
-            'tagIds' => ['sometimes', 'array', 'max:20'],
-            'tagIds.*' => ['integer', 'distinct'],
             'customerId' => [
                 'nullable',
                 'integer',

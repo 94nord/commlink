@@ -7,9 +7,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
- * Something tags can be put on: a customer, a sag (docs/cases-plan.md,
- * decision 7) or a conversation — the team's state about a person right
- * now, where a customer's tags are lasting facts about them.
+ * Something tags can be put on: a customer or a sag (docs/cases-plan.md,
+ * decision 7).
  */
 trait HasTags
 {

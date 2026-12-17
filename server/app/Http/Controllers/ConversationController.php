@@ -25,7 +25,6 @@ use App\Models\MessageAttachment;
 use App\Models\Thread;
 use App\Models\User;
 use App\Support\EventRecorder;
-use App\Tags\AttachTags;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -69,7 +68,7 @@ class ConversationController extends Controller
         $awaitingUs = $filters['status'] === 'awaiting';
 
         $conversations = ConversationFilters::apply($corporation->conversations()->getQuery(), $filters)
-            ->with(['customer.identities', 'customer.tags.project', 'tags.project', 'lastMessage.attachments', 'lastMessage.caseFile:id,title,reference'])
+            ->with(['customer.identities', 'customer.tags.project', 'lastMessage.attachments', 'lastMessage.caseFile:id,title,reference'])
             ->when(
                 // A work queue is oldest first: whoever has waited longest is
                 // the one about to give up. Every other view reads like a
@@ -307,10 +306,8 @@ class ConversationController extends Controller
         StoreConversationRequest $request,
         ComposeMessage $compose,
         ChannelAvailability $availability,
-        AttachTags $attachTags,
     ): JsonResponse {
         $corporation = $request->user()->corporation;
-        $tags = $attachTags->resolve($corporation, $request->validated('tagIds') ?? []);
 
         $customer = $request->validated('customerId') !== null
             ? $corporation->customers()->findOrFail($request->validated('customerId'))
@@ -350,8 +347,6 @@ class ConversationController extends Controller
         );
 
         $conversation = $message->thread->identity->customer->conversation->fresh(['customer.identities', 'lastMessage.attachments']);
-        $attachTags->handle($conversation, $tags, $request->user());
-        $conversation->load('tags');
 
         return response()->json(['conversation' => $this->summary($conversation)], 201);
     }
@@ -696,9 +691,6 @@ class ConversationController extends Controller
             // (docs/cases-plan.md, decisions 24 and 25). An unnamed number
             // has a customer row too, so it can carry tags as well.
             'tags' => $conversation->customer?->presentTags() ?? [],
-            // The conversation's own: what is going on with this person
-            // now. Kept through archiving.
-            'conversationTags' => $conversation->presentTags(),
         ];
     }
 

@@ -149,15 +149,12 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   unique. Erasing a customer keeps their sager, closed and scrubbed.
 - **Tags** are one shared pool per firm (`/tags`). A tag stands alone or
   belongs to a **projekt**; archiving a projekt hides its tags from
-  pickers. They attach to customers, sager and **conversations** through
-  polymorphic `taggables`. A customer's tags are lasting facts about the
-  person; a conversation's are what is going on now, put on and taken off
-  in the conversation's header, or from the composer as a reply goes out
-  (`tagIds`, via `App\Tags\AttachTags`), and kept through archiving.
-  Everywhere tags are shown and changed it is one component,
+  pickers. They attach to customers and sager through polymorphic
+  `taggables` — **never to conversations** (tried and dropped
+  2026-12-17). Everywhere tags are shown and changed it is one component,
   `web/src/components/tags/tag-list.tsx` (`TagsField` binds it to a
   record, `TagFilter` to the URL).
-  The inbox tag filter matches either, or a sag a message is about; filtering by several tags means all of them. A tag's colour
+  The inbox tag filter matches the person's tags or a sag a message is about; filtering by several tags means all of them. A tag's colour
   is never stored or picked: its name prefers one of nine distinct colours
   (`TagColor::forName`), and `App\Tags\TagPalette` moves a newer tag on to
   the next free colour when an older one in the firm has it. The web

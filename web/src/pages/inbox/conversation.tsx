@@ -1,9 +1,6 @@
 import { api, ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
-import TagList from '@/components/tags/tag-list';
-import TagsField from '@/components/tags/tags-field';
-import type { TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -102,8 +99,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // Which exchange a reply goes into, while the view has not decided:
     // 'new' starts one, which is the default when no thread is open.
     const [target, setTarget] = useState<number | 'new' | null>(null);
-    // Tags to put on the conversation as the reply goes out.
-    const [pendingTags, setPendingTags] = useState<TagRef[]>([]);
     // Which channel to send on. Null until somebody says, then derived from
     // wherever the customer last wrote.
     const [sendType, setSendType] = useState<string | null>(null);
@@ -407,7 +402,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const showsChannelButtons = sendableTypes.length > 1 && !isReadOnly;
     const receivers = identities.filter((item) => item.addressType === effectiveType && item.status === 'active');
     const showsReceiver = receivers.length > 1;
-    const showsConversationTags = !isReadOnly;
 
     // A nudge, not a block: picking the channel this person has never
     // actually written back on is easy to do without noticing, especially
@@ -450,7 +444,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 // on whichever one the customer last used.
                 ...(startingNew && sendIdentity ? { identityId: sendIdentity.id } : {}),
                 ...(fromCase ? { caseFileId: fromCase.id } : {}),
-                ...(pendingTags.length > 0 ? { tagIds: pendingTags.map((tag) => tag.id) } : {}),
             });
         },
         onSuccess: () => {
@@ -460,17 +453,15 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
             setError(undefined);
             setTarget(null);
             setSubject('');
-            setPendingTags([]);
             if (caseParam !== null) setView({ case: null });
             queryClient.invalidateQueries({ queryKey: ['cases'] });
-            queryClient.invalidateQueries({ queryKey: ['tags'] });
 
             // Your own message always brings you back to the bottom.
             atLiveEnd.current = true;
             queryClient.invalidateQueries({ queryKey: ['conversations'] });
         },
         onError: (err) => {
-            if (err instanceof ApiError) setError(err.fieldError('body') ?? err.fieldError('subject') ?? err.fieldError('tagIds') ?? err.message);
+            if (err instanceof ApiError) setError(err.fieldError('body') ?? err.fieldError('subject') ?? err.message);
             else throw err;
         },
     });
@@ -515,7 +506,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setSubject('');
     }
 
-    const expanded = engaged || !isEmpty || subject !== '' || target !== null || caseParam !== null || pendingTags.length > 0 || error !== undefined;
+    const expanded = engaged || !isEmpty || subject !== '' || target !== null || caseParam !== null || error !== undefined;
 
     // Folds back up when the box is left with nothing in it: a click
     // outside, or Escape. Everything it unfolds is drawn inside the form
@@ -603,13 +594,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                         >
                             {onlyIdentity.value}
                         </span>
-                    )}
-
-                    {/* The conversation's own tags — what is going on with
-                        this person now — put on and taken off right here,
-                        the same way as on a customer or a sag. */}
-                    {conversation && !isReadOnly && (
-                        <TagsField type="conversation" id={conversation.id} tags={conversation.conversationTags ?? []} className="mt-1 basis-full" />
                     )}
                 </div>
 
@@ -855,7 +839,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                 is actually made: which channel, which of that
                                 person's addresses, which exchange on it. Only the
                                 parts with something to choose are drawn. */}
-                                {(showsChannelButtons || showsReceiver || showsThreadSelector || showsConversationTags || fromCase) && (
+                                {(showsChannelButtons || showsReceiver || showsThreadSelector || fromCase) && (
                                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
                                         {showsChannelButtons && (
                                             <div className="flex items-center gap-2">
@@ -944,19 +928,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                                     <X className="h-3 w-3" />
                                                 </button>
                                             </span>
-                                        )}
-
-                                        {showsConversationTags && (
-                                            <TagList
-                                                tags={pendingTags}
-                                                label={t('tag_conversation')}
-                                                onAdd={(tag) => {
-                                                    setPendingTags((current) => [...current, tag]);
-                                                    setEngaged(true);
-                                                }}
-                                                onRemove={(tag) => setPendingTags((current) => current.filter((item) => item.id !== tag.id))}
-                                                triggerClassName="h-8 px-2 text-xs"
-                                            />
                                         )}
                                     </div>
                                 )}

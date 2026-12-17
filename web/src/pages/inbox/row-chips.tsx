@@ -9,19 +9,14 @@ import { FolderOpen } from 'lucide-react';
 const SHOWN = 2;
 
 /**
- * The conversation's own tags first — what is going on now — then the sag
- * it last spoke about, then the person's tags: two at most, the rest
- * counted (docs/cases-plan.md, decision 25). Tags in their colours. Plain
- * text, not links: the whole row is already one.
+ * The sag the conversation last spoke about, then the person's tags — two
+ * at most, the rest counted (docs/cases-plan.md, decision 25). Tags in
+ * their colours. Plain text, not links: the whole row is already one.
  */
-export function RowChips({ caseFile, tags, conversationTags = [] }: { caseFile: CaseRef | null; tags: TagRef[]; conversationTags?: TagRef[] }) {
-    const asChip = (tag: TagRef) => ({ key: `tag-${tag.id}`, label: tagLabel(tag), isCase: false, color: tag.color as string | undefined });
-    const seen = new Set(conversationTags.map((tag) => tag.id));
+export function RowChips({ caseFile, tags }: { caseFile: CaseRef | null; tags: TagRef[] }) {
     const chips = [
-        ...conversationTags.map(asChip),
-        ...(caseFile ? [{ key: `case-${caseFile.id}`, label: caseLabel(caseFile), isCase: true, color: undefined }] : []),
-        // A tag on both the conversation and the person is shown once.
-        ...tags.filter((tag) => !seen.has(tag.id)).map(asChip),
+        ...(caseFile ? [{ key: `case-${caseFile.id}`, label: caseLabel(caseFile), isCase: true, color: undefined as string | undefined }] : []),
+        ...tags.map((tag) => ({ key: `tag-${tag.id}`, label: tagLabel(tag), isCase: false, color: tag.color as string | undefined })),
     ];
 
     if (chips.length === 0) return null;

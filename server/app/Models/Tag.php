@@ -33,7 +33,6 @@ class Tag extends Model
     public const TAGGABLE_TYPES = [
         'customer' => Customer::class,
         'case_file' => CaseFile::class,
-        'conversation' => Conversation::class,
     ];
 
     /**

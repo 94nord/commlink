@@ -4,7 +4,7 @@ import { type TaggableType, type TagRef } from '@/components/tags/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 /**
- * The tags on one record — a customer, a sag or a conversation — through
+ * The tags on one record — a customer or a sag — through
  * the shared `TagList`. Tags are put on and taken off one at a time,
  * through the same endpoints the bulk actions use.
  */
@@ -14,7 +14,7 @@ export default function TagsField({ type, id, tags, className }: { type: Taggabl
     const change = useMutation({
         mutationFn: ({ tag, action }: { tag: TagRef; action: 'attach' | 'detach' }) => api.post(`/api/tags/${tag.id}/${action}`, { type, ids: [id] }),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: [type === 'customer' ? 'customers' : type === 'case_file' ? 'cases' : 'conversations'] });
+            queryClient.invalidateQueries({ queryKey: [type === 'customer' ? 'customers' : 'cases'] });
             queryClient.invalidateQueries({ queryKey: ['tags'] });
             // A conversation shows its customer's tags too.
             queryClient.invalidateQueries({ queryKey: ['conversations'] });

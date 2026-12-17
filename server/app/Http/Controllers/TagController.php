@@ -210,7 +210,6 @@ class TagController extends Controller
         $query = match ($validated['type']) {
             'customer' => $corporation->customers(),
             'case_file' => $corporation->caseFiles()->whereHas('customer'),
-            'conversation' => $corporation->conversations(),
         };
         $records = $query->whereKey($validated['ids'])->get();
 

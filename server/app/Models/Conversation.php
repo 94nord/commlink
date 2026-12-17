@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\ConversationStatus;
 use App\Enums\MessageDirection;
-use App\Models\Concerns\HasTags;
 use Carbon\CarbonInterface;
 use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +31,7 @@ use Illuminate\Support\Collection;
 class Conversation extends Model
 {
     /** @use HasFactory<ConversationFactory> */
-    use HasFactory, HasTags, SoftDeletes;
+    use HasFactory, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.
