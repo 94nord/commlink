@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\MobileTokenController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BookingPageController;
+use App\Http\Controllers\CaseFileController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationMessageController;
 use App\Http\Controllers\ConversationNoteController;
@@ -170,6 +171,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('customers/{customer}/emails/{email}', [CustomerEmailController::class, 'destroy'])
         ->whereNumber(['customer', 'email'])
         ->name('customers.emails.destroy');
+
+    // Sager (docs/cases-plan.md). Core, not a module: every firm has them.
+    Route::apiResource('cases', CaseFileController::class)
+        ->parameters(['cases' => 'caseFile'])
+        ->except(['create', 'edit'])
+        ->whereNumber('caseFile');
+    Route::post('cases/{caseFile}/close', [CaseFileController::class, 'close'])
+        ->whereNumber('caseFile')
+        ->name('cases.close');
+    Route::post('cases/{caseFile}/reopen', [CaseFileController::class, 'reopen'])
+        ->whereNumber('caseFile')
+        ->name('cases.reopen');
 
     // The shared inbox. Visible to everyone in the firm, so no admin gate.
     Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');

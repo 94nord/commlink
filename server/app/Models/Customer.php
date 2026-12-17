@@ -69,6 +69,14 @@ class Customer extends Model
     }
 
     /**
+     * The customer's sager, open and closed.
+     */
+    public function caseFiles(): HasMany
+    {
+        return $this->hasMany(CaseFile::class);
+    }
+
+    /**
      * Every address this person can be reached at.
      */
     public function identities(): HasMany

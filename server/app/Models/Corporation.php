@@ -77,6 +77,14 @@ class Corporation extends Model
     }
 
     /**
+     * Get the sager (cases) belonging to the corporation.
+     */
+    public function caseFiles(): HasMany
+    {
+        return $this->hasMany(CaseFile::class);
+    }
+
+    /**
      * Get the staff members belonging to the corporation.
      */
     public function staff(): HasMany

@@ -12,7 +12,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
-import { Building2, CalendarCheck, ChevronLeft, ChevronRight, Inbox, UserCog, Users } from 'lucide-react';
+import { Building2, CalendarCheck, ChevronLeft, ChevronRight, FolderOpen, Inbox, UserCog, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AppLogo from './app-logo';
@@ -27,6 +27,11 @@ export function AppSidebar() {
             title: t('inbox'),
             url: '/inbox',
             icon: Inbox,
+        },
+        {
+            title: t('cases'),
+            url: '/cases',
+            icon: FolderOpen,
         },
         // Behind the invitations module; the API refuses it without one too.
         ...(user?.modules.includes('invitations')

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AddressType;
+use App\Enums\CaseFileStatus;
 use App\Enums\CustomerKind;
 use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
@@ -123,6 +124,17 @@ class CustomerController extends Controller
         $customer->update([
             'name' => 'Erased customer',
             'address' => null,
+        ]);
+
+        // Their sager stay, so a message that pointed at one still does,
+        // but closed and emptied: a title or an address is as personal as
+        // the customer's own (docs/cases-plan.md, open question 2).
+        $customer->caseFiles()->update([
+            'title' => 'Erased case',
+            'reference' => null,
+            'address' => null,
+            'status' => CaseFileStatus::Closed,
+            'closed_at' => now(),
         ]);
 
         // Their addresses are personal data too, and leaving them behind

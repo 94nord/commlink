@@ -150,22 +150,35 @@ customer or sag), `message.case_linked`, `inbox_view.created|updated|deleted`,
 
 ## Slices
 
-### Slice 1 — Sager
+### Slice 1 — Sager ✅ BUILT
 
-- [ ] `case_files` migration, `CaseFile` model, `Customer::caseFiles()`.
-- [ ] API: list (filter by status, customer), show, create, update, close,
+- [x] `case_files` migration, `CaseFile` model, `Customer::caseFiles()`.
+- [x] API: list (filter by status, customer), show, create, update, close,
       reopen, delete (refused once a message links to it). Tenant-scoped
       through `$request->user()->corporation`.
-- [ ] `web/`: "Sager" in the sidebar; `/cases` (open first, status filter),
+- [x] `web/`: "Sager" in the sidebar; `/cases` (open first, status filter),
       `/cases/:id` (title, number, address, status, customer link), "Ny
       sag" (also from the customer page, customer preselected, address
       prefilled).
-- [ ] The customer page lists the customer's sager.
-- [ ] Customer erasure: decide and implement what happens to their sager
+- [x] The customer page lists the customer's sager.
+- [x] Customer erasure: decide and implement what happens to their sager
       (see open questions).
-- [ ] Events.
+- [x] Events.
 
 **Verify:** `make unit`, `make test`.
+
+Built 2026-12-17. `make unit` green (10 new tests in
+`tests/Feature/CaseFiles/CaseFileControllerTest.php`); `make test` green for
+`tests/e2e/cases.spec.ts`. Two failures in `tests/e2e/email.spec.ts` (the
+composer not unfolding on click) are in code this slice does not touch.
+
+How it turned out:
+- Erasing a customer keeps their sager, closed and scrubbed (title
+  "Erased case", no number or address); the soft-deleted customer hides
+  them from `/api/cases` and makes them 404.
+- `GET /api/cases` defaults to open sager; `status=closed|all` and
+  `customer_id` filter. Deleting is not yet refused for a linked sag —
+  that check arrives with `messages.case_file_id` in slice 3.
 
 ### Slice 2 — Tags and projekter
 

@@ -4,6 +4,8 @@ import ForgotPassword from '@/pages/auth/forgot-password';
 import Login from '@/pages/auth/login';
 import ResetPassword from '@/pages/auth/reset-password';
 import BookingPage from '@/pages/booking/page';
+import CasesIndex from '@/pages/cases/index';
+import CasesShow from '@/pages/cases/show';
 import CorporationEdit from '@/pages/corporation/edit';
 import CustomersIndex from '@/pages/customers/index';
 import CustomersShow from '@/pages/customers/show';
@@ -46,6 +48,8 @@ export function App() {
                         <Route path="/invitations/:id/edit" element={<InvitationForm />} />
                         <Route path="/invitations/:id" element={<InvitationShow />} />
                     </Route>
+                    <Route path="/cases" element={<CasesIndex />} />
+                    <Route path="/cases/:id" element={<CasesShow />} />
                     <Route path="/customers" element={<CustomersIndex />} />
                     <Route path="/customers/:id" element={<CustomersShow />} />
                     {/* Name/email are admin-managed from the Staff list now,

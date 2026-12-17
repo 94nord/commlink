@@ -1,0 +1,128 @@
+import { api } from '@/api/client';
+import ConfirmDialog from '@/components/confirm-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { usePageTitle } from '@/hooks/use-page-title';
+import AppLayout from '@/layouts/app-layout';
+import CaseFormDialog from '@/pages/cases/case-form-dialog';
+import { caseLabel, type CaseFile } from '@/pages/cases/types';
+import { type BreadcrumbItem } from '@/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+/**
+ * One sag: what it is, whose it is, and whether it is still open. Messages
+ * and tags join it in later slices of docs/cases-plan.md.
+ */
+export default function CasesShow() {
+    const { t } = useTranslation('cases');
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+
+    const { data } = useQuery({
+        queryKey: ['cases', id],
+        queryFn: () => api.get<{ caseFile: CaseFile }>(`/api/cases/${id}`),
+    });
+    const caseFile = data?.caseFile;
+
+    usePageTitle(caseFile ? caseLabel(caseFile) : t('case_fallback_title'));
+    const breadcrumbs: BreadcrumbItem[] = [
+        { title: t('title'), href: '/cases' },
+        { title: caseFile ? caseLabel(caseFile) : '…', href: `/cases/${id}` },
+    ];
+
+    const [editing, setEditing] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+    const setStatus = useMutation({
+        mutationFn: (action: 'close' | 'reopen') => api.post(`/api/cases/${id}/${action}`),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cases'] }),
+    });
+
+    const deleteCase = useMutation({
+        mutationFn: () => api.delete(`/api/cases/${id}`),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['cases'] });
+            navigate('/cases');
+        },
+    });
+
+    if (!caseFile) {
+        return (
+            <AppLayout breadcrumbs={breadcrumbs}>
+                <div className="p-4" />
+            </AppLayout>
+        );
+    }
+
+    const open = caseFile.status === 'open';
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-xl font-semibold">{caseFile.title}</h1>
+                            <Badge variant={open ? 'default' : 'secondary'}>{open ? t('status_open') : t('status_closed')}</Badge>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
+                                onClick={() => setEditing(true)}
+                            >
+                                <Pencil className="h-4 w-4" />
+                                <span className="sr-only">{t('edit_case')}</span>
+                            </Button>
+                        </div>
+                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                            <dt className="text-neutral-500">{t('customer')}</dt>
+                            <dd>
+                                <Link to={`/customers/${caseFile.customer.id}`} className="underline-offset-4 hover:underline">
+                                    {caseFile.customer.name}
+                                </Link>
+                            </dd>
+                            {caseFile.reference && (
+                                <>
+                                    <dt className="text-neutral-500">{t('reference')}</dt>
+                                    <dd>{caseFile.reference}</dd>
+                                </>
+                            )}
+                            {caseFile.address && (
+                                <>
+                                    <dt className="text-neutral-500">{t('address')}</dt>
+                                    <dd>{caseFile.address}</dd>
+                                </>
+                            )}
+                        </dl>
+                    </div>
+
+                    <div className="flex shrink-0 gap-2">
+                        <Button variant="outline" disabled={setStatus.isPending} onClick={() => setStatus.mutate(open ? 'close' : 'reopen')}>
+                            {open ? t('close_case') : t('reopen_case')}
+                        </Button>
+                        <Button variant="ghost" className="text-neutral-400 hover:text-red-600" onClick={() => setConfirmingDelete(true)}>
+                            {t('delete_case')}
+                        </Button>
+                    </div>
+                </div>
+
+                <CaseFormDialog open={editing} onOpenChange={setEditing} caseFile={caseFile} />
+
+                <ConfirmDialog
+                    open={confirmingDelete}
+                    onOpenChange={setConfirmingDelete}
+                    title={t('delete_case_title')}
+                    description={t('delete_case_description')}
+                    confirmLabel={t('delete_case')}
+                    onConfirm={() => deleteCase.mutate()}
+                    processing={deleteCase.isPending}
+                />
+            </div>
+        </AppLayout>
+    );
+}

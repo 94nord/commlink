@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import AddressesCard, { type CustomerAddress } from '@/pages/customers/addresses-card';
+import CaseFilesCard from '@/pages/customers/case-files-card';
 import InvitationsCard from '@/pages/invitations/customer-card';
 import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -159,6 +160,8 @@ export default function CustomersShow() {
                 </div>
 
                 <AddressesCard customerId={id!} phones={customer.phones} emails={customer.emails} />
+
+                <CaseFilesCard customer={customer} />
 
                 {user?.modules.includes('invitations') && <InvitationsCard customerId={id!} />}
 
