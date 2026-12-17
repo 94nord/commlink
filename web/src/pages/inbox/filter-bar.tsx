@@ -98,28 +98,7 @@ export default function FilterBar({ filters, view, views }: { filters: InboxFilt
                 aria-label={t('search_placeholder')}
             />
             <div className="flex flex-wrap items-center gap-1.5">
-                <TagFilter />
-                <select
-                    aria-label={t('filter_channel')}
-                    value={filters.channel ?? ''}
-                    onChange={(e) => setParam('channel', e.target.value || null)}
-                    className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-                >
-                    <option value="">{t('filter_channel_any')}</option>
-                    <option value="sms">{t('channel_sms')}</option>
-                    <option value="email">{t('channel_email')}</option>
-                </select>
-                <select
-                    aria-label={t('filter_case')}
-                    value={filters.case ?? ''}
-                    onChange={(e) => setParam('case', e.target.value || null)}
-                    className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-                >
-                    <option value="">{t('filter_case_any')}</option>
-                    <option value="has">{t('filter_case_has')}</option>
-                    <option value="none">{t('filter_case_none')}</option>
-                </select>
-
+                <TagFilter triggerClassName="h-8 px-3 text-sm" />
                 <div className="ml-auto flex items-center gap-1">
                     {view === null && hasFilters(filters) && (
                         <Button size="sm" variant="outline" className="h-8" onClick={() => setNaming('new')}>

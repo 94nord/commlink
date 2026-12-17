@@ -1,7 +1,6 @@
 import { api, ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,7 +9,7 @@ import { caseLabel } from '@/pages/cases/types';
 import AttachmentView from '@/pages/inbox/attachment';
 import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
-import CustomerBox from '@/pages/inbox/customer-box';
+import CustomerSheet from '@/pages/inbox/customer-box';
 import { EmailMessage } from '@/pages/inbox/email-message';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
 import NoteCard from '@/pages/inbox/note-card';
@@ -612,7 +611,15 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                             }}
                         />
                     ) : (
-                        <Badge variant="secondary">{t('customer_badge')}</Badge>
+                        conversation.customerId !== null && (
+                            <CustomerSheet
+                                customerId={conversation.customerId}
+                                name={displayName ?? ''}
+                                identities={conversation.identities}
+                                tags={conversation.tags}
+                                openCaseFiles={openCaseFiles}
+                            />
+                        )
                     ))}
 
                 {conversation && (
@@ -628,15 +635,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     </Button>
                 )}
             </header>
-
-            {conversation && conversation.customerId !== null && (
-                <CustomerBox
-                    customerId={conversation.customerId}
-                    tags={conversation.tags}
-                    openCaseFiles={openCaseFiles}
-                    startsFolded={conversation.messages.length > 0}
-                />
-            )}
 
             {/* One row for both levels of the view: which address on the
                 left, which exchange on it on the right. They were two rows

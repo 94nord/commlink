@@ -1,67 +1,98 @@
 import TagsField from '@/components/tags/tags-field';
-import { tagLabel, type TagRef } from '@/components/tags/types';
+import type { TagRef } from '@/components/tags/types';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { caseLabel } from '@/pages/cases/types';
-import type { CaseRef } from '@/pages/inbox/shared';
-import { ChevronRight, FolderOpen } from 'lucide-react';
+import type { CaseRef, ConversationIdentity } from '@/pages/inbox/shared';
+import { FolderOpen, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 /**
- * Who this is, in the firm's own terms: the person's tags (set right here)
- * and their open sager (docs/cases-plan.md, decision 24). Folded to one
- * line once there is a conversation to read, so it does not take the
- * timeline's room.
+ * Who this is, in the firm's own terms: the person's addresses, their tags
+ * (set right here) and their open sager (docs/cases-plan.md, decision 24).
+ * A button in the conversation header opens it as a panel from the right,
+ * like the full email, so it never takes the timeline's room.
  */
-export default function CustomerBox({
+export default function CustomerSheet({
     customerId,
+    name,
+    identities,
     tags,
     openCaseFiles,
-    startsFolded,
 }: {
     customerId: number;
+    name: string;
+    identities: ConversationIdentity[];
     tags: TagRef[];
     openCaseFiles: CaseRef[];
-    startsFolded: boolean;
 }) {
     const { t } = useTranslation('inbox');
-    const [open, setOpen] = useState(!startsFolded);
-
-    const summary = [...openCaseFiles.map(caseLabel), ...tags.map(tagLabel)];
+    const [open, setOpen] = useState(false);
 
     return (
-        <div className="border-b px-4 py-2 text-sm">
-            <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground flex w-full min-w-0 items-center gap-1.5 text-left text-xs"
-                aria-expanded={open}
-                onClick={() => setOpen((value) => !value)}
-            >
-                <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
-                <span className="shrink-0 font-medium">{t('customer_box')}</span>
-                {!open && <span className="truncate">{summary.length > 0 ? `· ${summary.join(' · ')}` : `· ${t('customer_box_empty')}`}</span>}
-            </button>
+        <>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}>
+                <UserRound className="h-4 w-4" />
+                {t('customer_box')}
+            </Button>
 
-            {open && (
-                <div className="mt-2 space-y-2 pl-5">
-                    <TagsField type="customer" id={customerId} tags={tags} />
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {openCaseFiles.map((caseFile) => (
-                            <Link
-                                key={caseFile.id}
-                                to={`/cases/${caseFile.id}`}
-                                className="bg-muted hover:bg-muted/70 inline-flex max-w-[16rem] items-center gap-1 rounded px-1.5 py-0.5 text-xs"
-                            >
-                                <FolderOpen className="h-3 w-3 shrink-0" aria-hidden />
-                                <span className="truncate">{caseLabel(caseFile)}</span>
-                            </Link>
-                        ))}
-                        <Link to={`/customers/${customerId}`} className="text-muted-foreground text-xs underline-offset-2 hover:underline">
-                            {openCaseFiles.length === 0 ? t('customer_box_no_cases') : t('customer_box_open_customer')}
-                        </Link>
+            <Sheet open={open} onOpenChange={setOpen}>
+                <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+                    <SheetHeader className="border-b px-6 py-4 text-left">
+                        <SheetTitle className="pr-8 text-base">{name}</SheetTitle>
+                        <SheetDescription className="sr-only">{t('customer_box_description')}</SheetDescription>
+                    </SheetHeader>
+
+                    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-4 text-sm">
+                        {identities.length > 0 && (
+                            <section className="space-y-1.5">
+                                <h3 className="text-muted-foreground text-xs font-medium">{t('customer_box_addresses')}</h3>
+                                <ul className="space-y-1">
+                                    {identities.map((identity) => (
+                                        <li key={identity.id} className={identity.status === 'active' ? '' : 'text-muted-foreground'}>
+                                            {identity.value}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        )}
+
+                        <section className="space-y-1.5">
+                            <h3 className="text-muted-foreground text-xs font-medium">{t('customer_box_tags')}</h3>
+                            <TagsField type="customer" id={customerId} tags={tags} />
+                        </section>
+
+                        <section className="space-y-1.5">
+                            <h3 className="text-muted-foreground text-xs font-medium">{t('customer_box_cases')}</h3>
+                            {openCaseFiles.length === 0 ? (
+                                <p className="text-muted-foreground">{t('customer_box_no_open_cases')}</p>
+                            ) : (
+                                <ul className="space-y-1">
+                                    {openCaseFiles.map((caseFile) => (
+                                        <li key={caseFile.id}>
+                                            <Link
+                                                to={`/cases/${caseFile.id}`}
+                                                className="inline-flex max-w-full items-center gap-1.5 hover:underline"
+                                            >
+                                                <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                                <span className="truncate">{caseLabel(caseFile)}</span>
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
                     </div>
-                </div>
-            )}
-        </div>
+
+                    <div className="border-t px-6 py-3">
+                        <Button variant="outline" size="sm" asChild>
+                            <Link to={`/customers/${customerId}`}>{t('customer_box_open_customer')}</Link>
+                        </Button>
+                    </div>
+                </SheetContent>
+            </Sheet>
+        </>
     );
 }

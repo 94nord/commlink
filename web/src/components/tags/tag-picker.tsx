@@ -3,6 +3,7 @@ import { tagLabel, usableTags, useTagPool, type TagRef } from '@/components/tags
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -17,6 +18,8 @@ interface TagPickerProps {
     /** What the trigger says; defaults to "Tag". */
     label?: ReactNode;
     triggerVariant?: 'outline' | 'ghost';
+    /** Overrides the compact trigger, e.g. to match a toolbar's buttons. */
+    triggerClassName?: string;
 }
 
 /**
@@ -24,7 +27,7 @@ interface TagPickerProps {
  * projekt; creating one is offered only once nothing matches — the defence
  * against near-duplicates (docs/cases-plan.md, decision 10).
  */
-export default function TagPicker({ onPick, exclude = [], allowCreate = true, label, triggerVariant = 'outline' }: TagPickerProps) {
+export default function TagPicker({ onPick, exclude = [], allowCreate = true, label, triggerVariant = 'outline', triggerClassName }: TagPickerProps) {
     const { t } = useTranslation('tags');
     const queryClient = useQueryClient();
     const { data: pool } = useTagPool();
@@ -71,7 +74,7 @@ export default function TagPicker({ onPick, exclude = [], allowCreate = true, la
             }}
         >
             <PopoverTrigger asChild>
-                <Button type="button" variant={triggerVariant} size="sm" className="h-7 gap-1 px-2 text-xs">
+                <Button type="button" variant={triggerVariant} size="sm" className={cn('h-7 gap-1 px-2 text-xs', triggerClassName)}>
                     <Plus className="h-3 w-3" />
                     {label ?? t('tag')}
                 </Button>

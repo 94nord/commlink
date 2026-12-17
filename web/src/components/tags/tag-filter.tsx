@@ -25,7 +25,8 @@ export function useTagFilter(): { tagIds: number[]; query: string } {
     return { tagIds, query: tagIds.map((id) => `&tag[]=${id}`).join('') };
 }
 
-export default function TagFilter() {
+/** `triggerClassName` sizes the picker's button to sit among a toolbar's own. */
+export default function TagFilter({ triggerClassName }: { triggerClassName?: string }) {
     const { t } = useTranslation('tags');
     const [searchParams, setSearchParams] = useSearchParams();
     const { data: pool } = useTagPool();
@@ -51,6 +52,7 @@ export default function TagFilter() {
                 label={t('filter_by_tag')}
                 onPick={(tag) => set([...tagIds, tag.id])}
                 triggerVariant="outline"
+                triggerClassName={triggerClassName}
             />
         </div>
     );

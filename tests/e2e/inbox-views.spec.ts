@@ -12,11 +12,11 @@ test('the list is searched on the server, filtered by tag, and saved as a visnin
     await page.goto('/inbox?view=open');
 
     // Words in a message find the conversation they are in.
-    await page.getByRole('textbox', { name: /^Search name/ }).fill('boiler');
+    await page.getByRole('textbox', { name: 'Search…' }).fill('boiler');
     await expect(page).toHaveURL(/q=boiler/);
     await expect(page.getByRole('link', { name: /\+4561234567/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Broadcast Anna/ })).toBeHidden();
-    await page.getByRole('textbox', { name: /^Search name/ }).fill('');
+    await page.getByRole('textbox', { name: 'Search…' }).fill('');
     await expect(page).not.toHaveURL(/q=/);
 
     // A tag narrows it to the people carrying it.

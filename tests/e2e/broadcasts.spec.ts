@@ -59,11 +59,11 @@ test('the inbox views sit in the sidebar and the customer box shows open cases',
     await page.getByRole('link', { name: /Sag Sender/ }).click();
     await page.waitForURL(/\/inbox\/\d+\?view=open$/);
 
-    // Folded to one line once there are messages; unfolded, its case is a link.
-    const box = page.getByRole('button', { name: /^Customer/ });
-    await expect(box).toHaveAttribute('aria-expanded', 'false');
-    await box.click();
-    await expect(page.getByRole('link', { name: '2001 · Leaking roof' }).first()).toBeVisible();
+    // The customer opens as a panel from the right; its open case is a link.
+    await page.getByRole('button', { name: 'Customer', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Sag Sender' });
+    await expect(sheet.getByRole('link', { name: '2001 · Leaking roof' })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Open the customer' })).toBeVisible();
 });
 
 test('a broadcast goes to everyone carrying a tag, each in their own conversation', async ({ page, request }) => {
