@@ -397,14 +397,16 @@ How it turned out:
 
 Built 2026-12-17, decided with the first customer in mind:
 - The composer's sag selector is gone. A message is about a sag when sent
-  from the sag's page (`?case=`, shown as a chip that can be dropped), or
-  when linked afterwards from its own chip; the composer no longer
-  suggests the person's only open sag.
+  from the sag's page (`?case=`, shown as a chip that can be dropped); the
+  composer no longer suggests the person's only open sag. The "Link to
+  case" offer under every message is gone too: a message's sag is shown,
+  read only. (`PATCH …/messages/{id}` still exists on the server.)
 - **Conversations carry tags** from the shared pool (taggable type
   `conversation`). They go on from the composer as a reply goes out
   (`tagIds` on both send endpoints, checked before anything is sent), show
-  first on the inbox row and under the conversation header (removable
-  there), and **stay when the conversation is archived**. The inbox tag
+  first on the inbox row, are put on and taken off in the conversation's
+  header with the same tag control as customers and sager (one shared
+  `TagList` component), and **stay when the conversation is archived**. The inbox tag
   filter matches a conversation's tags too. Erasing a customer takes their
   conversation's tags off.
 

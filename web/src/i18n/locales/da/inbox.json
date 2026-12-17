@@ -127,9 +127,6 @@
     "full_email_to": "Til",
     "full_email_cc": "Cc",
     "full_email_date": "Dato",
-    "case_chip_change": "Skift sag for denne besked",
-    "case_link": "Tilknyt sag",
-    "case_remove": "Fjern fra sag",
     "customer_box": "Kunde",
     "customer_box_open_customer": "Åbn kunden",
     "broadcast_chip": "Udsendelse: {{subject}}",
@@ -152,6 +149,5 @@
     "customer_box_no_open_cases": "Ingen åbne sager.",
     "tag_conversation": "Tag samtalen",
     "reply_about_case": "Om {{case}}",
-    "reply_about_case_remove": "Ikke om denne sag",
-    "conversation_tags": "Samtalens tags"
+    "reply_about_case_remove": "Ikke om denne sag"
 }

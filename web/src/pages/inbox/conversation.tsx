@@ -1,8 +1,8 @@
 import { api, ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
-import TagChip from '@/components/tags/tag-chip';
-import TagPicker from '@/components/tags/tag-picker';
+import TagList from '@/components/tags/tag-list';
+import TagsField from '@/components/tags/tags-field';
 import type { TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -12,7 +12,6 @@ import { caseLabel } from '@/pages/cases/types';
 import AttachmentView from '@/pages/inbox/attachment';
 import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
-import ConversationTags from '@/pages/inbox/conversation-tags';
 import CustomerSheet from '@/pages/inbox/customer-box';
 import { EmailMessage } from '@/pages/inbox/email-message';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
@@ -22,7 +21,6 @@ import {
     formatExact,
     formatTimestamp,
     POLL_MS,
-    type CaseRef,
     type ConversationDetail,
     type ConversationSummary,
     type MessageItem,
@@ -606,6 +604,13 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                             {onlyIdentity.value}
                         </span>
                     )}
+
+                    {/* The conversation's own tags — what is going on with
+                        this person now — put on and taken off right here,
+                        the same way as on a customer or a sag. */}
+                    {conversation && !isReadOnly && (
+                        <TagsField type="conversation" id={conversation.id} tags={conversation.conversationTags ?? []} className="mt-1 basis-full" />
+                    )}
                 </div>
 
                 {conversation &&
@@ -643,8 +648,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     </Button>
                 )}
             </header>
-
-            {conversation && <ConversationTags conversationId={conversation.id} tags={conversation.conversationTags ?? []} />}
 
             {/* One row for both levels of the view: which address on the
                 left, which exchange on it on the right. They were two rows
@@ -764,7 +767,6 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                     subject={entry.subject}
                                     conversationId={id}
                                     customerName={displayName ?? null}
-                                    openCaseFiles={openCaseFiles}
                                     onMediaLoad={pinToBottom}
                                 />
                             ),
@@ -945,25 +947,16 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                         )}
 
                                         {showsConversationTags && (
-                                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                                {pendingTags.map((tag) => (
-                                                    <TagChip
-                                                        key={tag.id}
-                                                        tag={tag}
-                                                        onRemove={() => setPendingTags((current) => current.filter((item) => item.id !== tag.id))}
-                                                    />
-                                                ))}
-                                                <TagPicker
-                                                    exclude={[...pendingTags, ...(conversation?.conversationTags ?? [])].map((tag) => tag.id)}
-                                                    label={t('tag_conversation')}
-                                                    onPick={(tag) => {
-                                                        setPendingTags((current) => [...current, tag]);
-                                                        setEngaged(true);
-                                                    }}
-                                                    triggerVariant="ghost"
-                                                    triggerClassName="h-8 px-2 text-xs"
-                                                />
-                                            </div>
+                                            <TagList
+                                                tags={pendingTags}
+                                                label={t('tag_conversation')}
+                                                onAdd={(tag) => {
+                                                    setPendingTags((current) => [...current, tag]);
+                                                    setEngaged(true);
+                                                }}
+                                                onRemove={(tag) => setPendingTags((current) => current.filter((item) => item.id !== tag.id))}
+                                                triggerClassName="h-8 px-2 text-xs"
+                                            />
                                         )}
                                     </div>
                                 )}
@@ -1009,14 +1002,12 @@ function Bubble({
     subject,
     conversationId,
     customerName,
-    openCaseFiles,
     onMediaLoad,
 }: {
     message: MessageItem;
     subject: string | null;
     conversationId: number;
     customerName: string | null;
-    openCaseFiles: CaseRef[];
     onMediaLoad: () => void;
 }) {
     const { t, i18n } = useTranslation('inbox');
@@ -1065,14 +1056,7 @@ function Bubble({
     // An email reads as a short letter, not a bubble — see EmailMessage.
     if (message.email) {
         return (
-            <EmailMessage
-                message={message}
-                conversationId={conversationId}
-                customerName={customerName}
-                subject={subject}
-                openCaseFiles={openCaseFiles}
-                onMediaLoad={onMediaLoad}
-            />
+            <EmailMessage message={message} conversationId={conversationId} customerName={customerName} subject={subject} onMediaLoad={onMediaLoad} />
         );
     }
 
@@ -1138,7 +1122,7 @@ function Bubble({
                     {formatTimestamp(message.sentAt)}
                 </span>
                 {message.automatic && <span>· {t('automatic_reply')}</span>}
-                <CaseFileChip message={message} conversationId={conversationId} openCaseFiles={openCaseFiles} className="ml-2" />
+                <CaseFileChip caseFile={message.caseFile} className="ml-2" />
             </div>
         </li>
     );

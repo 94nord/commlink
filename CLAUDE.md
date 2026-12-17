@@ -151,17 +151,21 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   belongs to a **projekt**; archiving a projekt hides its tags from
   pickers. They attach to customers, sager and **conversations** through
   polymorphic `taggables`. A customer's tags are lasting facts about the
-  person; a conversation's are what is going on now, put on from the
-  composer as a reply goes out (`tagIds`, via `App\Tags\AttachTags`),
-  taken off under the conversation header, and kept through archiving.
+  person; a conversation's are what is going on now, put on and taken off
+  in the conversation's header, or from the composer as a reply goes out
+  (`tagIds`, via `App\Tags\AttachTags`), and kept through archiving.
+  Everywhere tags are shown and changed it is one component,
+  `web/src/components/tags/tag-list.tsx` (`TagsField` binds it to a
+  record, `TagFilter` to the URL).
   The inbox tag filter matches either, or a sag a message is about; filtering by several tags means all of them. A tag's colour
   is never stored or picked: its name prefers one of nine distinct colours
   (`TagColor::forName`), and `App\Tags\TagPalette` moves a newer tag on to
   the next free colour when an older one in the firm has it. The web
   palette lives in `web/src/components/tags/colors.ts`.
 - **A message can be about a sag** (`messages.case_file_id`): set when a
-  message is sent from the sag's own page (`?case=`), or linked afterwards
-  from the message's chip — the composer has no sag selector. An email
+  message is sent from the sag's own page (`?case=`) — there is no
+  picking a sag on each message, and the composer has no sag selector; a
+  message's sag shows as a read-only link on it. An email
   reply inherits it through threading (adapters with `threadsByKey`); SMS
   never guesses. A reply on a closed sag links to it
   without reopening it.

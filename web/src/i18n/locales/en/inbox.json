@@ -127,9 +127,6 @@
     "full_email_to": "To",
     "full_email_cc": "Cc",
     "full_email_date": "Date",
-    "case_chip_change": "Change case for this message",
-    "case_link": "Link to case",
-    "case_remove": "Remove from case",
     "customer_box": "Customer",
     "customer_box_open_customer": "Open the customer",
     "broadcast_chip": "Broadcast: {{subject}}",
@@ -152,6 +149,5 @@
     "customer_box_no_open_cases": "No open cases.",
     "tag_conversation": "Tag conversation",
     "reply_about_case": "About {{case}}",
-    "reply_about_case_remove": "Not about this case",
-    "conversation_tags": "Conversation tags"
+    "reply_about_case_remove": "Not about this case"
 }

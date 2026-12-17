@@ -1,7 +1,5 @@
-import TagChip from '@/components/tags/tag-chip';
-import TagPicker from '@/components/tags/tag-picker';
+import TagList from '@/components/tags/tag-list';
 import { useTagPool, type TagPool, type TagRef } from '@/components/tags/types';
-import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 
@@ -45,20 +43,15 @@ export default function TagFilter({ triggerClassName, className }: { triggerClas
     }
 
     return (
-        // The button first, so picking a tag never moves it: the chips
-        // gather after it and wrap.
-        <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-            <TagPicker
-                allowCreate={false}
-                exclude={tagIds}
-                label={t('filter_by_tag')}
-                onPick={(tag) => set([...tagIds, tag.id])}
-                triggerVariant="outline"
-                triggerClassName={triggerClassName}
-            />
-            {selected.map((tag) => (
-                <TagChip key={tag.id} tag={tag} onRemove={() => set(tagIds.filter((id) => id !== tag.id))} />
-            ))}
-        </div>
+        <TagList
+            tags={selected}
+            allowCreate={false}
+            label={t('filter_by_tag')}
+            onAdd={(tag) => set([...tagIds, tag.id])}
+            onRemove={(tag) => set(tagIds.filter((id) => id !== tag.id))}
+            triggerVariant="outline"
+            triggerClassName={triggerClassName}
+            className={className}
+        />
     );
 }
