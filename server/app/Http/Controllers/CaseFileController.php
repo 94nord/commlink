@@ -3,16 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CaseFileStatus;
+use App\Enums\MessageDirection;
 use App\Http\Requests\StoreCaseFileRequest;
 use App\Http\Requests\UpdateCaseFileRequest;
 use App\Models\CaseFile;
 use App\Models\Customer;
 use App\Models\Message;
+use App\Models\Thread;
 use App\Support\EventRecorder;
 use App\Support\TableQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -179,8 +182,11 @@ class CaseFileController extends Controller
     }
 
     /**
-     * Every message about this sag, across channels, newest first — each
-     * with the conversation it lives in, so the client can open it there.
+     * What has been said about the sag, one row per thread rather than per
+     * message: a thread linked to the sag, or one holding messages sent
+     * about it. Each row says who wrote last about the sag — the firm or the
+     * customer — so the sag shows who is waiting, and links into the inbox
+     * narrowed to that thread.
      */
     public function messages(Request $request, int $caseFile): JsonResponse
     {
@@ -189,26 +195,77 @@ class CaseFileController extends Controller
 
         $messages = $caseFile->messages()
             ->with('user:id,name')
-            ->orderByDesc('sent_at')
-            ->orderByDesc('id')
-            ->limit(200)
+            ->orderBy('sent_at')
+            ->orderBy('id')
             ->get();
+
+        // Threads linked to the sag count even before anything is said in them.
+        $threadIds = $messages->pluck('thread_id')->filter()
+            ->merge(Thread::query()->where('case_file_id', $caseFile->id)->pluck('id'))
+            ->unique()->values();
+        $threads = Thread::query()
+            ->whereKey($threadIds)
+            ->with('identity')
+            ->withCount('messages')
+            ->get()
+            ->keyBy('id');
+        // A thread since deleted leaves its messages with the sag, threadless.
+        $threadIds = $threadIds->filter(fn ($id) => $threads->has($id))->values();
+        $loose = $messages->reject(fn (Message $message) => $threads->has($message->thread_id))->values();
+
+        $rows = $threadIds
+            ->map(fn ($threadId) => $this->threadRow($threads[$threadId], $messages->where('thread_id', $threadId)->values(), $caseFile, $conversationId))
+            // Lines that belong to no thread (a delivery failure, say) still
+            // belong to the sag.
+            ->when($loose->isNotEmpty(), fn ($rows) => $rows->push($this->threadRow(null, $loose, $caseFile, $conversationId)))
+            ->sortByDesc(fn (array $row) => $row['lastAt'] ?? '')
+            ->values();
 
         return response()->json([
             // Where "Send message" goes: the person's conversation, or none
             // yet — then the first message starts it.
             'conversationId' => $conversationId,
-            'messages' => $messages->map(fn (Message $message) => [
-                'id' => $message->id,
-                'conversationId' => $message->conversation_id ?? $conversationId,
-                'threadId' => $message->thread_id,
-                'channel' => $message->channel?->value,
-                'direction' => $message->direction->value,
-                'body' => $message->body,
-                'sentAt' => $message->sent_at?->toIso8601String(),
-                'author' => $message->user?->name,
-            ]),
+            'summary' => [
+                'threads' => $rows->count(),
+                'messages' => $messages->count(),
+                'lastContactAt' => $messages->last()?->sent_at?->toIso8601String(),
+                'awaitingUs' => $rows->where('awaiting', 'us')->count(),
+            ],
+            'threads' => $rows,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, Message>  $messages  the thread's messages about the sag, oldest first
+     * @return array<string, mixed>
+     */
+    private function threadRow(?Thread $thread, $messages, CaseFile $caseFile, ?int $conversationId): array
+    {
+        $last = $messages->last();
+        // An auto-reply is not the customer answering.
+        $lastSaid = $messages->reject(fn (Message $message) => $message->automatic)->last();
+
+        return [
+            'id' => $thread?->id,
+            'conversationId' => $last?->conversation_id ?? $conversationId,
+            'addressType' => $thread?->identity?->address_type->value,
+            'address' => $thread?->identity?->value,
+            'subject' => $thread?->subject,
+            'channel' => $last?->channel?->value,
+            // Linked as a whole, or only some of its messages are about the sag.
+            'linked' => $thread !== null && $thread->case_file_id === $caseFile->id,
+            'messageCount' => $messages->count(),
+            'threadMessageCount' => $thread === null ? $messages->count() : (int) $thread->messages_count,
+            'firstAt' => $messages->first()?->sent_at?->toIso8601String(),
+            'lastAt' => $last?->sent_at?->toIso8601String(),
+            'awaiting' => $lastSaid === null ? null : ($lastSaid->direction === MessageDirection::Inbound ? 'us' : 'customer'),
+            'last' => $last === null ? null : [
+                'direction' => $last->direction->value,
+                'body' => $last->body,
+                'author' => $last->user?->name,
+                'sentAt' => $last->sent_at?->toIso8601String(),
+            ],
+        ];
     }
 
     /**

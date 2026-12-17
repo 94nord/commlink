@@ -32,7 +32,7 @@ export default function CasesShow() {
     const caseFile = data?.caseFile;
     const { data: messages } = useCaseMessages(id);
     // The server refuses too; this just doesn't offer what it would refuse.
-    const deletable = messages !== undefined && messages.messages.length === 0;
+    const deletable = messages !== undefined && messages.summary.messages === 0;
 
     usePageTitle(caseFile ? caseLabel(caseFile) : t('case_fallback_title'));
     const breadcrumbs: BreadcrumbItem[] = [

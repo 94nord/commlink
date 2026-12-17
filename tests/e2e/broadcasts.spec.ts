@@ -40,7 +40,9 @@ test('a message sent from a case is about that case, and the case lists it', asy
     await page.waitForURL(/\/inbox\/\d+/);
 
     await page.goto(casePath);
+    // One row for the thread, with the last word and who is waiting.
     await expect(page.getByText('We will look at the roof on Monday.')).toBeVisible();
+    await expect(page.getByText('Awaiting customer')).toBeVisible();
     // Messages are about it now, so it is closed rather than deleted.
     await expect(page.getByRole('button', { name: 'Delete case' })).toBeHidden();
 });

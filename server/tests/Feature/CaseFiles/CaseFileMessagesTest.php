@@ -201,7 +201,7 @@ class CaseFileMessagesTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_the_sag_lists_its_messages_and_cannot_be_deleted_once_it_has_some()
+    public function test_the_sag_lists_its_threads_and_cannot_be_deleted_once_it_has_messages()
     {
         $thread = $this->smsThread();
         $caseFile = CaseFile::factory()->for($this->customer)->create();
@@ -211,9 +211,15 @@ class CaseFileMessagesTest extends TestCase
         $this->actingAs($this->user)->getJson("/api/cases/{$caseFile->id}/messages")
             ->assertOk()
             ->assertJsonPath('conversationId', $this->conversation->id)
-            ->assertJsonCount(1, 'messages')
-            ->assertJsonPath('messages.0.body', 'Om sagen')
-            ->assertJsonPath('messages.0.conversationId', $this->conversation->id);
+            ->assertJsonPath('summary.messages', 1)
+            ->assertJsonCount(1, 'threads')
+            ->assertJsonPath('threads.0.id', $thread->id)
+            ->assertJsonPath('threads.0.messageCount', 1)
+            ->assertJsonPath('threads.0.threadMessageCount', 2)
+            ->assertJsonPath('threads.0.linked', false)
+            ->assertJsonPath('threads.0.last.body', 'Om sagen')
+            ->assertJsonPath('threads.0.awaiting', 'customer')
+            ->assertJsonPath('threads.0.conversationId', $this->conversation->id);
 
         $this->actingAs($this->user)->deleteJson("/api/cases/{$caseFile->id}")->assertJsonValidationErrors('caseFile');
         $this->assertNotNull($caseFile->fresh());
@@ -253,6 +259,29 @@ class CaseFileMessagesTest extends TestCase
 
         $this->actingAs($this->user)->getJson("/api/conversations/{$this->conversation->id}")
             ->assertJsonPath('conversation.threads.0.caseFile.id', $caseFile->id);
+    }
+
+    public function test_the_sag_shows_a_thread_waiting_on_the_firm_when_the_customer_wrote_last()
+    {
+        $thread = $this->smsThread();
+        $caseFile = CaseFile::factory()->for($this->customer)->create();
+        $thread->update(['case_file_id' => $caseFile->id]);
+        $this->outbound($thread, Channel::Sms, $caseFile);
+        Message::factory()->create([
+            'corporation_id' => $this->corporation->id,
+            'thread_id' => $thread->id,
+            'case_file_id' => $caseFile->id,
+            'channel' => Channel::Sms,
+            'direction' => MessageDirection::Inbound,
+            'body' => 'Hvornår kommer I?',
+            'sent_at' => now(),
+        ]);
+
+        $this->actingAs($this->user)->getJson("/api/cases/{$caseFile->id}/messages")
+            ->assertJsonPath('threads.0.linked', true)
+            ->assertJsonPath('threads.0.awaiting', 'us')
+            ->assertJsonPath('threads.0.address', '+4520123456')
+            ->assertJsonPath('summary.awaitingUs', 1);
     }
 
     public function test_taking_a_thread_off_its_sag_lets_its_messages_go()

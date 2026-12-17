@@ -169,7 +169,9 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   messages about no sag along, and new ones in it — either direction, SMS
   too — inherit it. There is no picking a sag on each message, and the
   composer has no sag selector; a message does not show its sag (the
-  thread's sag picker and the sag's own page do). An email
+  thread's sag picker and the sag's own page do). The sag's page lists
+  **threads, not messages**: one row each, with who is waiting (the last
+  word about the sag) and a link into the inbox narrowed to that thread. An email
   reply inherits it through threading (adapters with `threadsByKey`); SMS
   never guesses. A reply on a closed sag links to it
   without reopening it.

@@ -409,6 +409,14 @@ Built 2026-12-17, decided with the first customer in mind:
   the sag it had before); a message sent about another sag keeps it. New
   messages in the thread, both ways, inherit the link; taking it off lets
   the thread's messages go.
+- **The sag page lists threads, not messages** (`GET /cases/{id}/messages`
+  answers `summary` + `threads`). One row per thread that is linked to the
+  sag or holds messages about it: title (subject, or "SMS · number"), who
+  is waiting — *Afventer os* when the customer wrote last about the sag,
+  *Afventer kunden* when the firm did, auto-replies not counting — the last
+  message, "n af m beskeder om sagen" when only part of the thread is, and
+  a link into the inbox narrowed to the thread. Above them one line: how
+  many threads, last contact, how many await us.
 - **Conversations carry no tags.** Tagging conversations was built and
   removed again the same day: tags belong to customers and sager only.
   Every place tags are shown and changed uses one control, `TagList`.
