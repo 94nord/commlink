@@ -6,7 +6,7 @@ import AttachmentView from '@/pages/inbox/attachment';
 import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import { formatExact, formatTimestamp, type CaseRef, type MessageItem, type OriginalEmail } from '@/pages/inbox/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, ChevronRight } from 'lucide-react';
+import { CalendarCheck, ChevronRight, Megaphone } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -94,6 +94,14 @@ export function EmailMessage({
                         <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         <Link to={`/invitations/${message.invitation.id}`} className="truncate underline-offset-2 hover:underline">
                             {t('invitation_chip', { title: message.invitation.title })}
+                        </Link>
+                    </p>
+                )}
+                {message.broadcast && (
+                    <p className="text-muted-foreground flex items-center gap-1 px-4 pt-1 text-xs font-medium">
+                        <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <Link to={`/inbox/broadcasts/${message.broadcast.id}`} className="truncate underline-offset-2 hover:underline">
+                            {t('broadcast_chip', { subject: message.broadcast.subject })}
                         </Link>
                     </p>
                 )}

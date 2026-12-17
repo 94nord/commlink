@@ -4,6 +4,9 @@ import ForgotPassword from '@/pages/auth/forgot-password';
 import Login from '@/pages/auth/login';
 import ResetPassword from '@/pages/auth/reset-password';
 import BookingPage from '@/pages/booking/page';
+import BroadcastsIndex from '@/pages/broadcasts/index';
+import BroadcastsNew from '@/pages/broadcasts/new';
+import BroadcastsShow from '@/pages/broadcasts/show';
 import CasesIndex from '@/pages/cases/index';
 import CasesShow from '@/pages/cases/show';
 import CorporationEdit from '@/pages/corporation/edit';
@@ -40,6 +43,9 @@ export function App() {
                     <Route path="/inbox" element={<InboxIndex />} />
                     {/* A conversation being drafted, before its first message exists. */}
                     <Route path="/inbox/new" element={<InboxIndex />} />
+                    <Route path="/inbox/broadcasts" element={<BroadcastsIndex />} />
+                    <Route path="/inbox/broadcasts/new" element={<BroadcastsNew />} />
+                    <Route path="/inbox/broadcasts/:id" element={<BroadcastsShow />} />
                     <Route path="/inbox/:id" element={<InboxIndex />} />
                     {/* The dashboard is gone; old links land in the inbox. */}
                     <Route path="/dashboard" element={<Navigate to="/inbox" replace />} />

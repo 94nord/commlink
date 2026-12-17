@@ -11,5 +11,6 @@
     "inbox_awaiting": "Afventer os",
     "inbox_open": "Åbne",
     "inbox_archived": "Arkiveret",
-    "inbox_views": "Indbakkens visninger"
+    "inbox_views": "Indbakkens visninger",
+    "inbox_broadcasts": "Udsendelser"
 }

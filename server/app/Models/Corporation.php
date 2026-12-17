@@ -87,6 +87,14 @@ class Corporation extends Model
     /**
      * Get the corporation's shared pool of tags.
      */
+    /**
+     * Udsendelser, drafts and sent (docs/cases-plan.md, slice 5).
+     */
+    public function broadcasts(): HasMany
+    {
+        return $this->hasMany(Broadcast::class);
+    }
+
     public function tags(): HasMany
     {
         return $this->hasMany(Tag::class);

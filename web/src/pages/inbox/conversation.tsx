@@ -36,6 +36,7 @@ import {
     CircleAlert,
     LoaderCircle,
     Mail,
+    Megaphone,
     MessageSquare,
     Paperclip,
     StickyNote,
@@ -1066,6 +1067,14 @@ function Bubble({
                         <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         <Link to={`/invitations/${message.invitation.id}`} className="truncate underline-offset-2 hover:underline">
                             {t('invitation_chip', { title: message.invitation.title })}
+                        </Link>
+                    </p>
+                )}
+                {message.broadcast && (
+                    <p className="text-muted-foreground mb-1.5 flex items-center gap-1 text-xs font-medium">
+                        <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <Link to={`/inbox/broadcasts/${message.broadcast.id}`} className="truncate underline-offset-2 hover:underline">
+                            {t('broadcast_chip', { subject: message.broadcast.subject })}
                         </Link>
                     </p>
                 )}

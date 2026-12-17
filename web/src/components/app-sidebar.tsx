@@ -38,7 +38,8 @@ export function AppSidebar() {
         refetchInterval: POLL_MS,
         enabled: !!user,
     });
-    const inInbox = location.pathname === '/inbox' || location.pathname.startsWith('/inbox/');
+    const inBroadcasts = location.pathname === '/inbox/broadcasts' || location.pathname.startsWith('/inbox/broadcasts/');
+    const inInbox = !inBroadcasts && (location.pathname === '/inbox' || location.pathname.startsWith('/inbox/'));
     const inboxView = searchParams.get('view');
 
     const baseNavItems: NavItem[] = [
@@ -55,6 +56,7 @@ export function AppSidebar() {
                 },
                 { title: t('inbox_open'), url: '/inbox?view=open', isActive: inInbox && inboxView === 'open', count: counts?.open },
                 { title: t('inbox_archived'), url: '/inbox?view=archived', isActive: inInbox && inboxView === 'archived' },
+                { title: t('inbox_broadcasts'), url: '/inbox/broadcasts', isActive: inBroadcasts },
             ],
         },
         {

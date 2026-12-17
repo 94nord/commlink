@@ -432,7 +432,7 @@ class ConversationController extends Controller
         $perPage = 50;
 
         $query = $conversation->timeline()
-            ->with(['user', 'attachments', 'invitationRecipient.invitation:id,title', 'caseFile:id,title,reference'])
+            ->with(['user', 'attachments', 'invitationRecipient.invitation:id,title', 'caseFile:id,title,reference', 'broadcastRecipient.broadcast:id,subject'])
             ->when($threadId !== null, fn ($q) => $q->where('thread_id', $threadId))
             ->when($identityId !== null, fn ($q) => $q->whereIn(
                 'thread_id',
@@ -699,6 +699,11 @@ class ConversationController extends Controller
             // message came from — sanitized before it was ever stored.
             'bodyHtml' => $message->body_html,
             'sentAt' => $message->sent_at,
+            // The udsendelse it was part of (docs/cases-plan.md, slice 5).
+            'broadcast' => $message->broadcastRecipient?->broadcast ? [
+                'id' => $message->broadcastRecipient->broadcast->id,
+                'subject' => $message->broadcastRecipient->broadcast->subject,
+            ] : null,
             // The sag this message is about (docs/cases-plan.md, slice 3).
             'caseFile' => $message->caseFile ? [
                 'id' => $message->caseFile->id,

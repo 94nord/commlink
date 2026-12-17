@@ -294,32 +294,54 @@ How it turned out:
 - Fixed in passing: `TagsField` invalidated a `conversation` query key that
   doesn't exist; it is `conversations`.
 
-### Slice 5 — Udsendelser
+### Slice 5 — Udsendelser ✅ BUILT
 
-- [ ] `broadcasts`, `broadcast_recipients` migrations and models.
-- [ ] Recipient resolution: tag + audience → frozen rows; duplicates per
+- [x] `broadcasts`, `broadcast_recipients` migrations and models.
+- [x] Recipient resolution: tag + audience → frozen rows; duplicates per
       customer flagged; customers without email listed as skipped; the
       "other side has matches" hint.
-- [ ] Rendering with placeholders (decision 22). Decide first whether the
+- [x] Rendering with placeholders (decision 22). Decide first whether the
       invitations' template renderer is extracted and shared, or a small
       one is written here (see open questions).
-- [ ] `POST /api/broadcasts/{id}/send`: one job per recipient, new thread,
+- [x] `POST /api/broadcasts/{id}/send`: one job per recipient, new thread,
       quiet, sag link when the audience is sager. Refusals before anything
       changes (no email address for the firm, no recipients, unknown
       placeholders); the row is locked so a double click sends once.
-- [ ] `replied_at` set by a listener on `message.received` for an inbound
+- [x] `replied_at` set by a listener on `message.received` for an inbound
       message in a recipient's thread; failure set from
       `message.delivery_failed`, as `FailBouncedInvitationRecipient` does.
-- [ ] "Del af udsendelse: …" chip on the message in the timeline.
-- [ ] `web/`: Udsendelser under Indbakke in the sidebar;
+- [x] "Del af udsendelse: …" chip on the message in the timeline.
+- [x] `web/`: Udsendelser under Indbakke in the sidebar;
       `/inbox/broadcasts` (list with sent / replied / failed counts),
       `/inbox/broadcasts/new` (tag → audience → content → preview → send),
       `/inbox/broadcasts/:id` (recipients with status, each opening their
       conversation). "Send til gruppe" from a tag-filtered customer or sag
       list prefills the tag.
-- [ ] Events.
+- [x] Events.
 
 **Verify:** `make unit`, `make test` (the emails land in Mailpit).
+
+Built 2026-12-17. `make unit` green (10 new tests in
+`tests/Feature/Broadcasts/BroadcastTest.php`); `make test` green — all 63,
+including the new `tests/e2e/broadcasts.spec.ts`, which covers slices 3–5
+in the browser, the tags spec after slice 2's fix, and the two email specs
+that failed after slice 1.
+
+How it turned out:
+- **Its own renderer** (`App\Broadcasts\BroadcastRenderer`), not the
+  invitations' one (open question 4): invitations stay untouched.
+- A broadcast is a **draft until `sent_at`**. `POST /api/broadcasts` (tag +
+  audience) freezes the rows; the draft page edits subject/body, removes
+  rows, then `POST …/send`. A draft can be discarded; a sent one is a record.
+- **Sager means open sager.** A closed sag is finished work and is not
+  written to.
+- A person without email is a `skipped` row: listed, never sent to.
+- Replies and bounces come off the spine in one listener,
+  `TrackBroadcastRecipient` (`message.received`, `message.delivery_failed`);
+  an out-of-office does not count as a reply.
+- Udsendelser sits as the fourth sub-item under Indbakke; a list filtered to
+  exactly one tag shows "Send til gruppe".
+- Events also include `broadcast.created` and `broadcast.deleted` for drafts.
 
 ### Slice 6 — Filters, search and visninger
 

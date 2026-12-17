@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\MobileTokenController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BookingPageController;
+use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\CaseFileController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationMessageController;
@@ -179,6 +180,16 @@ Route::middleware('auth:sanctum')->group(function () {
         ->parameters(['cases' => 'caseFile'])
         ->except(['create', 'edit'])
         ->whereNumber('caseFile');
+    // Udsendelser (docs/cases-plan.md, slice 5).
+    Route::get('broadcasts', [BroadcastController::class, 'index'])->name('broadcasts.index');
+    Route::post('broadcasts', [BroadcastController::class, 'store'])->name('broadcasts.store');
+    Route::get('broadcasts/{broadcast}', [BroadcastController::class, 'show'])->whereNumber('broadcast')->name('broadcasts.show');
+    Route::patch('broadcasts/{broadcast}', [BroadcastController::class, 'update'])->whereNumber('broadcast')->name('broadcasts.update');
+    Route::delete('broadcasts/{broadcast}', [BroadcastController::class, 'destroy'])->whereNumber('broadcast')->name('broadcasts.destroy');
+    Route::post('broadcasts/{broadcast}/send', [BroadcastController::class, 'send'])->whereNumber('broadcast')->name('broadcasts.send');
+    Route::delete('broadcasts/{broadcast}/recipients/{recipient}', [BroadcastController::class, 'removeRecipient'])
+        ->whereNumber(['broadcast', 'recipient'])
+        ->name('broadcasts.recipients.destroy');
     Route::get('cases/{caseFile}/messages', [CaseFileController::class, 'messages'])
         ->whereNumber('caseFile')
         ->name('cases.messages');

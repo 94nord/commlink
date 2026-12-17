@@ -1,6 +1,7 @@
 import { api, ApiError } from '@/api/client';
 import InputError from '@/components/input-error';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
+import SendToGroupButton from '@/components/tags/send-to-group-button';
 import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { type TagRef } from '@/components/tags/types';
@@ -176,6 +177,7 @@ export default function CustomersIndex() {
                         className="max-w-sm"
                     />
                     <TagFilter />
+                    <SendToGroupButton tagIds={tagIds} audience="customers" />
                 </div>
 
                 <BulkTagBar type="customer" ids={selected} onDone={() => setSelected([])} />

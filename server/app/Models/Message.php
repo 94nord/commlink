@@ -145,4 +145,12 @@ class Message extends Model
     {
         return $this->hasOne(InvitationRecipient::class);
     }
+
+    /**
+     * The udsendelse row this message delivered, if any — shown as a chip.
+     */
+    public function broadcastRecipient(): HasOne
+    {
+        return $this->hasOne(BroadcastRecipient::class);
+    }
 }

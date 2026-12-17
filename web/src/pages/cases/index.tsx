@@ -1,5 +1,6 @@
 import { api } from '@/api/client';
 import BulkTagBar from '@/components/tags/bulk-tag-bar';
+import SendToGroupButton from '@/components/tags/send-to-group-button';
 import TagChip from '@/components/tags/tag-chip';
 import TagFilter, { useTagFilter } from '@/components/tags/tag-filter';
 import { Badge } from '@/components/ui/badge';
@@ -95,6 +96,7 @@ export default function CasesIndex() {
                         className="max-w-sm"
                     />
                     <TagFilter />
+                    <SendToGroupButton tagIds={tagIds} audience="case_files" />
                 </div>
 
                 <BulkTagBar type="case_file" ids={selected} onDone={() => setSelected([])} />

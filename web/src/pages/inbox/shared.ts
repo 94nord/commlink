@@ -78,6 +78,8 @@ export interface MessageItem {
     automatic: boolean;
     /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
     invitation: { id: number; title: string } | null;
+    /** The udsendelse this message was part of — shown as a chip. */
+    broadcast: { id: number; subject: string } | null;
     /** The sag this message is about — shown as a chip, changeable. */
     caseFile: CaseRef | null;
 }
