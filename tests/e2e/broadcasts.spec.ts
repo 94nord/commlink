@@ -31,7 +31,7 @@ test('a message sent from a case is about that case, and the case lists it', asy
     await page.waitForURL(/\/cases\/\d+/);
     const casePath = new URL(page.url()).pathname;
 
-    await page.getByRole('tab', { name: /Threads/ }).click();
+    await page.getByRole('tab', { name: /Communication/ }).click();
     await expect(page).toHaveURL(/tab=threads/);
     await expect(page.getByText('No messages about this case yet.')).toBeVisible();
     await page.getByRole('link', { name: 'Send message' }).click();
