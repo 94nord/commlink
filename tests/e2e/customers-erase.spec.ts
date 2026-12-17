@@ -20,6 +20,9 @@ test('erasing a customer scrubs their PII', async ({ page }) => {
 
     // Lands on the customer list; the person is gone
     await page.waitForURL('/customers');
+    // The URL changes a render before the page does; wait for the list
+    // itself, or the customer's own heading is still there to be found.
+    await expect(page.getByRole('heading', { name: 'Customers', level: 1 })).toBeVisible();
     await expect(page.getByText('Erase Person')).not.toBeVisible();
     await expect(page.getByText('+4520123456')).not.toBeVisible();
 });

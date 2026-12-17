@@ -142,6 +142,36 @@ third-party/host integration yet. It's planned as an incremental background
 sync into our own copy (customer→case→message, adapter pattern), read via
 `external_ref` (X2), not live queries.
 
+**Sager, tags, udsendelser and visninger** — all six slices of
+`docs/cases-plan.md` are built, as core (not modules):
+- **Sag** is `CaseFile` in code (`case_files`, web `/cases`): a customer's
+  piece of work, open or closed, with a free-text case number that is not
+  unique. Erasing a customer keeps their sager, closed and scrubbed.
+- **Tags** are one shared pool per firm (`/tags`). A tag stands alone or
+  belongs to a **projekt**; archiving a projekt hides its tags from
+  pickers. They attach to customers and sager through polymorphic
+  `taggables`; filtering by several tags means all of them.
+- **A message can be about a sag** (`messages.case_file_id`), chosen when
+  sending. An email reply inherits it through threading (adapters with
+  `threadsByKey`); SMS never guesses. A reply on a closed sag links to it
+  without reopening it.
+- **Udsendelser** (`Broadcast`, `BroadcastRecipient`, `App\Broadcasts\*`,
+  `/inbox/broadcasts`): email to everyone carrying a tag, either as
+  customers or through their open sager. A draft freezes its recipients;
+  sending runs one quiet job per recipient on a new thread, and
+  `TrackBroadcastRecipient` records replies and bounces off the spine.
+  Placeholders use their own renderer, not the invitations' one.
+- **Inbox views** sit under Indbakke in the sidebar, with counts: Afventer
+  (`/inbox`), Åbne (`?view=open`), Arkiveret (`?view=archived`), then the
+  firm's saved **visninger** (`inbox_views`, `?view=v{id}`), then
+  Udsendelser. One filter definition, `App\Inbox\ConversationFilters`,
+  serves the list, the counts and saved views. It covers status, tags,
+  channel, sag and a server-side search over name, addresses, case number
+  and message text. Filters live in the URL.
+
+Invitations are shelved (`docs/todo.md`): they still work but are due a
+rework, possibly as a layer on a sag.
+
 **The email channel is further along than "future work"** — don't assume
 it's unbuilt. Per `docs/email-plan.md`, slices 1–3, 5 and 6 are done
 (corporation addresses, modules, the domain foundation, the web UI's
