@@ -179,6 +179,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ->parameters(['cases' => 'caseFile'])
         ->except(['create', 'edit'])
         ->whereNumber('caseFile');
+    Route::get('cases/{caseFile}/messages', [CaseFileController::class, 'messages'])
+        ->whereNumber('caseFile')
+        ->name('cases.messages');
     Route::post('cases/{caseFile}/close', [CaseFileController::class, 'close'])
         ->whereNumber('caseFile')
         ->name('cases.close');
@@ -214,6 +217,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ->name('conversations.messages.store');
     // The whole email behind a message in the timeline: headers, quoted
     // chain and footer — what "Vis hele mailen" opens.
+    Route::patch('conversations/{conversation}/messages/{message}', [ConversationMessageController::class, 'update'])
+        ->whereNumber(['conversation', 'message'])
+        ->name('conversations.messages.update');
     Route::get('conversations/{conversation}/messages/{message}/original', [ConversationMessageController::class, 'original'])
         ->whereNumber(['conversation', 'message'])
         ->name('conversations.messages.original');

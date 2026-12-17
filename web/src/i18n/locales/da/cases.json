@@ -30,5 +30,9 @@
     "delete_case_title": "Slet sag?",
     "delete_case_description": "Sagen fjernes for altid. Er den bare færdig, så luk den i stedet.",
     "select_case": "Vælg {{name}}",
-    "no_tag_matches": "Ingen sager har alle disse tags."
+    "no_tag_matches": "Ingen sager har alle disse tags.",
+    "messages_heading": "Beskeder",
+    "messages_empty": "Ingen beskeder om denne sag endnu.",
+    "send_message": "Send besked",
+    "message_from_firm": "Os"
 }

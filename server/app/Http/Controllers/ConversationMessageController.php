@@ -7,11 +7,14 @@ use App\Http\Requests\StoreConversationMessageRequest;
 use App\Inbox\Actions\SendOutboundMessage;
 use App\Inbox\ChannelRegistry;
 use App\Inbox\Support\HtmlSanitizer;
+use App\Models\CaseFile;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Thread;
+use App\Support\EventRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -41,12 +44,15 @@ class ConversationMessageController extends Controller
             ]);
         }
 
+        $caseFile = $this->caseFile($conversation, $request->validated('caseFileId'));
+
         $message = $send->handle(
             $thread,
             $request->validated('body'),
             $request->user(),
             $request->validated('bodyHtml'),
             $request->boolean('footer'),
+            $caseFile,
         );
 
         return response()->json([
@@ -58,12 +64,80 @@ class ConversationMessageController extends Controller
                 'bodyHtml' => $message->body_html,
                 'sentAt' => $message->sent_at,
                 'threadId' => $message->thread_id,
+                'caseFile' => $caseFile === null ? null : [
+                    'id' => $caseFile->id,
+                    'title' => $caseFile->title,
+                    'reference' => $caseFile->reference,
+                ],
                 'author' => [
                     'id' => $request->user()->id,
                     'name' => $request->user()->name,
                 ],
             ],
         ], 201);
+    }
+
+    /**
+     * Change or clear the sag a message is about. Moves nothing else: the
+     * message stays in its thread and its conversation (docs/cases-plan.md,
+     * decision 15).
+     */
+    public function update(Request $request, int $conversation, int $message): JsonResponse
+    {
+        $validated = $request->validate(['caseFileId' => ['present', 'nullable', 'integer']]);
+        $conversation = $request->user()->corporation->conversations()->findOrFail($conversation);
+        $message = $this->conversationMessage($conversation, $message);
+        $caseFile = $this->caseFile($conversation, $validated['caseFileId']);
+
+        if ($message->case_file_id !== $caseFile?->id) {
+            DB::transaction(function () use ($message, $caseFile, $conversation) {
+                $message->update(['case_file_id' => $caseFile?->id]);
+
+                EventRecorder::record($conversation->corporation, 'message.case_linked', subject: $message, payload: [
+                    'case_file_id' => $caseFile?->id,
+                ]);
+            });
+        }
+
+        return response()->json([
+            'caseFile' => $caseFile === null ? null : [
+                'id' => $caseFile->id,
+                'title' => $caseFile->title,
+                'reference' => $caseFile->reference,
+            ],
+        ]);
+    }
+
+    /**
+     * A sag of this conversation's own customer, or null when none was
+     * named. Somebody else's sag is refused rather than ignored.
+     */
+    private function caseFile(Conversation $conversation, ?int $caseFileId): ?CaseFile
+    {
+        if ($caseFileId === null) {
+            return null;
+        }
+
+        $caseFile = $conversation->customer?->caseFiles()->find($caseFileId);
+
+        if ($caseFile === null) {
+            throw ValidationException::withMessages(['caseFileId' => __('The case does not belong to this customer.')]);
+        }
+
+        return $caseFile;
+    }
+
+    /**
+     * A message of this conversation: on one of its person's threads, or
+     * hanging off the conversation itself (an upload, a booking line).
+     */
+    private function conversationMessage(Conversation $conversation, int $id): Message
+    {
+        $threadIds = $conversation->customer?->threads()->pluck('threads.id') ?? collect();
+
+        return Message::query()
+            ->where(fn ($query) => $query->whereIn('thread_id', $threadIds)->orWhere('conversation_id', $conversation->id))
+            ->findOrFail($id);
     }
 
     /**

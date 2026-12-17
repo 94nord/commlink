@@ -13,5 +13,7 @@
     "The tag belongs to an archived project.": "Tagget hører til et arkiveret projekt.",
     "Some of the records were not found.": "Nogle af dem blev ikke fundet.",
     "A tag with that name already exists.": "Der findes allerede et tag med det navn.",
-    "The project already has a tag with that name.": "Projektet har allerede et tag med det navn."
+    "The project already has a tag with that name.": "Projektet har allerede et tag med det navn.",
+    "The case does not belong to this customer.": "Sagen hører ikke til denne kunde.",
+    "A case that messages are about cannot be deleted. Close it instead.": "En sag, som beskeder handler om, kan ikke slettes. Luk den i stedet."
 }

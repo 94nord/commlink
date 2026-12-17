@@ -50,6 +50,7 @@ class Message extends Model
         'corporation_id',
         'thread_id',
         'conversation_id',
+        'case_file_id',
         'user_id',
         'channel',
         'direction',
@@ -77,6 +78,14 @@ class Message extends Model
     public function corporation(): BelongsTo
     {
         return $this->belongsTo(Corporation::class);
+    }
+
+    /**
+     * The sag this message is about, if any (docs/cases-plan.md, slice 3).
+     */
+    public function caseFile(): BelongsTo
+    {
+        return $this->belongsTo(CaseFile::class);
     }
 
     public function thread(): BelongsTo

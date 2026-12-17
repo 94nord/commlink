@@ -29,6 +29,9 @@ class StoreConversationRequest extends FormRequest
             // the address's default exchange is used, as on SMS.
             'subject' => ['nullable', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:255', 'required_without:customerId'],
+            // The sag this first message is about; only with a customer,
+            // whose own sag it must be (checked in the controller).
+            'caseFileId' => ['nullable', 'integer'],
             'customerId' => [
                 'nullable',
                 'integer',

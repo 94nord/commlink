@@ -3,7 +3,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import AttachmentView from '@/pages/inbox/attachment';
-import { formatExact, formatTimestamp, type MessageItem, type OriginalEmail } from '@/pages/inbox/shared';
+import { CaseFileChip } from '@/pages/inbox/case-file-chip';
+import { formatExact, formatTimestamp, type CaseRef, type MessageItem, type OriginalEmail } from '@/pages/inbox/shared';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -41,12 +42,14 @@ export function EmailMessage({
     conversationId,
     customerName,
     subject,
+    openCaseFiles,
     onMediaLoad,
 }: {
     message: MessageItem;
     conversationId: number;
     customerName: string | null;
     subject: string | null;
+    openCaseFiles: CaseRef[];
     onMediaLoad: () => void;
 }) {
     const { t } = useTranslation('inbox');
@@ -65,7 +68,7 @@ export function EmailMessage({
     const hasMore = message.email?.hasMore ?? false;
 
     return (
-        <li className={cn('flex', outbound && 'justify-end')}>
+        <li className={cn('group flex', outbound && 'justify-end')}>
             <article
                 className={cn('w-full max-w-[min(38rem,88%)] overflow-hidden rounded-xl text-sm', outbound ? 'bg-muted' : 'bg-card border')}
                 aria-label={t('email_from', { name: name ?? '' })}
@@ -81,6 +84,8 @@ export function EmailMessage({
                         {formatTimestamp(message.sentAt)}
                     </time>
                 </header>
+
+                <CaseFileChip message={message} conversationId={conversationId} openCaseFiles={openCaseFiles} className="px-4 pt-1" />
 
                 {/* An invitation is otherwise just an email: the chip says
                     which one it was, so nobody has to recognise the text. */}

@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { caseLabel } from '@/pages/cases/types';
 import AttachmentView from '@/pages/inbox/attachment';
+import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
 import { EmailMessage } from '@/pages/inbox/email-message';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
@@ -16,6 +18,7 @@ import {
     formatExact,
     formatTimestamp,
     POLL_MS,
+    type CaseRef,
     type ConversationDetail,
     type ConversationSummary,
     type MessageItem,
@@ -70,7 +73,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const identity = idParam(searchParams.get('identity'));
     const thread = idParam(searchParams.get('thread'));
     const queueView = searchParams.get('view');
-    const setView = (next: { identity?: number | null; thread?: number | null }) =>
+    // The sag a reply is about, when the sag's own page sent us here.
+    const caseParam = idParam(searchParams.get('case'));
+    const setView = (next: { identity?: number | null; thread?: number | null; case?: number | null }) =>
         setSearchParams(
             (current) => {
                 const query = new URLSearchParams(current);
@@ -85,6 +90,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // Which exchange a reply goes into, while the view has not decided:
     // 'new' starts one, which is the default when no thread is open.
     const [target, setTarget] = useState<number | 'new' | null>(null);
+    // Which sag the reply is about: an id, 'none' once cleared, or null
+    // while nobody has said — then the default below decides.
+    const [caseChoice, setCaseChoice] = useState<number | 'none' | null>(null);
     // Which channel to send on. Null until somebody says, then derived from
     // wherever the customer last wrote.
     const [sendType, setSendType] = useState<string | null>(null);
@@ -229,6 +237,17 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
 
     const displayName = conversation?.displayName ?? initialDisplayName;
     const identities = conversation?.identities ?? [];
+    const openCaseFiles = conversation?.openCaseFiles ?? [];
+    // Suggested, never forced (docs/cases-plan.md, decision 13): the sag the
+    // sag page sent us with, else the person's only open one. With several
+    // open, nothing is assumed — the selector asks.
+    const suggestedCaseId =
+        caseParam !== null && openCaseFiles.some((item) => item.id === caseParam)
+            ? caseParam
+            : openCaseFiles.length === 1
+              ? openCaseFiles[0].id
+              : null;
+    const chosenCaseId = caseChoice === 'none' ? null : (caseChoice ?? suggestedCaseId);
     const threads = conversation?.threads ?? [];
     const threadsById = new Map(threads.map((item) => [item.id, item]));
 
@@ -383,6 +402,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const showsChannelButtons = sendableTypes.length > 1 && !isReadOnly;
     const receivers = identities.filter((item) => item.addressType === effectiveType && item.status === 'active');
     const showsReceiver = receivers.length > 1;
+    const showsCaseSelector = openCaseFiles.length > 0 && !isReadOnly;
 
     // A nudge, not a block: picking the channel this person has never
     // actually written back on is easy to do without noticing, especially
@@ -424,6 +444,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 // A new exchange is created on the address being viewed, not
                 // on whichever one the customer last used.
                 ...(startingNew && sendIdentity ? { identityId: sendIdentity.id } : {}),
+                ...(chosenCaseId !== null ? { caseFileId: chosenCaseId } : {}),
             });
         },
         onSuccess: () => {
@@ -433,6 +454,9 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
             setError(undefined);
             setTarget(null);
             setSubject('');
+            setCaseChoice(null);
+            if (caseParam !== null) setView({ case: null });
+            queryClient.invalidateQueries({ queryKey: ['cases'] });
 
             // Your own message always brings you back to the bottom.
             atLiveEnd.current = true;
@@ -484,7 +508,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setSubject('');
     }
 
-    const expanded = engaged || !isEmpty || subject !== '' || target !== null || error !== undefined;
+    const expanded = engaged || !isEmpty || subject !== '' || target !== null || caseParam !== null || error !== undefined;
 
     // Folds back up when the box is left with nothing in it: a click
     // outside, or Escape. Everything it unfolds is drawn inside the form
@@ -721,6 +745,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                     subject={entry.subject}
                                     conversationId={id}
                                     customerName={displayName ?? null}
+                                    openCaseFiles={openCaseFiles}
                                     onMediaLoad={pinToBottom}
                                 />
                             ),
@@ -809,7 +834,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                 is actually made: which channel, which of that
                                 person's addresses, which exchange on it. Only the
                                 parts with something to choose are drawn. */}
-                                {(showsChannelButtons || showsReceiver || showsThreadSelector) && (
+                                {(showsChannelButtons || showsReceiver || showsThreadSelector || showsCaseSelector) && (
                                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
                                         {showsChannelButtons && (
                                             <div className="flex items-center gap-2">
@@ -878,6 +903,27 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                                 </select>
                                             </div>
                                         )}
+
+                                        {showsCaseSelector && (
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <label htmlFor="reply-case" className="shrink-0 text-xs text-neutral-600 dark:text-neutral-400">
+                                                    {t('case_label')}
+                                                </label>
+                                                <select
+                                                    id="reply-case"
+                                                    value={chosenCaseId === null ? 'none' : String(chosenCaseId)}
+                                                    onChange={(e) => setCaseChoice(e.target.value === 'none' ? 'none' : Number(e.target.value))}
+                                                    className="border-input bg-background h-8 max-w-[16rem] min-w-0 truncate rounded-md border px-2 text-sm"
+                                                >
+                                                    <option value="none">{t('case_none')}</option>
+                                                    {openCaseFiles.map((item) => (
+                                                        <option key={item.id} value={item.id}>
+                                                            {caseLabel(item)}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 {replyActions}
@@ -922,12 +968,14 @@ function Bubble({
     subject,
     conversationId,
     customerName,
+    openCaseFiles,
     onMediaLoad,
 }: {
     message: MessageItem;
     subject: string | null;
     conversationId: number;
     customerName: string | null;
+    openCaseFiles: CaseRef[];
     onMediaLoad: () => void;
 }) {
     const { t, i18n } = useTranslation('inbox');
@@ -976,7 +1024,14 @@ function Bubble({
     // An email reads as a short letter, not a bubble — see EmailMessage.
     if (message.email) {
         return (
-            <EmailMessage message={message} conversationId={conversationId} customerName={customerName} subject={subject} onMediaLoad={onMediaLoad} />
+            <EmailMessage
+                message={message}
+                conversationId={conversationId}
+                customerName={customerName}
+                subject={subject}
+                openCaseFiles={openCaseFiles}
+                onMediaLoad={onMediaLoad}
+            />
         );
     }
 
@@ -989,7 +1044,7 @@ function Bubble({
     // sides read the same way whichever channel carried them. Who and when
     // sit under the bubble, quietly.
     return (
-        <li className={cn('flex flex-col gap-1', outbound ? 'items-end' : 'items-start')}>
+        <li className={cn('group flex flex-col gap-1', outbound ? 'items-end' : 'items-start')}>
             <div
                 className={cn(
                     'max-w-[min(32rem,75%)] rounded-2xl px-3.5 py-2 text-sm leading-relaxed',
@@ -1034,6 +1089,7 @@ function Bubble({
                     {formatTimestamp(message.sentAt)}
                 </span>
                 {message.automatic && <span>· {t('automatic_reply')}</span>}
+                <CaseFileChip message={message} conversationId={conversationId} openCaseFiles={openCaseFiles} className="ml-2" />
             </div>
         </li>
     );

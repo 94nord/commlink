@@ -33,6 +33,10 @@ class StoreConversationMessageRequest extends FormRequest
             // checked in the controller.
             'identityId' => ['nullable', 'integer'],
             'subject' => ['nullable', 'string', 'max:255', 'required_if:newThread,true'],
+            // The sag this message is about (docs/cases-plan.md, slice 3).
+            // Must be one of the conversation's own customer's sager —
+            // checked in the controller.
+            'caseFileId' => ['nullable', 'integer'],
         ];
     }
 

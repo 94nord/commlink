@@ -5,6 +5,7 @@ namespace App\Inbox\Actions;
 use App\Enums\MessageDirection;
 use App\Inbox\ChannelRegistry;
 use App\Inbox\Support\HtmlSanitizer;
+use App\Models\CaseFile;
 use App\Models\Message;
 use App\Models\Thread;
 use App\Models\User;
@@ -39,7 +40,7 @@ class SendOutboundMessage
      * the same message that disagree is worse than either one alone, and
      * the client has no business deciding what the searchable text says.
      */
-    public function handle(Thread $thread, string $body, ?User $author = null, ?string $bodyHtml = null, bool $withFooter = false): Message
+    public function handle(Thread $thread, string $body, ?User $author = null, ?string $bodyHtml = null, bool $withFooter = false, ?CaseFile $caseFile = null): Message
     {
         // The words survive either way, because the plain form is derived
         // from the rich one rather than being a separate thing to keep in
@@ -55,7 +56,7 @@ class SendOutboundMessage
         $footer = $withFooter && $bodyHtml !== null ? $thread->corporation->email_footer_html : null;
         $footer = $footer === null || trim($footer) === '' ? null : $this->sanitizer->sanitize($footer);
 
-        return $this->deliver($thread, $body, $bodyHtml, $author, footerHtml: $footer);
+        return $this->deliver($thread, $body, $bodyHtml, $author, footerHtml: $footer, caseFile: $caseFile);
     }
 
     /**
@@ -68,8 +69,11 @@ class SendOutboundMessage
      * reorder the inbox (decision 6 of docs/invitations-plan.md): sent to 80
      * people at once, they would bury every conversation somebody is
      * actually answering, and take them out of Afventer.
+     *
+     * `$caseFile` is the sag the message is about (docs/cases-plan.md,
+     * decision 12); the caller has checked it is the recipient's own.
      */
-    public function deliver(Thread $thread, string $body, ?string $bodyHtml = null, ?User $author = null, bool $quiet = false, ?string $footerHtml = null): Message
+    public function deliver(Thread $thread, string $body, ?string $bodyHtml = null, ?User $author = null, bool $quiet = false, ?string $footerHtml = null, ?CaseFile $caseFile = null): Message
     {
         $addressType = $thread->identity->address_type;
 
@@ -115,10 +119,11 @@ class SendOutboundMessage
             ]);
         }
 
-        return DB::transaction(function () use ($thread, $body, $bodyHtml, $author, $channel, $adapter, $quiet, $footerHtml) {
+        return DB::transaction(function () use ($thread, $body, $bodyHtml, $author, $channel, $adapter, $quiet, $footerHtml, $caseFile) {
             $message = $thread->messages()->create([
                 'corporation_id' => $thread->corporation_id,
                 'user_id' => $author?->id,
+                'case_file_id' => $caseFile?->id,
                 'channel' => $channel,
                 'direction' => MessageDirection::Outbound,
                 'body' => $body,

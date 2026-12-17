@@ -19,6 +19,13 @@ export interface MessageAttachment {
     url: string;
 }
 
+/** A sag as a message or the composer refers to it. */
+export interface CaseRef {
+    id: number;
+    title: string;
+    reference: string | null;
+}
+
 export interface MessageItem {
     id: number;
     /**
@@ -70,6 +77,8 @@ export interface MessageItem {
     automatic: boolean;
     /** The invitation this message delivered — shown as a chip. Null on ordinary messages. */
     invitation: { id: number; title: string } | null;
+    /** The sag this message is about — shown as a chip, changeable. */
+    caseFile: CaseRef | null;
 }
 
 export interface ConversationSummary {
@@ -149,6 +158,8 @@ export interface NoteItem {
 
 export interface ConversationDetail extends ConversationSummary {
     identities: ConversationIdentity[];
+    /** The person's open sager: what a reply can say it is about. */
+    openCaseFiles: CaseRef[];
     threads: ConversationThread[];
     messages: MessageItem[];
     hasMore: boolean;

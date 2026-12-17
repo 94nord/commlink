@@ -32,6 +32,8 @@ export default function NewConversationPane() {
 
     const address = params.get('address') ?? undefined;
     const customerId = params.get('customerId') ? Number(params.get('customerId')) : undefined;
+    // Sent from a sag's page: the first message is about that sag.
+    const caseFileId = customerId && params.get('caseId') ? Number(params.get('caseId')) : undefined;
     const label = params.get('label') ?? address ?? t('new_conversation_label');
     // An email starts a named exchange and carries formatting, like a new
     // thread in the reply pane; a text message is one plain exchange.
@@ -47,6 +49,7 @@ export default function NewConversationPane() {
                 ...(isEmail ? { bodyHtml: composerRef.current!.getHTML(), footer: composerRef.current!.includesFooter(), subject } : {}),
                 ...(address ? { address } : {}),
                 ...(customerId ? { customerId } : {}),
+                ...(caseFileId ? { caseFileId } : {}),
             }),
         onSuccess: (result) => {
             queryClient.invalidateQueries({ queryKey: ['conversations'] });

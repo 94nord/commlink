@@ -127,5 +127,10 @@
     "full_email_from": "From",
     "full_email_to": "To",
     "full_email_cc": "Cc",
-    "full_email_date": "Date"
+    "full_email_date": "Date",
+    "case_label": "Case",
+    "case_none": "No case",
+    "case_chip_change": "Change case for this message",
+    "case_link": "Link to case",
+    "case_remove": "Remove from case"
 }

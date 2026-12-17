@@ -218,23 +218,48 @@ How it turned out:
 - A tag in an archived projekt can't be attached (422) but stays on records;
   deleting a projekt deletes its tags.
 
-### Slice 3 — The sag on a message
+### Slice 3 — The sag on a message ✅ BUILT
 
-- [ ] `messages.case_file_id` migration.
-- [ ] Composer: "Vedrørende sag …" — suggests the only open sag, asks among
+- [x] `messages.case_file_id` migration.
+- [x] Composer: "Vedrørende sag …" — suggests the only open sag, asks among
       several, can be cleared. The API takes `case_file_id` and checks it
       belongs to the conversation's customer.
-- [ ] "Send besked" on the sag page opens the conversation's composer with
+- [x] "Send besked" on the sag page opens the conversation's composer with
       the sag set.
-- [ ] Sag chip on messages in the timeline; change or clear it from the
+- [x] Sag chip on messages in the timeline; change or clear it from the
       message.
-- [ ] The sag page lists its messages across channels, each opening its
+- [x] The sag page lists its messages across channels, each opening its
       place in the conversation.
-- [ ] `ChannelAdapter::threadsAreTopics()`; inbound inheritance in
+- [x] `ChannelAdapter::threadsAreTopics()`; inbound inheritance in
       `IngestInboundMessage` where it is true (decision 14).
-- [ ] Events.
+- [x] Events.
 
 **Verify:** `make unit` (inheritance on email, none on SMS), `make test`.
+
+Built 2026-12-17. `make unit` green (11 new tests in
+`tests/Feature/CaseFiles/CaseFileMessagesTest.php`); static checks green.
+**Not run against the E2E stack**, and no Playwright spec added — by
+request, slices from here on are built without the E2E cycle.
+
+How it turned out:
+- **No new adapter method.** Decision 14's `threadsAreTopics()` already
+  exists as the `threadsByKey` capability (true for email, false for SMS);
+  `IngestInboundMessage` asks that instead of growing a second name for the
+  same fact.
+- The composer's selector is labelled "Sag" (not "Vedrørende sag", which
+  would collide with the thread selector's "Vedrørende"). It shows only
+  while the person has an open sag; it suggests the one named by `?case=`
+  (from the sag page), else the only open one, else none.
+- "Send besked" on the sag page opens `/inbox/{conversation}?case={id}`, or
+  `/inbox/new?customerId=…&caseId=…` when there is no conversation yet —
+  `POST /api/conversations` takes `caseFileId` too.
+- Re-linking is `PATCH /api/conversations/{id}/messages/{message}` with
+  `caseFileId` (or null); the chip under an SMS bubble or at the top of an
+  email card opens a menu of the person's open sager. A message without a
+  sag shows "Tilknyt sag" on hover.
+- `GET /api/cases/{id}/messages` lists up to 200, newest first, with the
+  conversation id; the sag page hides Delete once it has any (the server
+  refuses with 422 regardless).
 
 ### Slice 4 — The inbox in the sidebar, chips and the customer box
 

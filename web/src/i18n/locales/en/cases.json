@@ -30,5 +30,9 @@
     "delete_case_title": "Delete case?",
     "delete_case_description": "The case is removed for good. If it is simply done, close it instead.",
     "select_case": "Select {{name}}",
-    "no_tag_matches": "No cases carry all these tags."
+    "no_tag_matches": "No cases carry all these tags.",
+    "messages_heading": "Messages",
+    "messages_empty": "No messages about this case yet.",
+    "send_message": "Send message",
+    "message_from_firm": "Us"
 }

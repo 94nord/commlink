@@ -127,5 +127,10 @@
     "full_email_from": "Fra",
     "full_email_to": "Til",
     "full_email_cc": "Cc",
-    "full_email_date": "Dato"
+    "full_email_date": "Dato",
+    "case_label": "Sag",
+    "case_none": "Ingen sag",
+    "case_chip_change": "Skift sag for denne besked",
+    "case_link": "Tilknyt sag",
+    "case_remove": "Fjern fra sag"
 }

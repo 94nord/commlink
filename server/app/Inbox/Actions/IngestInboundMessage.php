@@ -57,6 +57,7 @@ class IngestInboundMessage
 
             $message = $thread->messages()->create([
                 'corporation_id' => $corporation->id,
+                'case_file_id' => $this->inheritedCaseFile($adapter, $thread),
                 'channel' => $adapter->channel(),
                 'direction' => MessageDirection::Inbound,
                 'body' => $inbound->body,
@@ -182,6 +183,27 @@ class IngestInboundMessage
      * Find the address, or let it arrive: a first message from an unknown
      * address creates both the address and the person it belongs to.
      */
+    /**
+     * The sag a reply is about, where the channel makes that safe to say
+     * (docs/cases-plan.md, decision 14): on a channel whose threads are
+     * separate exchanges — email, one subject each — a reply is about what
+     * the firm last sent in that thread. On a channel with one endless
+     * thread per address (SMS), nothing can be said, so nothing is guessed.
+     *
+     * Asked of the adapter's capabilities, never of the channel itself.
+     */
+    private function inheritedCaseFile(ChannelAdapter $adapter, Thread $thread): ?int
+    {
+        if (! $adapter->capabilities()->threadsByKey) {
+            return null;
+        }
+
+        return $thread->messages()
+            ->where('direction', MessageDirection::Outbound)
+            ->latest('id')
+            ->value('case_file_id');
+    }
+
     private function resolveIdentity(Corporation $corporation, AddressType $addressType, string $address): Identity
     {
         $existing = Identity::query()

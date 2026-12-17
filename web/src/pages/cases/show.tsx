@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { usePageTitle } from '@/hooks/use-page-title';
 import AppLayout from '@/layouts/app-layout';
 import CaseFormDialog from '@/pages/cases/case-form-dialog';
+import CaseMessagesCard, { useCaseMessages } from '@/pages/cases/case-messages';
 import { caseLabel, type CaseFile } from '@/pages/cases/types';
 import { type BreadcrumbItem } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,8 +16,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 /**
- * One sag: what it is, whose it is, and whether it is still open. Messages
- * and tags join it in later slices of docs/cases-plan.md.
+ * One sag: what it is, whose it is, whether it is still open, its tags, and
+ * every message about it.
  */
 export default function CasesShow() {
     const { t } = useTranslation('cases');
@@ -29,6 +30,9 @@ export default function CasesShow() {
         queryFn: () => api.get<{ caseFile: CaseFile }>(`/api/cases/${id}`),
     });
     const caseFile = data?.caseFile;
+    const { data: messages } = useCaseMessages(id);
+    // The server refuses too; this just doesn't offer what it would refuse.
+    const deletable = messages !== undefined && messages.messages.length === 0;
 
     usePageTitle(caseFile ? caseLabel(caseFile) : t('case_fallback_title'));
     const breadcrumbs: BreadcrumbItem[] = [
@@ -109,11 +113,15 @@ export default function CasesShow() {
                         <Button variant="outline" disabled={setStatus.isPending} onClick={() => setStatus.mutate(open ? 'close' : 'reopen')}>
                             {open ? t('close_case') : t('reopen_case')}
                         </Button>
-                        <Button variant="ghost" className="text-neutral-400 hover:text-red-600" onClick={() => setConfirmingDelete(true)}>
-                            {t('delete_case')}
-                        </Button>
+                        {deletable && (
+                            <Button variant="ghost" className="text-neutral-400 hover:text-red-600" onClick={() => setConfirmingDelete(true)}>
+                                {t('delete_case')}
+                            </Button>
+                        )}
                     </div>
                 </div>
+
+                <CaseMessagesCard caseFile={caseFile} data={messages} canSend={open} />
 
                 <CaseFormDialog open={editing} onOpenChange={setEditing} caseFile={caseFile} />
 

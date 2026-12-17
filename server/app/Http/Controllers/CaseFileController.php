@@ -6,12 +6,14 @@ use App\Enums\CaseFileStatus;
 use App\Http\Requests\StoreCaseFileRequest;
 use App\Http\Requests\UpdateCaseFileRequest;
 use App\Models\CaseFile;
+use App\Models\Message;
 use App\Support\EventRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Sager (docs/cases-plan.md, slice 1). A sag is one piece of work for one
@@ -124,6 +126,14 @@ class CaseFileController extends Controller
     {
         $caseFile = $this->find($request, $caseFile);
 
+        // Deleting would quietly unlink history; a sag that messages are
+        // about is closed instead (docs/cases-plan.md, data model).
+        if ($caseFile->messages()->exists()) {
+            throw ValidationException::withMessages([
+                'caseFile' => __('A case that messages are about cannot be deleted. Close it instead.'),
+            ]);
+        }
+
         DB::transaction(function () use ($caseFile) {
             EventRecorder::record($caseFile->corporation, 'case_file.deleted', subject: $caseFile);
 
@@ -131,6 +141,39 @@ class CaseFileController extends Controller
         });
 
         return response()->noContent();
+    }
+
+    /**
+     * Every message about this sag, across channels, newest first — each
+     * with the conversation it lives in, so the client can open it there.
+     */
+    public function messages(Request $request, int $caseFile): JsonResponse
+    {
+        $caseFile = $this->find($request, $caseFile);
+        $conversationId = $caseFile->customer->conversation?->id;
+
+        $messages = $caseFile->messages()
+            ->with('user:id,name')
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get();
+
+        return response()->json([
+            // Where "Send message" goes: the person's conversation, or none
+            // yet — then the first message starts it.
+            'conversationId' => $conversationId,
+            'messages' => $messages->map(fn (Message $message) => [
+                'id' => $message->id,
+                'conversationId' => $message->conversation_id ?? $conversationId,
+                'threadId' => $message->thread_id,
+                'channel' => $message->channel?->value,
+                'direction' => $message->direction->value,
+                'body' => $message->body,
+                'sentAt' => $message->sent_at?->toIso8601String(),
+                'author' => $message->user?->name,
+            ]),
+        ]);
     }
 
     /**

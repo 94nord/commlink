@@ -198,6 +198,12 @@ class ConversationController extends Controller
             'conversation' => $this->summary($conversation) + [
                 'identities' => $identities,
                 'threads' => $threads,
+                // What the composer can say a reply is about: the person's
+                // open sager (docs/cases-plan.md, decision 13).
+                'openCaseFiles' => $conversation->customer
+                    ? $conversation->customer->caseFiles()->open()->orderBy('title')->get(['id', 'title', 'reference'])
+                        ->map(fn ($caseFile) => ['id' => $caseFile->id, 'title' => $caseFile->title, 'reference' => $caseFile->reference])
+                    : [],
                 'messages' => $messages->map(fn (Message $message) => $this->message($message)),
                 'hasMore' => $hasMore,
                 // Unpaginated, unlike messages: notes are staff-only and
@@ -278,6 +284,13 @@ class ConversationController extends Controller
 
         $address = $request->validated('address');
 
+        // A sag is a customer's, so it can only come with one.
+        $caseFile = null;
+        if ($request->validated('caseFileId') !== null) {
+            $caseFile = $customer?->caseFiles()->find($request->validated('caseFileId'))
+                ?? throw ValidationException::withMessages(['caseFileId' => __('The case does not belong to this customer.')]);
+        }
+
         // Writing to a bare customer with no address given: whichever kind
         // the firm already holds for them, preferring what it can actually
         // send on.
@@ -299,6 +312,7 @@ class ConversationController extends Controller
             bodyHtml: $request->validated('bodyHtml'),
             subject: $request->validated('subject'),
             withFooter: $request->boolean('footer'),
+            caseFile: $caseFile,
         );
 
         $conversation = $message->thread->identity->customer->conversation->fresh(['customer.identities', 'lastMessage.attachments']);
@@ -401,7 +415,7 @@ class ConversationController extends Controller
         $perPage = 50;
 
         $query = $conversation->timeline()
-            ->with(['user', 'attachments', 'invitationRecipient.invitation:id,title'])
+            ->with(['user', 'attachments', 'invitationRecipient.invitation:id,title', 'caseFile:id,title,reference'])
             ->when($threadId !== null, fn ($q) => $q->where('thread_id', $threadId))
             ->when($identityId !== null, fn ($q) => $q->whereIn(
                 'thread_id',
@@ -664,6 +678,12 @@ class ConversationController extends Controller
             // message came from — sanitized before it was ever stored.
             'bodyHtml' => $message->body_html,
             'sentAt' => $message->sent_at,
+            // The sag this message is about (docs/cases-plan.md, slice 3).
+            'caseFile' => $message->caseFile ? [
+                'id' => $message->caseFile->id,
+                'title' => $message->caseFile->title,
+                'reference' => $message->caseFile->reference,
+            ] : null,
             'author' => $message->user ? [
                 'id' => $message->user->id,
                 'name' => $message->user->name,
