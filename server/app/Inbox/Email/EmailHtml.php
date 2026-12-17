@@ -34,7 +34,28 @@ final class EmailHtml
             .'<meta name="viewport" content="width=device-width, initial-scale=1">'
             .'<style>'.$font(400).$font(600).'</style></head>'
             .'<body style="margin:0;padding:0"><div style="font-family:'.self::FONT_STACK.'">'
-            .$html
+            .self::paragraphs($html)
             .'</div></body></html>';
+    }
+
+    /**
+     * Paragraphs as the editor shows them: no margin, since every Enter is
+     * a paragraph and a mail client's default 1em margin would put a gap
+     * between every line — spacing is the paragraph's own line-height. An
+     * empty paragraph is a blank line, and gets a `<br>` so it is not
+     * collapsed to nothing. Inline, because Gmail and Outlook do not apply
+     * a stylesheet's rules reliably.
+     */
+    private static function paragraphs(string $html): string
+    {
+        $html = preg_replace_callback('#<p\b([^>]*)>#i', function (array $match): string {
+            if (preg_match('#\sstyle\s*=\s*"([^"]*)"#i', $match[1], $style) === 1) {
+                return '<p'.str_replace($style[0], ' style="margin:0; '.$style[1].'"', $match[1]).'>';
+            }
+
+            return '<p'.$match[1].' style="margin:0">';
+        }, $html) ?? $html;
+
+        return preg_replace('#(<p\b[^>]*>)\s*(</p>)#i', '$1<br>$2', $html) ?? $html;
     }
 }

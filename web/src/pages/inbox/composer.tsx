@@ -373,7 +373,7 @@ const Composer = forwardRef<
             <EditorContent
                 editor={editor}
                 className={cn(
-                    'max-h-52 overflow-y-auto px-3 py-2 text-base md:text-sm',
+                    'max-h-52 overflow-y-auto px-3 py-3 text-base md:text-sm',
                     '[&_.ProseMirror]:outline-hidden',
                     '[&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground',
                     '[&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none',

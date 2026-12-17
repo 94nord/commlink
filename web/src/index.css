@@ -177,9 +177,20 @@
         margin-bottom: 0;
     }
 
+    /*
+     * No gap between paragraphs: every Enter in the editor is a new
+     * paragraph, so a gap would put space between every line. Spacing is
+     * the paragraph's own line-height (lib/line-height.ts), and a blank
+     * line is an empty paragraph — given a line's height here, since an
+     * empty block would otherwise collapse to nothing.
+     */
     .rich-body p,
     .tiptap p {
-        margin-bottom: 0.5rem;
+        margin: 0;
+    }
+
+    .rich-body p:empty::before {
+        content: '\00a0';
     }
 
     .rich-body ul,
