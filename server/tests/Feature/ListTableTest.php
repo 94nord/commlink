@@ -100,6 +100,15 @@ class ListTableTest extends TestCase
         // Drafts first by default.
         $this->actingAs($this->user)->getJson('/api/broadcasts?page=1')
             ->assertJsonPath('data.0.subject', 'Kladde')
-            ->assertJsonPath('data.1.subject', 'Sendt');
+            ->assertJsonPath('data.1.subject', 'Sendt')
+            ->assertJsonPath('counts', ['all' => 2, 'draft' => 1, 'sent' => 1]);
+
+        // The tabs narrow to one side.
+        $this->actingAs($this->user)->getJson('/api/broadcasts?page=1&status=sent')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.subject', 'Sendt');
+        $this->actingAs($this->user)->getJson('/api/broadcasts?page=1&status=draft')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.subject', 'Kladde');
     }
 }

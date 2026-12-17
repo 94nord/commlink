@@ -12,8 +12,11 @@ import { Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+const STATUS_TABS = ['all', 'draft', 'sent'] as const;
+
 /**
- * Every udsendelse: drafts first, then what went out, with how many got it,
+ * Every udsendelse, behind tabs — Alle, Kladder, Sendt (`?status=`).
+ * Under Alle, drafts come first, then what went out, with how many got it,
  * answered and failed (docs/cases-plan.md, slice 5).
  */
 export default function BroadcastsIndex() {
@@ -39,6 +42,7 @@ export default function BroadcastsIndex() {
                     endpoint="/api/broadcasts"
                     columns={broadcastColumns(t)}
                     defaultSort={{ sort: 'sent', dir: 'desc' }}
+                    views={{ param: 'status', options: STATUS_TABS.map((value) => ({ value, label: t(`tab_${value}`) })) }}
                     searchPlaceholder={t('search_placeholder')}
                     emptyText={t('empty')}
                     rowHref={(broadcast) => `/inbox/broadcasts/${broadcast.id}`}

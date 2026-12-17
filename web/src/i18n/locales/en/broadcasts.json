@@ -68,5 +68,8 @@
     "col_sent": "Sent",
     "col_replied": "Replies",
     "col_failed": "Failed",
-    "search_placeholder": "Search broadcasts…"
+    "search_placeholder": "Search broadcasts…",
+    "tab_all": "All",
+    "tab_draft": "Drafts",
+    "tab_sent": "Sent"
 }

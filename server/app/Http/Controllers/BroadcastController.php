@@ -15,6 +15,7 @@ use App\Support\TableQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -33,9 +34,23 @@ class BroadcastController extends Controller
                 ->orderByRaw('broadcasts.sent_at is not null '.($dir === 'desc' ? 'asc' : 'desc'))
                 ->orderBy('broadcasts.sent_at', $dir),
         ];
-        $validated = $request->validate(TableQuery::rules(array_keys($sortable)));
+        $validated = $request->validate([
+            // The list's tabs: everything, drafts not yet sent, or sent.
+            'status' => ['nullable', Rule::in(['all', 'draft', 'sent'])],
+            ...TableQuery::rules(array_keys($sortable)),
+        ]);
+        $status = $validated['status'] ?? 'all';
 
-        $query = $request->user()->corporation->broadcasts()
+        // Everything but the tab, so the tabs can be counted over the same
+        // search.
+        $base = fn () => tap(
+            $request->user()->corporation->broadcasts(),
+            fn ($query) => TableQuery::search($query, $validated['q'] ?? null, ['broadcasts.subject', 'broadcasts.tag_name']),
+        );
+
+        $query = $base()
+            ->when($status === 'draft', fn ($query) => $query->whereNull('sent_at'))
+            ->when($status === 'sent', fn ($query) => $query->whereNotNull('sent_at'))
             ->with('user:id,name')
             ->withCount([
                 'recipients as recipients_count' => fn ($q) => $q->where('status', '!=', BroadcastRecipientStatus::Skipped),
@@ -43,7 +58,6 @@ class BroadcastController extends Controller
                 'recipients as failed_count' => fn ($q) => $q->where('status', BroadcastRecipientStatus::Failed),
                 'recipients as replied_count' => fn ($q) => $q->whereNotNull('replied_at'),
             ]);
-        TableQuery::search($query, $validated['q'] ?? null, ['broadcasts.subject', 'broadcasts.tag_name']);
         TableQuery::sort($query, $validated, $sortable, ['sent', 'desc']);
 
         $present = fn (Broadcast $broadcast) => $this->summary($broadcast) + [
@@ -56,7 +70,12 @@ class BroadcastController extends Controller
         ];
 
         if (TableQuery::wanted($request)) {
-            return TableQuery::page($query, $present);
+            $drafts = $base()->whereNull('sent_at')->count();
+            $all = $base()->count();
+
+            return TableQuery::page($query, $present, [
+                'counts' => ['all' => $all, 'draft' => $drafts, 'sent' => $all - $drafts],
+            ]);
         }
 
         return response()->json(['broadcasts' => $query->get()->map($present)]);

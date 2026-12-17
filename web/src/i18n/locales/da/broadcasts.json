@@ -68,5 +68,8 @@
     "col_sent": "Sendt",
     "col_replied": "Svar",
     "col_failed": "Fejlet",
-    "search_placeholder": "Søg i udsendelser…"
+    "search_placeholder": "Søg i udsendelser…",
+    "tab_all": "Alle",
+    "tab_draft": "Kladder",
+    "tab_sent": "Sendt"
 }
