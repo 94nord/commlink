@@ -393,10 +393,25 @@ How it turned out:
   Rename, move up/down and delete sit in a menu beside the filter bar.
 - Events: `inbox_view.created|updated|reordered|deleted`.
 
+### After slice 6 — conversation tags instead of a sag selector
+
+Built 2026-12-17, decided with the first customer in mind:
+- The composer's sag selector is gone. A message is about a sag when sent
+  from the sag's page (`?case=`, shown as a chip that can be dropped), or
+  when linked afterwards from its own chip; the composer no longer
+  suggests the person's only open sag.
+- **Conversations carry tags** from the shared pool (taggable type
+  `conversation`). They go on from the composer as a reply goes out
+  (`tagIds` on both send endpoints, checked before anything is sent), show
+  first on the inbox row and under the conversation header (removable
+  there), and **stay when the conversation is archived**. The inbox tag
+  filter matches a conversation's tags too. Erasing a customer takes their
+  conversation's tags off.
+
 ### Later, not planned yet
 
-- Tags on conversations — the likely home for *temporary state* ("venter
-  på tilbud"), possibly as a projekt-like group where only one tag applies.
+- A projekt-like group of conversation tags where only one applies
+  (status-style: "venter på tilbud" → "tilbud sendt").
 - Guessing the sag for inbound SMS (only open sag → most recent outbound
   sag in a window → none).
 - Personal views and "Mine" (with ownership).

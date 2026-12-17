@@ -102,6 +102,8 @@ export interface ConversationSummary {
     unreadCount: number;
     /** The person's tags — chips on the row and in the customer box. */
     tags: TagRef[];
+    /** The conversation's own tags: what is going on with this person now. */
+    conversationTags: TagRef[];
 }
 
 /**

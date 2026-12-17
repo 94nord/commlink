@@ -32,7 +32,7 @@ export interface TagPool {
 }
 
 /** What a tag can be put on, by the name the API uses. */
-export type TaggableType = 'customer' | 'case_file';
+export type TaggableType = 'customer' | 'case_file' | 'conversation';
 
 export function useTagPool() {
     return useQuery({

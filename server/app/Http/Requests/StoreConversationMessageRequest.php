@@ -37,6 +37,11 @@ class StoreConversationMessageRequest extends FormRequest
             // Must be one of the conversation's own customer's sager —
             // checked in the controller.
             'caseFileId' => ['nullable', 'integer'],
+            // Tags put on the conversation as this goes out (decided after
+            // docs/cases-plan.md, slice 6): the firm's own, checked in the
+            // controller.
+            'tagIds' => ['sometimes', 'array', 'max:20'],
+            'tagIds.*' => ['integer', 'distinct'],
         ];
     }
 

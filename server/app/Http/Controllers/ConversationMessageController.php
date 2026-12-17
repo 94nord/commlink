@@ -12,6 +12,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Thread;
 use App\Support\EventRecorder;
+use App\Tags\AttachTags;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class ConversationMessageController extends Controller
         StoreConversationMessageRequest $request,
         int $conversation,
         SendOutboundMessage $send,
+        AttachTags $attachTags,
     ): JsonResponse {
         $conversation = $request->user()->corporation->conversations()->findOrFail($conversation);
 
@@ -45,6 +47,8 @@ class ConversationMessageController extends Controller
         }
 
         $caseFile = $this->caseFile($conversation, $request->validated('caseFileId'));
+        // Checked before anything is sent, so a bad tag sends nothing.
+        $tags = $attachTags->resolve($conversation->corporation, $request->validated('tagIds') ?? []);
 
         $message = $send->handle(
             $thread,
@@ -54,6 +58,8 @@ class ConversationMessageController extends Controller
             $request->boolean('footer'),
             $caseFile,
         );
+
+        $attachTags->handle($conversation, $tags, $request->user());
 
         return response()->json([
             'message' => [

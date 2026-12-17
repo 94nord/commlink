@@ -226,7 +226,11 @@ export default function InboxIndex() {
                                                         </Badge>
                                                     )}
                                                 </div>
-                                                <RowChips caseFile={lastMessage?.caseFile ?? null} tags={conversation.tags} />
+                                                <RowChips
+                                                    caseFile={lastMessage?.caseFile ?? null}
+                                                    tags={conversation.tags}
+                                                    conversationTags={conversation.conversationTags}
+                                                />
                                             </Link>
                                         </li>
                                     );

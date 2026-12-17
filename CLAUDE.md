@@ -149,15 +149,21 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   unique. Erasing a customer keeps their sager, closed and scrubbed.
 - **Tags** are one shared pool per firm (`/tags`). A tag stands alone or
   belongs to a **projekt**; archiving a projekt hides its tags from
-  pickers. They attach to customers and sager through polymorphic
-  `taggables`; filtering by several tags means all of them. A tag's colour
+  pickers. They attach to customers, sager and **conversations** through
+  polymorphic `taggables`. A customer's tags are lasting facts about the
+  person; a conversation's are what is going on now, put on from the
+  composer as a reply goes out (`tagIds`, via `App\Tags\AttachTags`),
+  taken off under the conversation header, and kept through archiving.
+  The inbox tag filter matches either, or a sag a message is about; filtering by several tags means all of them. A tag's colour
   is never stored or picked: its name prefers one of nine distinct colours
   (`TagColor::forName`), and `App\Tags\TagPalette` moves a newer tag on to
   the next free colour when an older one in the firm has it. The web
   palette lives in `web/src/components/tags/colors.ts`.
-- **A message can be about a sag** (`messages.case_file_id`), chosen when
-  sending. An email reply inherits it through threading (adapters with
-  `threadsByKey`); SMS never guesses. A reply on a closed sag links to it
+- **A message can be about a sag** (`messages.case_file_id`): set when a
+  message is sent from the sag's own page (`?case=`), or linked afterwards
+  from the message's chip — the composer has no sag selector. An email
+  reply inherits it through threading (adapters with `threadsByKey`); SMS
+  never guesses. A reply on a closed sag links to it
   without reopening it.
 - **Udsendelser** (`Broadcast`, `BroadcastRecipient`, `App\Broadcasts\*`,
   `/inbox/broadcasts`): email to customers and open sager, in any mix,

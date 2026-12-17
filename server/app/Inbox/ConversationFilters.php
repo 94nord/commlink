@@ -18,8 +18,8 @@ use Illuminate\Validation\Rule;
  *
  * - `status`: `awaiting` (open, and the firm owes a reply), `open` or
  *   `archived`.
- * - `tags`: every one must match, either on the person or on a sag one of
- *   their messages is about.
+ * - `tags`: every one must match — on the conversation itself, on the
+ *   person, or on a sag one of their messages is about.
  * - `channel`: they have written or been written to on it.
  * - `case`: `has` — some message is about a sag; `none` — none is.
  * - `q`: name, any address, a case number, or words in a message.
@@ -82,6 +82,10 @@ class ConversationFilters
         foreach ($filters['tags'] as $tagId) {
             $query->where(fn ($q) => $q
                 ->whereExists(fn (QueryBuilder $sub) => $sub->from('taggables')
+                    ->where('taggables.tag_id', $tagId)
+                    ->where('taggables.taggable_type', Conversation::class)
+                    ->whereColumn('taggables.taggable_id', 'conversations.id'))
+                ->orWhereExists(fn (QueryBuilder $sub) => $sub->from('taggables')
                     ->where('taggables.tag_id', $tagId)
                     ->where('taggables.taggable_type', Customer::class)
                     ->whereColumn('taggables.taggable_id', 'conversations.customer_id'))

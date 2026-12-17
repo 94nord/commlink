@@ -1,6 +1,9 @@
 import { api, ApiError } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import InputError from '@/components/input-error';
+import TagChip from '@/components/tags/tag-chip';
+import TagPicker from '@/components/tags/tag-picker';
+import type { TagRef } from '@/components/tags/types';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,6 +12,7 @@ import { caseLabel } from '@/pages/cases/types';
 import AttachmentView from '@/pages/inbox/attachment';
 import { CaseFileChip } from '@/pages/inbox/case-file-chip';
 import Composer, { type ComposerHandle } from '@/pages/inbox/composer';
+import ConversationTags from '@/pages/inbox/conversation-tags';
 import CustomerSheet from '@/pages/inbox/customer-box';
 import { EmailMessage } from '@/pages/inbox/email-message';
 import LinkCustomerDialog from '@/pages/inbox/link-customer-dialog';
@@ -33,12 +37,14 @@ import {
     ArrowLeft,
     CalendarCheck,
     CircleAlert,
+    FolderOpen,
     LoaderCircle,
     Mail,
     Megaphone,
     MessageSquare,
     Paperclip,
     StickyNote,
+    X,
 } from 'lucide-react';
 import { FormEventHandler, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -98,9 +104,8 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // Which exchange a reply goes into, while the view has not decided:
     // 'new' starts one, which is the default when no thread is open.
     const [target, setTarget] = useState<number | 'new' | null>(null);
-    // Which sag the reply is about: an id, 'none' once cleared, or null
-    // while nobody has said — then the default below decides.
-    const [caseChoice, setCaseChoice] = useState<number | 'none' | null>(null);
+    // Tags to put on the conversation as the reply goes out.
+    const [pendingTags, setPendingTags] = useState<TagRef[]>([]);
     // Which channel to send on. Null until somebody says, then derived from
     // wherever the customer last wrote.
     const [sendType, setSendType] = useState<string | null>(null);
@@ -246,16 +251,10 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const displayName = conversation?.displayName ?? initialDisplayName;
     const identities = conversation?.identities ?? [];
     const openCaseFiles = conversation?.openCaseFiles ?? [];
-    // Suggested, never forced (docs/cases-plan.md, decision 13): the sag the
-    // sag page sent us with, else the person's only open one. With several
-    // open, nothing is assumed — the selector asks.
-    const suggestedCaseId =
-        caseParam !== null && openCaseFiles.some((item) => item.id === caseParam)
-            ? caseParam
-            : openCaseFiles.length === 1
-              ? openCaseFiles[0].id
-              : null;
-    const chosenCaseId = caseChoice === 'none' ? null : (caseChoice ?? suggestedCaseId);
+    // The composer picks no sag: a reply is about one only when the sag's
+    // own page sent us here (`?case=`), shown as a chip that can be taken
+    // off. Otherwise a message is linked afterwards, from its own chip.
+    const fromCase = caseParam !== null ? (openCaseFiles.find((item) => item.id === caseParam) ?? null) : null;
     const threads = conversation?.threads ?? [];
     const threadsById = new Map(threads.map((item) => [item.id, item]));
 
@@ -410,7 +409,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     const showsChannelButtons = sendableTypes.length > 1 && !isReadOnly;
     const receivers = identities.filter((item) => item.addressType === effectiveType && item.status === 'active');
     const showsReceiver = receivers.length > 1;
-    const showsCaseSelector = openCaseFiles.length > 0 && !isReadOnly;
+    const showsConversationTags = !isReadOnly;
 
     // A nudge, not a block: picking the channel this person has never
     // actually written back on is easy to do without noticing, especially
@@ -452,7 +451,8 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                 // A new exchange is created on the address being viewed, not
                 // on whichever one the customer last used.
                 ...(startingNew && sendIdentity ? { identityId: sendIdentity.id } : {}),
-                ...(chosenCaseId !== null ? { caseFileId: chosenCaseId } : {}),
+                ...(fromCase ? { caseFileId: fromCase.id } : {}),
+                ...(pendingTags.length > 0 ? { tagIds: pendingTags.map((tag) => tag.id) } : {}),
             });
         },
         onSuccess: () => {
@@ -462,16 +462,17 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
             setError(undefined);
             setTarget(null);
             setSubject('');
-            setCaseChoice(null);
+            setPendingTags([]);
             if (caseParam !== null) setView({ case: null });
             queryClient.invalidateQueries({ queryKey: ['cases'] });
+            queryClient.invalidateQueries({ queryKey: ['tags'] });
 
             // Your own message always brings you back to the bottom.
             atLiveEnd.current = true;
             queryClient.invalidateQueries({ queryKey: ['conversations'] });
         },
         onError: (err) => {
-            if (err instanceof ApiError) setError(err.fieldError('body') ?? err.fieldError('subject') ?? err.message);
+            if (err instanceof ApiError) setError(err.fieldError('body') ?? err.fieldError('subject') ?? err.fieldError('tagIds') ?? err.message);
             else throw err;
         },
     });
@@ -516,7 +517,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
         setSubject('');
     }
 
-    const expanded = engaged || !isEmpty || subject !== '' || target !== null || caseParam !== null || error !== undefined;
+    const expanded = engaged || !isEmpty || subject !== '' || target !== null || caseParam !== null || pendingTags.length > 0 || error !== undefined;
 
     // Folds back up when the box is left with nothing in it: a click
     // outside, or Escape. Everything it unfolds is drawn inside the form
@@ -642,6 +643,8 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                     </Button>
                 )}
             </header>
+
+            {conversation && <ConversationTags conversationId={conversation.id} tags={conversation.conversationTags ?? []} />}
 
             {/* One row for both levels of the view: which address on the
                 left, which exchange on it on the right. They were two rows
@@ -850,7 +853,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                 is actually made: which channel, which of that
                                 person's addresses, which exchange on it. Only the
                                 parts with something to choose are drawn. */}
-                                {(showsChannelButtons || showsReceiver || showsThreadSelector || showsCaseSelector) && (
+                                {(showsChannelButtons || showsReceiver || showsThreadSelector || showsConversationTags || fromCase) && (
                                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
                                         {showsChannelButtons && (
                                             <div className="flex items-center gap-2">
@@ -926,27 +929,40 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
                                             </div>
                                         )}
 
-                                        {showsCaseSelector && (
-                                            <div className="flex min-w-0 items-center gap-2">
-                                                <label htmlFor="reply-case" className="shrink-0 text-xs text-neutral-600 dark:text-neutral-400">
-                                                    {t('case_label')}
-                                                </label>
-                                                <Select
-                                                    value={chosenCaseId === null ? 'none' : String(chosenCaseId)}
-                                                    onValueChange={(value) => setCaseChoice(value === 'none' ? 'none' : Number(value))}
+                                        {fromCase && (
+                                            <span className="bg-muted inline-flex h-8 max-w-[16rem] min-w-0 items-center gap-1.5 rounded-md px-2 text-xs">
+                                                <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                                <span className="truncate">{t('reply_about_case', { case: caseLabel(fromCase) })}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setView({ case: null })}
+                                                    className="text-muted-foreground hover:text-foreground -mr-1 rounded p-0.5"
+                                                    aria-label={t('reply_about_case_remove')}
                                                 >
-                                                    <SelectTrigger id="reply-case" className={COMPOSER_SELECT}>
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="none">{t('case_none')}</SelectItem>
-                                                        {openCaseFiles.map((item) => (
-                                                            <SelectItem key={item.id} value={String(item.id)}>
-                                                                {caseLabel(item)}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </span>
+                                        )}
+
+                                        {showsConversationTags && (
+                                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                                {pendingTags.map((tag) => (
+                                                    <TagChip
+                                                        key={tag.id}
+                                                        tag={tag}
+                                                        onRemove={() => setPendingTags((current) => current.filter((item) => item.id !== tag.id))}
+                                                    />
+                                                ))}
+                                                <TagPicker
+                                                    exclude={[...pendingTags, ...(conversation?.conversationTags ?? [])].map((tag) => tag.id)}
+                                                    label={t('tag_conversation')}
+                                                    onPick={(tag) => {
+                                                        setPendingTags((current) => [...current, tag]);
+                                                        setEngaged(true);
+                                                    }}
+                                                    triggerVariant="ghost"
+                                                    triggerClassName="h-8 px-2 text-xs"
+                                                />
                                             </div>
                                         )}
                                     </div>

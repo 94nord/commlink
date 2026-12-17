@@ -15,7 +15,7 @@ export default function TagsField({ type, id, tags }: { type: TaggableType; id: 
     const change = useMutation({
         mutationFn: ({ tag, action }: { tag: TagRef; action: 'attach' | 'detach' }) => api.post(`/api/tags/${tag.id}/${action}`, { type, ids: [id] }),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: [type === 'customer' ? 'customers' : 'cases'] });
+            queryClient.invalidateQueries({ queryKey: [type === 'customer' ? 'customers' : type === 'case_file' ? 'cases' : 'conversations'] });
             queryClient.invalidateQueries({ queryKey: ['tags'] });
             // A conversation shows its customer's tags too.
             queryClient.invalidateQueries({ queryKey: ['conversations'] });

@@ -151,6 +151,7 @@ class CustomerController extends Controller
         $customer->tags()->detach();
         $customer->caseFiles()->each(fn ($caseFile) => $caseFile->tags()->detach());
 
+        $customer->conversation?->tags()->detach();
         $customer->identities()->delete();
         $customer->conversation?->delete();
 
