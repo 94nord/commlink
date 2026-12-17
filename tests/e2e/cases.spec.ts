@@ -22,9 +22,7 @@ test('a case is opened from the customer, listed, closed and reopened', async ({
     await page.waitForURL(/\/cases\/\d+/);
     await expect(page.getByRole('heading', { name: 'Water damage in the kitchen' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Case Owner' })).toBeVisible();
-    // The details sit on their own tab; threads come first.
-    await page.getByRole('tab', { name: 'Details' }).click();
-    await expect(page).toHaveURL(/tab=details/);
+    // Details are the first tab.
     await expect(page.getByText('Harbour Street 1, 2nd floor')).toBeVisible();
 
     // In the firm's list of open cases, number first.

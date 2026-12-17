@@ -31,6 +31,8 @@ test('a message sent from a case is about that case, and the case lists it', asy
     await page.waitForURL(/\/cases\/\d+/);
     const casePath = new URL(page.url()).pathname;
 
+    await page.getByRole('tab', { name: /Threads/ }).click();
+    await expect(page).toHaveURL(/tab=threads/);
     await expect(page.getByText('No messages about this case yet.')).toBeVisible();
     await page.getByRole('link', { name: 'Send message' }).click();
     await page.waitForURL(/\/inbox\/new\?/);
@@ -39,7 +41,7 @@ test('a message sent from a case is about that case, and the case lists it', asy
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.waitForURL(/\/inbox\/\d+/);
 
-    await page.goto(casePath);
+    await page.goto(`${casePath}?tab=threads`);
     // One row for the thread, with the last word and who is waiting.
     await expect(page.getByText('We will look at the roof on Monday.')).toBeVisible();
     await expect(page.getByText('Awaiting customer')).toBeVisible();
