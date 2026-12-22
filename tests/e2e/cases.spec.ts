@@ -25,8 +25,10 @@ test('a case is opened from the customer, listed, closed and reopened', async ({
     // Details are the first tab.
     await expect(page.getByText('Harbour Street 1, 2nd floor')).toBeVisible();
 
-    // In the firm's list of open cases, number first.
-    await page.goto('/cases');
+    // The breadcrumb leads back up to the firm's list of open cases, number
+    // first there.
+    await page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('link', { name: 'Cases' }).click();
+    await page.waitForURL(/\/cases$/);
     await expect(page.getByRole('link', { name: /1042 · Water damage in the kitchen/ })).toBeVisible();
 
     await page.getByRole('link', { name: /1042 · Water damage in the kitchen/ }).click();
