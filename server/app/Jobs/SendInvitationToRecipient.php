@@ -26,8 +26,8 @@ use Throwable;
  * It goes out through the inbox core like any outbound email — on a thread
  * of its own, from the firm's primary email address — so it sits in the
  * recipient's conversation and their reply threads back to it (decision 5).
- * It is sent quietly: in the timeline, but not moving the conversation or
- * putting it in Afventer (decision 6).
+ * It is sent quietly: in the timeline, but not moving the conversation
+ * (decision 6).
  *
  * A refusal (the address is gone, email was switched off) fails at once; a
  * transport error is retried, and only marked failed when the retries are

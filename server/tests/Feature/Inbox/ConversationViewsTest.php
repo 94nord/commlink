@@ -35,25 +35,24 @@ class ConversationViewsTest extends TestCase
         $this->user = User::factory()->for($this->corporation)->create();
     }
 
-    public function test_the_sidebar_counts_what_awaits_us_and_what_is_open()
+    public function test_the_sidebar_counts_what_is_open()
     {
-        $this->conversation(awaiting: true);
-        $this->conversation(awaiting: true);
-        $this->conversation(awaiting: false);
-        $this->conversation(awaiting: true, archived: true);
+        $this->conversation();
+        $this->conversation();
+        $this->conversation(archived: true);
         // Nothing said yet: not an inbox item, so not counted.
         Conversation::factory()->create(['corporation_id' => $this->corporation->id]);
         // Another firm's.
-        Conversation::factory()->create(['awaiting_since' => now()]);
+        Conversation::factory()->create();
 
         $this->actingAs($this->user)->getJson('/api/conversations/counts')
             ->assertOk()
-            ->assertExactJson(['awaiting' => 2, 'open' => 3, 'views' => []]);
+            ->assertExactJson(['open' => 2, 'views' => []]);
     }
 
     public function test_a_row_carries_the_persons_tags_and_the_sag_of_its_last_message()
     {
-        $conversation = $this->conversation(awaiting: true);
+        $conversation = $this->conversation();
         $customer = $conversation->customer;
         $tag = Tag::factory()->create(['corporation_id' => $this->corporation->id, 'name' => 'VIP']);
         $customer->tags()->attach($tag->id);
@@ -66,7 +65,7 @@ class ConversationViewsTest extends TestCase
             ->assertJsonPath('conversations.0.lastMessage.caseFile.reference', '1042');
     }
 
-    private function conversation(bool $awaiting, bool $archived = false): Conversation
+    private function conversation(bool $archived = false): Conversation
     {
         $customer = Customer::factory()->for($this->corporation)->create();
         $identity = Identity::factory()->create([
@@ -86,7 +85,6 @@ class ConversationViewsTest extends TestCase
             'status' => $archived ? 'archived' : 'open',
             'last_message_id' => $message->id,
             'last_message_at' => $message->sent_at,
-            'awaiting_since' => $awaiting ? $message->sent_at : null,
         ]);
     }
 }

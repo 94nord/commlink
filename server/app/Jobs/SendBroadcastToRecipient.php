@@ -25,8 +25,8 @@ use Throwable;
  * Through the inbox core like any outbound email, on a new thread of its
  * own from the firm's primary address — never BCC — so it sits in the
  * person's conversation and their reply threads back to it. Sent quietly:
- * in the timeline, but not moving the conversation, not into Afventer, not
- * out of the archive. Linked to its sag when the udsendelse went to sager.
+ * in the timeline, but not moving the conversation and not taking it out of
+ * the archive. Linked to its sag when the udsendelse went to sager.
  *
  * A refusal fails at once; a transport error is retried, and only marked
  * failed when the retries are spent.

@@ -121,7 +121,7 @@ class BookingPageTest extends TestCase
     public function test_booking_makes_the_booking_tells_the_firm_and_confirms_by_email()
     {
         $conversation = $this->ole->customer->conversation;
-        $before = $conversation->only(['last_message_at', 'last_message_id', 'awaiting_since']);
+        $before = $conversation->only(['last_message_at', 'last_message_id']);
 
         $this->book('2027-01-12T10:00:00+01:00')
             ->assertOk()
@@ -135,7 +135,7 @@ class BookingPageTest extends TestCase
         $this->assertSame(MessageDirection::Outbound, $line->direction);
         $this->assertSame('created', $line->channel_data['kind']);
         $this->assertSame('Ole Madsen bookede tirsdag 12. januar kl. 10:00.', $line->body);
-        $this->assertEquals($before, $conversation->fresh()->only(['last_message_at', 'last_message_id', 'awaiting_since']));
+        $this->assertEquals($before, $conversation->fresh()->only(['last_message_at', 'last_message_id']));
 
         $email = $this->transport->sent[0];
         $this->assertSame('ole@example.com', $email->to);

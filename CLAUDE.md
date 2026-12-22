@@ -124,7 +124,7 @@ config/routes/views (`server/docker/entrypoint-prod.sh`).
 **Current product scope**: Staff and Customer, this tenancy/event-spine/auth
 foundation, and slices 1–4, 6 and 7 of `docs/inbox-plan.md` — the inbox core
 model, the channel adapter with SMS, the inbox JSON API, the web
-inbox, status/archiving with the Afventer (awaiting-us) queue, and upload
+inbox, status/archiving, and upload
 links for photos (`UploadLinkDialog`, slice 7) — plus internal notes on
 conversations. **The
 dashboard is gone**: `/inbox` is the landing page and the first sidebar item.
@@ -187,9 +187,10 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   sending runs one quiet job per recipient on a new thread, and
   `TrackBroadcastRecipient` records replies and bounces off the spine.
   Placeholders use their own renderer, not the invitations' one.
-- **Inbox views** sit under Indbakke in the sidebar, with counts: Afventer
-  (`/inbox`), Åbne (`?view=open`), Arkiveret (`?view=archived`), then
-  Udsendelser. Saved **visninger** are put away in the web for now
+- **Inbox views** sit under Indbakke in the sidebar: Åbne (`/inbox`,
+  the default, with a count), Arkiveret (`?view=archived`), then
+  Udsendelser. The Afventer view and `conversations.awaiting_since` were
+  removed 2026-12-22; only the sag page says who wrote last, per thread. Saved **visninger** are put away in the web for now
   (`docs/todo.md`); the server side (`inbox_views`, `?view=v{id}`) is still
   there. One filter definition, `App\Inbox\ConversationFilters`, serves the
   list and the counts. It covers status, tags, channel, sag and a
@@ -221,7 +222,7 @@ plus a forwarding round trip — firms keep their own mailbox and forward to a
 Commlink ingest address; `docs/email-plan.md` decisions 3 and 13), and the
 delivery-event webhook (`MailgunEventController`, `…/{token}/events`).
 Auto-replies are a neutral `messages.automatic` flag the email adapter sets
-from the headers; the core keeps them out of unread, Afventer, reopening
+from the headers; the core keeps them out of unread, reopening
 and ordering. A hard bounce goes through `RecordDeliveryFailure` — a quiet
 channel-less line in the conversation plus `message.delivery_failed` on the
 spine, where `FailBouncedInvitationRecipient` marks an invitation recipient

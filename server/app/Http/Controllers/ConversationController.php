@@ -39,47 +39,33 @@ use Illuminate\Validation\ValidationException;
 class ConversationController extends Controller
 {
     /**
-     * The queue, narrowed two ways that answer different questions.
-     *
-     * `status` is what somebody decided about this conversation — is it in
-     * the working queue at all. `awaiting` is what the timeline says: does
-     * the firm owe this person a reply. They are independent on purpose, so
-     * "open but answered" and "open and nobody has replied" stay tellable
-     * apart; collapsing them into one list is how the second kind goes quiet.
+     * The queue: open conversations, or the archive with `status=archived`,
+     * newest activity first.
      */
     public function index(Request $request, ChannelAvailability $availability): JsonResponse
     {
         $corporation = $request->user()->corporation;
 
-        // The built-in views keep their old query words (`awaiting=us`,
-        // `status=archived`); the filter bar adds the rest (slice 6 of
-        // docs/cases-plan.md), all read through ConversationFilters.
+        // The built-in archive keeps its old query word (`status=archived`);
+        // the filter bar adds the rest (slice 6 of docs/cases-plan.md), all
+        // read through ConversationFilters.
         $request->validate(ConversationFilters::rules() + ['tag' => ['nullable', 'array', 'max:20'], 'tag.*' => ['integer']]);
 
         $filters = ConversationFilters::normalize([
-            'status' => $request->query('awaiting') === 'us'
-                ? 'awaiting'
-                : ($request->query('status') === ConversationStatus::Archived->value ? 'archived' : 'open'),
+            'status' => $request->query('status'),
             'tags' => $request->query('tag', []),
             'channel' => $request->query('channel'),
             'case' => $request->query('case'),
             'q' => $request->query('q'),
         ]);
-        $awaitingUs = $filters['status'] === 'awaiting';
 
         $conversations = ConversationFilters::apply($corporation->conversations()->getQuery(), $filters)
             ->with(['customer.identities', 'customer.tags.project', 'lastMessage.attachments', 'lastMessage.caseFile:id,title,reference'])
-            ->when(
-                // A work queue is oldest first: whoever has waited longest is
-                // the one about to give up. Every other view reads like a
-                // messaging app instead, newest at the top.
-                $awaitingUs,
-                fn ($query) => $query->orderBy('awaiting_since')->orderBy('id'),
-                // A conversation nobody has said anything in yet belongs at
-                // the bottom, not the top. PostgreSQL and SQLite disagree on
-                // where nulls land by default, so say it explicitly.
-                fn ($query) => $query->orderByRaw('last_message_at desc nulls last')->orderByDesc('id'),
-            )
+            // A conversation nobody has said anything in yet belongs at the
+            // bottom, not the top. PostgreSQL and SQLite disagree on where
+            // nulls land by default, so say it explicitly.
+            ->orderByRaw('last_message_at desc nulls last')
+            ->orderByDesc('id')
             ->get();
 
         $unread = $this->unreadCounts($request->user(), $conversations->modelKeys());
@@ -111,7 +97,6 @@ class ConversationController extends Controller
         $count = fn (array $filters) => ConversationFilters::apply($corporation->conversations()->getQuery(), ConversationFilters::normalize($filters))->count();
 
         return response()->json([
-            'awaiting' => $count(['status' => 'awaiting']),
             'open' => $count(['status' => 'open']),
             // The firm's own visninger, by id; an archived one has no count,
             // for the same reason the built-in archive has none.
@@ -383,12 +368,6 @@ class ConversationController extends Controller
 
     /**
      * Archive a conversation out of the queue, or bring it back.
-     *
-     * The awaiting clock is deliberately left alone by both. A conversation
-     * leaves the queue by changing status, not by the firm declaring itself
-     * caught up — so one archived with the customer still waiting, and
-     * reopened a month later, says it has been a month. That is the true
-     * answer, and the uncomfortable one is the useful one.
      */
     public function update(UpdateConversationRequest $request, int $conversation): JsonResponse
     {
@@ -686,9 +665,6 @@ class ConversationController extends Controller
             'customerId' => $conversation->customer_id,
             'isAnonymous' => $conversation->isAnonymous(),
             'status' => $conversation->status->value,
-            // Null means the firm owes this person nothing; a time says since
-            // when it has, measured from the first thing nobody answered.
-            'awaitingSince' => $conversation->awaiting_since,
             'lastMessageAt' => $conversation->last_message_at,
             'lastMessage' => $conversation->lastMessage
                 ? $this->message($conversation->lastMessage)

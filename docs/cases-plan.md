@@ -115,7 +115,8 @@ of its own; the firm decides what its tags mean.
 
 ### The inbox
 
-23. **Visninger replace the tabs.** A visning is a saved set of filters,
+23. *(Afventer was removed 2026-12-22: Åbne is the bare URL and the
+    default.)* **Visninger replace the tabs.** A visning is a saved set of filters,
     **shared by the whole firm**, listed under Indbakke in the sidebar.
     Afventer, Åben and Arkiveret become built-in views (kept as
     `?view=open` / `?view=archived` / bare URL). Udsendelser is listed

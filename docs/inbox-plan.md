@@ -669,7 +669,8 @@ Front-standard queue mechanics. The status column exists since slice 1
 - [ ] Playwright: archive clears the queue → inject inbound → same
       conversation id resurfaces in Open.
 
-Built alongside it, beyond this slice: an **Afventer** ("awaiting us") tab
+**Removed 2026-12-22, column and all.** Built alongside it, beyond this
+slice: an **Afventer** ("awaiting us") tab
 ahead of Open and Archived, driven by `conversations.awaiting_since` and
 listed oldest first (`?awaiting=us`). Only a human-authored outbound stops
 the clock; archiving leaves it alone. See `docs/product-ideas.md` idea 1.

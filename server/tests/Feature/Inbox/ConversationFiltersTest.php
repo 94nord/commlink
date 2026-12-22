@@ -95,21 +95,30 @@ class ConversationFiltersTest extends TestCase
         $this->assertNames([], '?q=%25');
     }
 
-    public function test_the_built_in_views_still_answer_to_their_old_words()
+    public function test_the_list_is_open_unless_the_archive_is_asked_for()
     {
-        $this->conversation('Anna', awaiting: true);
-        $this->conversation('Bo', awaiting: false);
+        $this->conversation('Anna');
+        $this->conversation('Bo')->update(['status' => 'archived']);
 
-        $this->assertNames(['Anna'], '?awaiting=us');
-        $this->assertNames(['Anna', 'Bo'], '');
+        $this->assertNames(['Anna'], '');
+        $this->assertNames(['Bo'], '?status=archived');
+    }
+
+    public function test_a_view_saved_on_the_old_awaiting_status_now_shows_open()
+    {
+        $this->conversation('Anna');
+        $view = $this->corporation->inboxViews()->create(['name' => 'Gammel', 'filters' => ['status' => 'awaiting'], 'position' => 0]);
+
+        $this->actingAs($this->user)->getJson('/api/inbox-views')->assertJsonPath('views.0.filters.status', 'open');
+        $this->actingAs($this->user)->getJson('/api/conversations/counts')->assertJsonPath("views.{$view->id}", 1);
     }
 
     public function test_a_view_is_saved_for_the_whole_firm_and_counted_in_the_sidebar()
     {
         $tag = $this->tag('VIP');
-        $anna = $this->conversation('Anna', awaiting: true);
+        $anna = $this->conversation('Anna');
         $anna->customer->tags()->attach($tag->id);
-        $this->conversation('Bo', awaiting: true);
+        $this->conversation('Bo');
         $foreignTag = Tag::factory()->create();
 
         $id = $this->actingAs($this->user)->postJson('/api/inbox-views', [
@@ -122,7 +131,7 @@ class ConversationFiltersTest extends TestCase
         $colleague = User::factory()->for($this->corporation)->create();
         $this->actingAs($colleague)->getJson('/api/inbox-views')->assertJsonPath('views.0.name', 'VIP-kunder');
         $this->actingAs($colleague)->getJson('/api/conversations/counts')
-            ->assertJsonPath('awaiting', 2)
+            ->assertJsonPath('open', 2)
             ->assertJsonPath("views.{$id}", 1);
 
         $this->assertSame(1, Event::where('type', 'inbox_view.created')->count());
@@ -168,7 +177,7 @@ class ConversationFiltersTest extends TestCase
         return $this->corporation->inboxViews()->create(['name' => $name, 'filters' => ['status' => 'open'], 'position' => 0]);
     }
 
-    private function conversation(string $name, Channel $channel = Channel::Sms, string $body = 'Hej', bool $awaiting = false): Conversation
+    private function conversation(string $name, Channel $channel = Channel::Sms, string $body = 'Hej'): Conversation
     {
         $this->numbers++;
         $customer = Customer::factory()->for($this->corporation)->create(['name' => $name]);
@@ -191,7 +200,6 @@ class ConversationFiltersTest extends TestCase
         return Conversation::factory()->forCustomer($customer)->create([
             'last_message_id' => $message->id,
             'last_message_at' => $message->sent_at,
-            'awaiting_since' => $awaiting ? $message->sent_at : null,
         ]);
     }
 }

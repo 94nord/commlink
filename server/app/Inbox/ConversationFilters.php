@@ -16,8 +16,7 @@ use Illuminate\Validation\Rule;
  * so the list, a saved visning and its count in the sidebar all mean the
  * same thing by the same words.
  *
- * - `status`: `awaiting` (open, and the firm owes a reply), `open` or
- *   `archived`.
+ * - `status`: `open` or `archived`.
  * - `tags`: every one must match, either on the person or on a sag one of
  *   their messages is about.
  * - `channel`: they have written or been written to on it.
@@ -29,7 +28,7 @@ use Illuminate\Validation\Rule;
  */
 class ConversationFilters
 {
-    public const STATUSES = ['awaiting', 'open', 'archived'];
+    public const STATUSES = ['open', 'archived'];
 
     /**
      * @return array<string, mixed>
@@ -57,7 +56,7 @@ class ConversationFilters
         $q = trim((string) ($input['q'] ?? ''));
 
         return [
-            'status' => in_array($input['status'] ?? null, self::STATUSES, true) ? $input['status'] : 'awaiting',
+            'status' => in_array($input['status'] ?? null, self::STATUSES, true) ? $input['status'] : 'open',
             'tags' => array_values(array_unique(array_map('intval', (array) ($input['tags'] ?? [])))),
             'channel' => filled($input['channel'] ?? null) ? (string) $input['channel'] : null,
             'case' => in_array($input['case'] ?? null, ['has', 'none'], true) ? $input['case'] : null,
@@ -76,8 +75,7 @@ class ConversationFilters
             // A conversation exists only where something was said; one whose
             // history has all moved away is no longer an inbox item.
             ->whereNotNull('conversations.last_message_id')
-            ->where('conversations.status', $filters['status'] === 'archived' ? ConversationStatus::Archived : ConversationStatus::Open)
-            ->when($filters['status'] === 'awaiting', fn ($q) => $q->whereNotNull('conversations.awaiting_since'));
+            ->where('conversations.status', $filters['status'] === 'archived' ? ConversationStatus::Archived : ConversationStatus::Open);
 
         foreach ($filters['tags'] as $tagId) {
             $query->where(fn ($q) => $q

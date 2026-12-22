@@ -183,7 +183,7 @@ class SendInvitationTest extends TestCase
     {
         $customer = Customer::factory()->for($this->user->corporation)->withEmail('jens@example.com')->create(['name' => 'Jens']);
         $conversation = $this->conversationWithAReply($customer);
-        $before = $conversation->only(['last_message_at', 'last_message_id', 'awaiting_since']);
+        $before = $conversation->only(['last_message_at', 'last_message_id']);
 
         $this->send($this->draftWith([['customer_id' => $customer->id, 'address' => 'Vestergade 4']]))->assertOk();
 
@@ -193,7 +193,7 @@ class SendInvitationTest extends TestCase
         $this->assertSame($customer->identities->sole()->id, $message->thread->identity_id);
         $this->assertSame('Inspektion af Vestergade 4', $message->thread->subject);
 
-        $after = $conversation->fresh()->only(['last_message_at', 'last_message_id', 'awaiting_since']);
+        $after = $conversation->fresh()->only(['last_message_at', 'last_message_id']);
         $this->assertEquals($before, $after);
     }
 
@@ -207,7 +207,6 @@ class SendInvitationTest extends TestCase
         $quiet = Customer::findByEmail($this->user->corporation, 'ole@example.com')->conversation;
         $this->assertNotNull($quiet->last_message_id);
         $this->assertNull($quiet->last_message_at);
-        $this->assertNull($quiet->awaiting_since);
 
         $this->actingAs($this->user)->getJson('/api/conversations')
             ->assertOk()
@@ -431,7 +430,6 @@ class SendInvitationTest extends TestCase
             'status' => ConversationStatus::Open,
             'last_message_at' => $sentAt,
             'last_message_id' => $message->id,
-            'awaiting_since' => $sentAt,
         ]);
     }
 }

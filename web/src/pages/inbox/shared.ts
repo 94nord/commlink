@@ -90,12 +90,6 @@ export interface ConversationSummary {
     customerId: number | null;
     isAnonymous: boolean;
     status: string;
-    /**
-     * Since when the firm has owed this person a reply, or null if it owes
-     * nothing. Not the same as unread: unread is personal and clears when
-     * *you* look, this clears only when somebody actually answers.
-     */
-    awaitingSince: string | null;
     lastMessageAt: string | null;
     lastMessage: MessageItem | null;
     /** Messages from the customer this person has not read. */

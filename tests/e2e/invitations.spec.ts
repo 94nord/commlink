@@ -160,11 +160,8 @@ test.describe('drafting an invitation', () => {
         await expect(page.getByRole('heading', { name: 'E2E send' })).toBeVisible();
         await expect(page).toHaveURL(/\/invitations\/\d+$/);
 
-        // The email sits in Sara's conversation, marked as the invitation —
-        // under Open, since sending puts nothing in Awaiting us.
+        // The email sits in Sara's conversation, marked as the invitation.
         await page.goto('/inbox');
-        await expect(page.getByRole('link', { name: /Sara Send/ })).toBeHidden();
-        await page.getByRole('list', { name: 'Inbox views' }).getByRole('link', { name: /^Open/ }).click();
         await page.getByRole('link', { name: /Sara Send/ }).click();
         await expect(page.getByText('Invitation: E2E send')).toBeVisible();
         // In the bubble, not the list's preview of it.

@@ -210,19 +210,23 @@ test('unread messages are counted in the queue until the conversation is opened'
 test('the queue view and the open conversation survive a reload', async ({ page, request }) => {
     await receiveSms(request, '+4582345678', 'Gemmes i adressen');
 
-    // The views live under Inbox in the sidebar, with their counts.
+    // The views live under Inbox in the sidebar, and Open is the first.
     const views = page.getByRole('list', { name: 'Inbox views' });
 
     await page.goto('/inbox');
-    await views.getByRole('link', { name: /^Open/ }).click();
-    await expect(page).toHaveURL(/\/inbox\?view=open$/);
-
+    await expect(views.getByRole('link', { name: /^Open/ })).toHaveAttribute('aria-current', 'page');
     await page.getByRole('link', { name: /\+4582345678/ }).click();
-    await expect(page).toHaveURL(/\/inbox\/\d+\?view=open$/);
+    await page.waitForURL(/\/inbox\/\d+$/);
+    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+
+    await views.getByRole('link', { name: /^Archived/ }).click();
+    await expect(page).toHaveURL(/\/inbox\?view=archived$/);
+    await page.getByRole('link', { name: /\+4582345678/ }).click();
+    await expect(page).toHaveURL(/\/inbox\/\d+\?view=archived$/);
 
     await page.reload();
-    await expect(views.getByRole('link', { name: /^Open/ })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('heading', { name: 'Open', level: 1 })).toBeVisible();
+    await expect(views.getByRole('link', { name: /^Archived/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { name: 'Archived', level: 1 })).toBeVisible();
     await expect(thread(page).getByText('Gemmes i adressen')).toBeVisible();
 });
 

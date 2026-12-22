@@ -212,10 +212,9 @@ class BroadcastTest extends TestCase
         $this->assertNotSame($messages[0]->thread_id, $messages[1]->thread_id);
         $this->assertEqualsCanonicalizing([$roof->id, $facade->id], $messages->pluck('case_file_id')->all());
 
-        // Quiet: still archived, not awaiting, the list order untouched.
+        // Quiet: still archived, the list order untouched.
         $conversation->refresh();
         $this->assertSame(ConversationStatus::Archived, $conversation->status);
-        $this->assertNull($conversation->awaiting_since);
 
         $this->assertSame(2, BroadcastRecipient::where('status', 'sent')->count());
         $this->assertSame(1, Event::where('type', 'broadcast.sent')->count());

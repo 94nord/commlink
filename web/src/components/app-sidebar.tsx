@@ -28,13 +28,13 @@ export function AppSidebar() {
     const [searchParams] = useSearchParams();
 
     // The inbox's built-in views (docs/cases-plan.md, decision 23), under
-    // Indbakke rather than as tabs above the list. Their URLs are the ones
-    // the tabs had, so old links still land in the right place.
+    // Indbakke rather than as tabs above the list. Åbne is the bare
+    // `/inbox`; an old `?view=open` link lands there too.
     const { data: counts } = useQuery({
         // Under the `conversations` prefix, so everything that refreshes the
         // inbox — the socket, a send, archiving — refreshes these too.
         queryKey: ['conversations', 'counts'],
-        queryFn: () => api.get<{ awaiting: number; open: number }>('/api/conversations/counts'),
+        queryFn: () => api.get<{ open: number }>('/api/conversations/counts'),
         refetchInterval: POLL_MS,
         enabled: !!user,
     });
@@ -48,13 +48,7 @@ export function AppSidebar() {
             url: '/inbox',
             icon: Inbox,
             children: [
-                {
-                    title: t('inbox_awaiting'),
-                    url: '/inbox',
-                    isActive: inInbox && inboxView !== 'open' && inboxView !== 'archived',
-                    count: counts?.awaiting,
-                },
-                { title: t('inbox_open'), url: '/inbox?view=open', isActive: inInbox && inboxView === 'open', count: counts?.open },
+                { title: t('inbox_open'), url: '/inbox', isActive: inInbox && inboxView !== 'archived', count: counts?.open },
                 { title: t('inbox_archived'), url: '/inbox?view=archived', isActive: inInbox && inboxView === 'archived' },
                 { title: t('inbox_broadcasts'), url: '/inbox/broadcasts', isActive: inBroadcasts },
             ],

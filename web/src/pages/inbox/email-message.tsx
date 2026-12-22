@@ -136,8 +136,8 @@ export function EmailMessage({
                         )}
                     >
                         {/* An out-of-office stays in the timeline but moved
-                            nothing — said here, so nobody wonders why it is
-                            not in Afventer. */}
+                            nothing — said here, so nobody wonders why the
+                            conversation did not move up. */}
                         {message.automatic && <span>{t('automatic_reply')}</span>}
                         {message.email?.hasFooter && <span>{t('footer_hidden')}</span>}
                         {hasMore && (

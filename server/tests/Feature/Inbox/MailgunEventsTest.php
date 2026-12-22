@@ -107,11 +107,11 @@ class MailgunEventsTest extends TestCase
 
     public function test_the_line_does_not_move_the_conversation()
     {
-        $before = $this->conversation->fresh()->only(['last_message_at', 'last_message_id', 'awaiting_since']);
+        $before = $this->conversation->fresh()->only(['last_message_at', 'last_message_id']);
 
         $this->event()->assertNoContent();
 
-        $this->assertEquals($before, $this->conversation->fresh()->only(['last_message_at', 'last_message_id', 'awaiting_since']));
+        $this->assertEquals($before, $this->conversation->fresh()->only(['last_message_at', 'last_message_id']));
     }
 
     public function test_the_failure_goes_on_the_spine()

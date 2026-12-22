@@ -79,8 +79,8 @@ Three separate concepts, deliberately not conflated:
     customer who writes again lands with the same person.
   - Deleting a user leaves their conversations unowned (an event is
     recorded); the deletion is not blocked.
-  - The inbox gets a **"Mine"** toggle that narrows whichever tab is open
-    (Afventer, Open, Archived) to conversations you own. The tabs stay
+  - The inbox gets a **"Mine"** toggle that narrows whichever view is open
+    (Open, Archived) to conversations you own. The tabs stay
     team-wide, and per-user unread is unchanged.
 - **Watchers** — who gets notified: automatically if you own the
   conversation or are active on the case, plus anyone added manually.
@@ -123,7 +123,7 @@ neither the mobile app nor roles are needed for launch.
   (`docs/email-plan.md` decisions 3 and 13).
 - **Auto-replies**: inbound mail marked automatic (`Auto-Submitted` other
   than `no`, `X-Autoreply`, `Precedence: auto_reply`) lands in the timeline
-  but does not move the conversation, put it in Afventer, or count as unread.
+  but does not move the conversation or count as unread.
 - **Bounces**: Mailgun's permanent-failure and rejected events set the
   invitation recipient to Failed with the reason shown, and add a line to
   the conversation.
@@ -255,8 +255,8 @@ too (slice 2). So has the inbox API (slice 3), and the web inbox itself
 (slice 4) — the queue, a conversation's merged timeline, replying, composing
 to a number or a customer, and putting a name to an unknown number. The
 inbox has replaced the dashboard as the landing page. Archiving has landed
-(slice 6): Afventer / Open / Archived tabs, where Afventer is the queue of
-conversations still awaiting a reply from the firm, oldest first, and an
+(slice 6): Open and Archived views (an Afventer queue of unanswered
+conversations was built too and removed again 2026-12-22), and an
 archived conversation reopens when the customer writes again. Staff can
 leave internal notes on a conversation, and customers can be given email
 addresses alongside their phone numbers.

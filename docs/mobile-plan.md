@@ -174,18 +174,16 @@ actions yet, no compose.
       web does (`['conversations', tab]`), with `refetchInterval`.
 - [ ] Refetch on `AppState` change to `active` — a phone that has been in a
       pocket is staler than a browser tab ever gets.
-- [ ] Segmented control for `awaiting` / `open` / `archived`, defaulting to
-      `awaiting` — the same default and the same reasoning as web.
+- [ ] Segmented control for `open` / `archived`, defaulting to `open` —
+      the same default as web.
 - [ ] Collapsing large-title header; search revealed on pull-down rather than
       pinned. Web pins both tabs and search (`index.tsx:145–166`, ~100pt);
       on a phone that is permanent rent.
-- [ ] Row design ported as-is — name + timestamp, preview + unread badge,
-      amber waiting-age replacing the timestamp in the `awaiting` tab. Add an
-      initials avatar for scanability; change nothing else.
+- [ ] Row design ported as-is — name + timestamp, preview + unread badge.
+      Add an initials avatar for scanability; change nothing else.
 - [ ] Skeleton rows shaped like real ones, as `ConversationListSkeleton`
       already does on web, so the list does not jump.
-- [ ] Per-tab empty states — an empty "awaiting" is a good outcome, an empty
-      archive is nothing at all.
+- [ ] Per-tab empty states.
 - [ ] Queue sits in the `Inbox` tab; `Profile` is its sibling (decision 5).
 
 **Verify:** `npx tsc --noEmit`, `npm run lint`; on device against the dev

@@ -20,7 +20,7 @@ setup('authenticate', async ({ page, request }) => {
     // The inbox is the landing page now that the dashboard is gone, opening
     // on its default view.
     await page.waitForURL('/inbox');
-    await expect(page.getByRole('heading', { name: 'Awaiting us', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Open', level: 1 })).toBeVisible();
 
     await page.context().storageState({ path: authFile });
 });

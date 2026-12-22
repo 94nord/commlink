@@ -76,7 +76,7 @@ class IngestInboundMessage
             if ($inbound->automatic) {
                 // An out-of-office is not the customer writing. It is in the
                 // timeline, but the conversation stays where it was: not
-                // reopened, not moved up, no Afventer clock.
+                // reopened, not moved up.
                 $conversation->showQuietly($message);
             } else {
                 // The customer writing again is what brings an archived

@@ -22,17 +22,15 @@ status and assigned tech. Until partner API access is confirmed
 
 ## Now — small, high leverage
 
-### 1. Awaiting state — what is left: snooze and ranking · S
-The awaiting-us axis has shipped: `conversations.awaiting_since` is set by the
-first unanswered inbound, cleared only by a *human-authored* outbound
-(automated sends and notes leave it alone), and drives the **Afventer** tab,
-oldest first. Everything below reads from it.
+### 1. Snooze, and who is waiting for a reply · S
+The inbox had an Afventer queue on `conversations.awaiting_since`; it was
+**removed 2026-12-22**. It was one flag per person, so answering one question
+cleared all of theirs. #3, #5 and #6 below
+need some form of it: if it returns, work it out per thread.
 
-Still open:
-- Nullable `snoozed_until` for a third state (scheduled/parked), so a
-  conversation can leave Afventer until a date without being answered.
-- **Anonymous conversations rank highest** — an unknown number awaiting reply is
-  an unqualified lead. Afventer is ordered purely by age today.
+- Nullable `snoozed_until`, so a conversation can leave Åbne until a date.
+- **Anonymous conversations rank highest** — an unknown number nobody has
+  answered is an unqualified lead.
 
 ⚠ Migration landmine: `CLAUDE.md` warns that altering `conversations` can make
 SQLite rebuild the table and silently drop the `WHERE` clause from the partial
@@ -48,11 +46,10 @@ Why: **78% of customers go with the first company that responds.** Text replies
 under 60 seconds book **73%**; after 30 minutes, **4%**. Median first-response in
 home services is **42 minutes**; only 12% of contractors beat 5 minutes.
 
-Depends on #1 so the auto-reply doesn't mark the conversation as answered.
+If #1 returns, the auto-reply must not count as an answer.
 
 ### 3. Aging thresholds on the unanswered queue · S
-The queue itself exists (the Afventer tab, with each row's waiting age). What
-is left: warn at 50% of the response window, escalate at 75%, and a 5-minute
+Needs the queue in #1 first. Then: warn at 50% of the response window, escalate at 75%, and a 5-minute
 ownership target that should trend to zero by end of day.
 
 Benchmark: a message should have an owner within 5 minutes of arriving.

@@ -16,8 +16,7 @@ class UpdateConversationRequest extends FormRequest
         return [
             // Status is the only thing about a conversation anybody sets by
             // hand. Ownership is not here because nothing writes owner_id
-            // yet, and the awaiting clock is not here because it is derived
-            // from the timeline rather than decided by anyone.
+            // yet.
             'status' => ['required', Rule::enum(ConversationStatus::class)],
         ];
     }

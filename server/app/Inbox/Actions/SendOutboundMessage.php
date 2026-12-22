@@ -68,7 +68,7 @@ class SendOutboundMessage
      * `$quiet` is for messages that belong in the timeline but must not
      * reorder the inbox (decision 6 of docs/invitations-plan.md): sent to 80
      * people at once, they would bury every conversation somebody is
-     * actually answering, and take them out of Afventer.
+     * actually answering.
      *
      * `$caseFile` is the sag the message is about (docs/cases-plan.md,
      * decision 12); the caller has checked it is the recipient's own.

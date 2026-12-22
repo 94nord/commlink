@@ -60,11 +60,11 @@ test('the inbox views sit in the sidebar and the customer box shows open cases',
 
     await page.goto('/inbox');
     await views.getByRole('link', { name: /^Open/ }).click();
-    await expect(page).toHaveURL(/\/inbox\?view=open$/);
+    await expect(page).toHaveURL(/\/inbox$/);
     await expect(page.getByRole('heading', { name: 'Open', level: 1 })).toBeVisible();
 
     await page.getByRole('link', { name: /Sag Sender/ }).click();
-    await page.waitForURL(/\/inbox\/\d+\?view=open$/);
+    await page.waitForURL(/\/inbox\/\d+$/);
 
     // The customer opens as a panel from the right; its open case is a link.
     await page.getByRole('button', { name: 'Customer', exact: true }).click();

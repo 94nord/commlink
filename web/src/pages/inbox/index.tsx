@@ -22,12 +22,6 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 /**
  * Which slice of the queue is on screen — chosen in the sidebar, under
  * Indbakke (docs/cases-plan.md, decision 23), not by tabs above the list.
- *
- * Two independent facts, not three states: `awaiting` and `open` are both
- * open conversations, narrowed by whether anybody has answered them, while
- * `archived` is the other side of a decision somebody made. Keeping them in
- * one control is a convenience for the reader, not a claim that status and
- * awaiting are the same axis.
  */
 type QueueTab = InboxFilters['status'];
 
@@ -77,13 +71,8 @@ export default function InboxIndex() {
     const selectedId = !isDraft && params.id ? Number(params.id) : null;
     const showsThread = isDraft || selectedId !== null;
 
-    // Three views of the same queue, and the default is the one the firm is
-    // actually judged on: who is waiting for an answer. "Åbne" is everything
-    // still live, answered or not; a conversation drops out of "Afventer os"
-    // the moment somebody replies to it, which is the point.
-    //
-    // The view lives in the URL (`?view=open`), so a refresh keeps it; the
-    // default leaves the URL bare.
+    // Open or archived. The view lives in the URL (`?view=archived`), so a
+    // refresh keeps it; Åbne is the default and leaves the URL bare.
     const [searchParams] = useSearchParams();
     const { filters } = readFilters(searchParams);
     const tab: QueueTab = filters.status;
@@ -148,11 +137,8 @@ export default function InboxIndex() {
                         {isLoading ? (
                             <ConversationListSkeleton />
                         ) : conversations.length === 0 ? (
-                            // An empty "Afventer os" is the good outcome, and
-                            // an empty archive is nothing at all — so the three
-                            // say different things rather than sharing one
-                            // line. Narrowed, it is the filters that found
-                            // nothing.
+                            // Each view says its own thing when empty.
+                            // Narrowed, it is the filters that found nothing.
                             <p className="p-4 text-sm text-neutral-600 dark:text-neutral-400">
                                 {filtered ? t('no_filter_matches') : t(`empty_${tab}`)}
                             </p>

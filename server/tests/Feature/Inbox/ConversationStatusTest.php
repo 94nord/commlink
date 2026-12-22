@@ -20,12 +20,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The two things a conversation is, kept apart on purpose.
- *
- * `status` is a decision somebody made — is this in the working queue at all.
- * `awaiting_since` is what the timeline says: does the firm owe this person a
- * reply, and since when. Neither is the other, and the failure the pair exists
- * to prevent is a conversation three people have read and nobody has answered.
+ * Open or archived: a decision somebody made, undone when the customer
+ * writes again.
  */
 class ConversationStatusTest extends TestCase
 {
@@ -144,108 +140,6 @@ class ConversationStatusTest extends TestCase
         $this->assertDatabaseMissing('events', ['type' => 'conversation.reopened']);
     }
 
-    public function test_an_inbound_message_starts_the_awaiting_clock()
-    {
-        $conversation = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 2);
-
-        $this->assertNotNull($conversation->fresh()->awaiting_since);
-    }
-
-    public function test_the_clock_runs_from_the_first_unanswered_message()
-    {
-        $conversation = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 5);
-        $first = $conversation->fresh()->awaiting_since;
-
-        $this->messageOn($conversation->customer->identities->first(), 'Er I der?', hoursAgo: 1);
-
-        // Somebody who writes twice has been waiting since the first time,
-        // not the second.
-        $this->assertTrue($first->equalTo($conversation->fresh()->awaiting_since));
-    }
-
-    public function test_a_reply_from_a_person_stops_the_clock()
-    {
-        $conversation = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 3);
-
-        $this->messageOn(
-            $conversation->customer->identities->first(),
-            'Vi kommer i morgen',
-            hoursAgo: 1,
-            author: $this->user,
-        );
-
-        $this->assertNull($conversation->fresh()->awaiting_since);
-    }
-
-    public function test_an_outbound_nobody_wrote_does_not_stop_the_clock()
-    {
-        $conversation = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 3);
-        $started = $conversation->fresh()->awaiting_since;
-
-        // An automated acknowledgement has no author. Letting it count as an
-        // answer is how a fresh lead would go quiet the moment the firm's own
-        // robot replied to it.
-        $this->messageOn(
-            $conversation->customer->identities->first(),
-            'Tak for din henvendelse',
-            hoursAgo: 2,
-            outboundWithoutAuthor: true,
-        );
-
-        $this->assertTrue($started->equalTo($conversation->fresh()->awaiting_since));
-    }
-
-    public function test_the_awaiting_queue_is_oldest_first_and_skips_answered_conversations()
-    {
-        $waitedLonger = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 6);
-        $waitedLess = $this->conversationWith('+4520000002', 'Hej', hoursAgo: 2);
-
-        $answered = $this->conversationWith('+4520000003', 'Hej', hoursAgo: 4);
-        $this->messageOn($answered->customer->identities->first(), 'Svar', hoursAgo: 1, author: $this->user);
-
-        $response = $this->actingAs($this->user)->getJson('/api/conversations?awaiting=us')->assertOk();
-
-        // Whoever has waited longest is the one about to give up, so they are
-        // at the top — the reverse of every other view.
-        $response->assertJsonCount(2, 'conversations');
-        $response->assertJsonPath('conversations.0.id', $waitedLonger->id);
-        $response->assertJsonPath('conversations.1.id', $waitedLess->id);
-    }
-
-    public function test_archiving_leaves_the_awaiting_clock_alone()
-    {
-        $conversation = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 4);
-        $started = $conversation->fresh()->awaiting_since;
-
-        $this->actingAs($this->user)
-            ->patchJson("/api/conversations/{$conversation->id}", ['status' => 'archived'])
-            ->assertOk();
-
-        // A conversation leaves the queue by changing status, not by the firm
-        // declaring itself caught up. Reopened next month, it still says the
-        // customer has been waiting since today.
-        $this->assertTrue($started->equalTo($conversation->fresh()->awaiting_since));
-    }
-
-    public function test_recomputing_the_clock_agrees_with_the_running_one()
-    {
-        $conversation = $this->conversationWith('+4520000001', 'Hej', hoursAgo: 6);
-        $identity = $conversation->customer->identities->first();
-
-        $this->messageOn($identity, 'Svar', hoursAgo: 5, author: $this->user);
-        $this->messageOn($identity, 'Endnu et spørgsmål', hoursAgo: 4);
-        $this->messageOn($identity, 'Tak for din henvendelse', hoursAgo: 3, outboundWithoutAuthor: true);
-        $this->messageOn($identity, 'Hallo?', hoursAgo: 2);
-
-        $running = $conversation->fresh()->awaiting_since;
-
-        // The cheap incremental rule and the full walk of the timeline must
-        // never disagree, or a merge would silently move the clock.
-        $conversation->fresh()->recomputeLastMessage();
-
-        $this->assertTrue($running->equalTo($conversation->fresh()->awaiting_since));
-    }
-
     public function test_a_customer_still_cannot_hold_two_live_conversations()
     {
         // The partial unique index carries this invariant, and a migration
@@ -266,6 +160,20 @@ class ConversationStatusTest extends TestCase
         ]);
     }
 
+    public function test_a_deleted_conversation_does_not_hold_its_customer()
+    {
+        // The other half of the same index: without its WHERE clause it would
+        // count deleted rows, and a merged-away conversation would block a
+        // new one forever.
+        $customer = Customer::factory()->for($this->corporation)->unnamed()->create();
+        $attributes = ['corporation_id' => $this->corporation->id, 'customer_id' => $customer->id];
+
+        Conversation::factory()->create($attributes)->delete();
+        $live = Conversation::factory()->create($attributes);
+
+        $this->assertModelExists($live);
+    }
+
     private function receiveSms(string $from, string $body): void
     {
         $adapter = app(ChannelRegistry::class)->for(Channel::Sms);
@@ -277,7 +185,7 @@ class ConversationStatusTest extends TestCase
         );
     }
 
-    private function conversationWith(string $address, string $body, int $hoursAgo = 1): Conversation
+    private function conversationWith(string $address, string $body): Conversation
     {
         $customer = Customer::factory()->for($this->corporation)->unnamed()->create();
 
@@ -294,32 +202,24 @@ class ConversationStatusTest extends TestCase
             'status' => ConversationStatus::Open,
         ]);
 
-        $this->messageOn($identity, $body, $hoursAgo);
+        $this->messageOn($identity, $body);
 
         return $conversation->fresh();
     }
 
-    private function messageOn(
-        Identity $identity,
-        string $body,
-        int $hoursAgo = 1,
-        ?User $author = null,
-        bool $outboundWithoutAuthor = false,
-    ): Message {
+    private function messageOn(Identity $identity, string $body): Message
+    {
         $thread = $identity->threads()->first() ?? Thread::factory()->create([
             'corporation_id' => $identity->corporation_id,
             'identity_id' => $identity->id,
         ]);
 
-        $outbound = $author !== null || $outboundWithoutAuthor;
-
         $message = Message::factory()->create([
             'corporation_id' => $identity->corporation_id,
             'thread_id' => $thread->id,
-            'direction' => $outbound ? MessageDirection::Outbound : MessageDirection::Inbound,
-            'user_id' => $author?->id,
+            'direction' => MessageDirection::Inbound,
             'body' => $body,
-            'sent_at' => now()->subHours($hoursAgo),
+            'sent_at' => now()->subHour(),
         ]);
 
         $identity->customer->conversation?->touchLastMessage($message);

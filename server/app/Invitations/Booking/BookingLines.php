@@ -13,8 +13,7 @@ use Carbon\CarbonImmutable;
  * What happened to a recipient's booking, as a line in their conversation
  * (docs/invitations-plan.md, "The inbox"): by no channel, since nothing
  * carried it (the upload link's mechanism), and as outbound so it is never
- * counted unread. Quiet: it never moves the conversation or starts an
- * Afventer clock.
+ * counted unread. Quiet: it never moves the conversation.
  *
  * `channel_data` keeps the facts, so the inbox can say it in the reader's
  * language; `body` is the Danish fallback. `actor` is the user who did it,

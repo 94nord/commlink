@@ -23,7 +23,7 @@ use Tests\TestCase;
 
 /**
  * An out-of-office is in the timeline, but it is not the customer writing:
- * it does not move the conversation, start an Afventer clock, reopen an
+ * it does not move the conversation, reopen an
  * archived one or count as unread (docs/product.md → "First customer and
  * launch scope").
  */
@@ -122,14 +122,13 @@ class AutoReplyTest extends TestCase
             ->assertJsonPath('conversation.messages.1.automatic', true);
     }
 
-    public function test_an_out_of_office_does_not_move_the_conversation_or_start_the_clock()
+    public function test_an_out_of_office_does_not_move_the_conversation()
     {
-        $before = $this->conversation->fresh()->only(['last_message_at', 'last_message_id', 'awaiting_since']);
+        $before = $this->conversation->fresh()->only(['last_message_at', 'last_message_id']);
 
         $this->receive('Jeg er på ferie.', ['Auto-Submitted' => 'auto-replied']);
 
-        $this->assertEquals($before, $this->conversation->fresh()->only(['last_message_at', 'last_message_id', 'awaiting_since']));
-        $this->assertNull($this->conversation->fresh()->awaiting_since);
+        $this->assertEquals($before, $this->conversation->fresh()->only(['last_message_at', 'last_message_id']));
     }
 
     public function test_an_out_of_office_does_not_count_as_unread()
@@ -160,19 +159,9 @@ class AutoReplyTest extends TestCase
         $conversation = $this->conversation->fresh();
 
         $this->assertSame($real->id, $conversation->last_message_id);
-        $this->assertNotNull($conversation->awaiting_since);
 
         $this->actingAs($this->user)->getJson('/api/conversations')
             ->assertJsonPath('conversations.0.unreadCount', 1);
-    }
-
-    public function test_recomputing_the_clock_ignores_an_out_of_office_too()
-    {
-        $this->receive('Jeg er på ferie.', ['Auto-Submitted' => 'auto-replied']);
-
-        $this->conversation->fresh()->recomputeLastMessage();
-
-        $this->assertNull($this->conversation->fresh()->awaiting_since);
     }
 
     /**

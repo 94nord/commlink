@@ -3,7 +3,7 @@
  * App\Inbox\ConversationFilters (docs/cases-plan.md, slice 6).
  */
 export interface InboxFilters {
-    status: 'awaiting' | 'open' | 'archived';
+    status: 'open' | 'archived';
     tags: number[];
     channel: string | null;
     case: 'has' | 'none' | null;
@@ -11,14 +11,14 @@ export interface InboxFilters {
 }
 
 /**
- * The list as the URL describes it. `view` is the built-in view (`open`,
- * `archived`, bare for Afventer); everything else — tags, channel, sag,
- * search — is read from the URL itself. Saved visninger are put away for
- * now (docs/todo.md); a link to one (`?view=v12`) opens Afventer.
+ * The list as the URL describes it. `view` is the built-in view
+ * (`archived`, bare for Åbne); everything else — tags, channel, sag, search
+ * — is read from the URL itself. Any other `view` opens Åbne: an old
+ * `?view=open` link, or one to a saved visning (`?view=v12`), which are put
+ * away for now (docs/todo.md).
  */
 export function readFilters(params: URLSearchParams): { key: string; filters: InboxFilters } {
-    const viewParam = params.get('view');
-    const status: InboxFilters['status'] = viewParam === 'open' || viewParam === 'archived' ? viewParam : 'awaiting';
+    const status: InboxFilters['status'] = params.get('view') === 'archived' ? 'archived' : 'open';
 
     const caseParam = params.get('case');
 
@@ -42,7 +42,6 @@ export function hasFilters(filters: InboxFilters): boolean {
 /** The list's API query for a filter set. */
 export function apiQuery(filters: InboxFilters): string {
     const params = new URLSearchParams();
-    if (filters.status === 'awaiting') params.set('awaiting', 'us');
     if (filters.status === 'archived') params.set('status', 'archived');
     filters.tags.forEach((id) => params.append('tag[]', String(id)));
     if (filters.channel) params.set('channel', filters.channel);

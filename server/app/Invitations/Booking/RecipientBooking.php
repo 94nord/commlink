@@ -19,8 +19,7 @@ use Illuminate\Validation\ValidationException;
  * deadline, nothing on a closed invitation (decisions 21 and 22) — and what
  * follows from them acting: a line in their conversation for the firm to see
  * (decision 5) and the fixed confirmation email (decision 25). Both are
- * quiet: they never move the conversation or start an Afventer clock
- * (decision 6). If the recipient wants something, they reply.
+ * quiet: they never move the conversation (decision 6). If the recipient wants something, they reply.
  */
 class RecipientBooking
 {

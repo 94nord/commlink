@@ -10,7 +10,7 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
-    /** Views listed under the item, e.g. the inbox's Afventer / Åben / Arkiveret. */
+    /** Views listed under the item, e.g. the inbox's Åbne / Arkiveret. */
     children?: NavChild[];
 }
 

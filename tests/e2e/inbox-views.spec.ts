@@ -9,7 +9,7 @@ import { receiveSms } from './fixtures';
 test('the list is searched on the server', async ({ page, request }) => {
     await receiveSms(request, '+4561234567', 'The boiler is making a strange noise');
 
-    await page.goto('/inbox?view=open');
+    await page.goto('/inbox');
 
     // Words in a message find the conversation they are in.
     await page.getByRole('textbox', { name: 'Search…' }).fill('boiler');

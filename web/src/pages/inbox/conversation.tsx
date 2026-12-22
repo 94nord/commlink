@@ -420,12 +420,7 @@ export default function ConversationPane({ id, initialDisplayName }: { id: numbe
     // is still open, and only while no thread is open either.
     const addressLocked = identity !== null;
 
-    /**
-     * Archive out of the queue, or bring it back. Deliberately does not touch
-     * the awaiting clock — that is the timeline's answer, not a button's, so
-     * a conversation archived while the customer was still waiting says so
-     * again the moment it reopens.
-     */
+    /** Archive out of the queue, or bring it back. */
     const setStatus = useMutation({
         mutationFn: (status: 'open' | 'archived') => api.patch(`/api/conversations/${id}`, { status }),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['conversations'] }),

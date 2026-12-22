@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\ConversationStatus;
 use App\Enums\MessageDirection;
-use Carbon\CarbonInterface;
 use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -45,7 +44,6 @@ class Conversation extends Model
         'status',
         'last_message_at',
         'last_message_id',
-        'awaiting_since',
     ];
 
     /**
@@ -56,7 +54,6 @@ class Conversation extends Model
         return [
             'status' => ConversationStatus::class,
             'last_message_at' => 'datetime',
-            'awaiting_since' => 'datetime',
         ];
     }
 
@@ -120,25 +117,19 @@ class Conversation extends Model
 
     /**
      * Record that this message is now the newest one here.
-     *
-     * Also moves the awaiting clock, since this is the one place every write
-     * path already passes through — inbound, outbound and photo upload alike
-     * — and the message itself carries everything the rule needs.
      */
     public function touchLastMessage(Message $message): void
     {
         $this->update([
             'last_message_at' => $message->sent_at,
             'last_message_id' => $message->getKey(),
-            'awaiting_since' => $this->awaitingSinceAfter($message),
         ]);
     }
 
     /**
      * A message that is in the timeline without reordering the inbox.
      *
-     * The position and the awaiting clock stay as they were. Only a
-     * conversation with nothing in it yet takes the message as its last, so
+     * Its position stays as it was. Only a conversation with nothing in it yet takes the message as its last, so
      * it can be listed at all — with no time to sort by, it goes below every
      * conversation that has had real activity, and the first reply moves it
      * up like any other.
@@ -148,31 +139,6 @@ class Conversation extends Model
         if ($this->last_message_id === null) {
             $this->update(['last_message_id' => $message->getKey()]);
         }
-    }
-
-    /**
-     * Where the awaiting clock stands once this message has landed.
-     *
-     * Kept incrementally rather than derived on read, and deliberately
-     * equivalent to what deriveAwaitingSince() would work out from the whole
-     * timeline — the two must never disagree.
-     */
-    private function awaitingSinceAfter(Message $message): ?CarbonInterface
-    {
-        if ($message->direction === MessageDirection::Inbound) {
-            // Somebody already waiting keeps their place: the clock runs from
-            // the first thing nobody answered, not the last thing said.
-            return $this->awaiting_since ?? $message->sent_at;
-        }
-
-        // An outbound nobody wrote is not an answer. Automated sends have no
-        // author, and letting one stop the clock would mean a fresh lead went
-        // quiet the moment the firm's own acknowledgement went out.
-        if ($message->user_id === null) {
-            return $this->awaiting_since;
-        }
-
-        return null;
     }
 
     /**
@@ -191,45 +157,7 @@ class Conversation extends Model
         $this->update([
             'last_message_at' => $latest?->sent_at,
             'last_message_id' => $latest?->getKey(),
-            'awaiting_since' => $this->deriveAwaitingSince(),
         ]);
-    }
-
-    /**
-     * The awaiting clock read off the timeline alone: the oldest message from
-     * the customer that nobody has answered since.
-     *
-     * The expensive half of the pair above, used where the set of messages
-     * gathered here has changed underneath the incremental answer.
-     */
-    private function deriveAwaitingSince(): ?CarbonInterface
-    {
-        $lastAnswer = $this->timeline()
-            ->reorder()
-            ->where('direction', MessageDirection::Outbound)
-            ->whereNotNull('user_id')
-            ->orderByDesc('sent_at')
-            ->orderByDesc('id')
-            ->first();
-
-        return $this->timeline()
-            ->reorder()
-            ->where('direction', MessageDirection::Inbound)
-            // An out-of-office is not somebody waiting for an answer.
-            ->where('automatic', false)
-            // Ordering here is by (sent_at, id) — a merge can bring older
-            // messages in under newer ids — so "after the last answer" is
-            // that same pair compared as one.
-            ->when($lastAnswer !== null, fn (Builder $query) => $query->where(
-                fn (Builder $query) => $query
-                    ->where('sent_at', '>', $lastAnswer->sent_at)
-                    ->orWhere(fn (Builder $query) => $query
-                        ->where('sent_at', $lastAnswer->sent_at)
-                        ->where('messages.id', '>', $lastAnswer->getKey())),
-            ))
-            ->orderBy('sent_at')
-            ->orderBy('id')
-            ->first()?->sent_at;
     }
 
     /**
