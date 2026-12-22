@@ -14,7 +14,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBeforeUnload, useBlocker, type BlockerFunction } from 'react-router-dom';
+import { useBeforeUnload, useBlocker, useSearchParams, type BlockerFunction } from 'react-router-dom';
 
 /**
  * Writing an udsendelse: the message, and who gets it. Used for a new one,
@@ -34,7 +34,7 @@ export default function BroadcastEditor({
     send,
     addRecipients,
     removeRecipient,
-    onBack,
+    pickFrom,
     discard,
     onDiscarded,
 }: {
@@ -51,7 +51,8 @@ export default function BroadcastEditor({
     send: (message: BroadcastMessage) => Promise<(() => void) | void>;
     addRecipients: (picks: Picks) => Promise<void>;
     removeRecipient: (row: BroadcastRecipientRow) => Promise<void>;
-    onBack?: () => void;
+    /** Open the panel for adding recipients from the start, on this list. */
+    pickFrom?: Audience;
     discard?: () => Promise<unknown>;
     onDiscarded?: () => void;
 }) {
@@ -167,16 +168,11 @@ export default function BroadcastEditor({
                         {draft && <Badge variant="secondary">{t('draft')}</Badge>}
                     </div>
                     <p className="text-muted-foreground mt-1 text-sm">
-                        {t(`audience_${list.audience}`)}
+                        {list.recipients.length > 0 && t(`audience_${list.audience}`)}
                         {draft?.tagName ? ` · ${draft.tagName}` : ''}
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    {onBack && (
-                        <Button variant="ghost" onClick={onBack}>
-                            {t('back_to_recipients')}
-                        </Button>
-                    )}
                     {discard && (
                         <Button variant="ghost" className="text-neutral-400 hover:text-red-600" onClick={() => setConfirmingDelete(true)}>
                             {t('discard')}
@@ -237,7 +233,7 @@ export default function BroadcastEditor({
                         <h2 id="recipients-heading" className="text-sm font-semibold">
                             {t('recipients_heading', { count: sendable })}
                         </h2>
-                        <AddRecipients recipients={list.recipients} onAdd={addRecipients} />
+                        <AddRecipients recipients={list.recipients} onAdd={addRecipients} pickFrom={pickFrom} />
                     </div>
                     {list.doubled.customers > 0 && (
                         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -319,13 +315,22 @@ export default function BroadcastEditor({
 }
 
 /**
- * More people on a draft, from the same picker the draft was made with;
- * whoever is already on it shows ticked and fixed.
+ * People to write to, picked in a panel; whoever is already on the list
+ * shows ticked and fixed.
  */
-function AddRecipients({ recipients, onAdd }: { recipients: BroadcastRecipientRow[]; onAdd: (picks: Picks) => Promise<void> }) {
+function AddRecipients({
+    recipients,
+    onAdd,
+    pickFrom,
+}: {
+    recipients: BroadcastRecipientRow[];
+    onAdd: (picks: Picks) => Promise<void>;
+    pickFrom?: Audience;
+}) {
     const { t } = useTranslation('broadcasts');
-    const [open, setOpen] = useState(false);
-    const [tab, setTab] = useState<Audience>('customers');
+    const [open, setOpen] = useState(pickFrom !== undefined);
+    const [, setParams] = useSearchParams();
+    const [tab, setTab] = useState<Audience>(pickFrom ?? 'customers');
     const [picks, setPicks] = useState<Picks>(emptyPicks);
     const [error, setError] = useState<string>();
     const count = pickCount(picks);
@@ -335,11 +340,25 @@ function AddRecipients({ recipients, onAdd }: { recipients: BroadcastRecipientRo
         caseFiles: new Set(recipients.flatMap((row) => (row.caseFile ? [row.caseFile.id] : []))),
     };
 
+    // The tag filter lives in the URL; like the search, it is gone the next
+    // time the panel opens.
+    function close() {
+        setOpen(false);
+        setParams(
+            (current) => {
+                const query = new URLSearchParams(current);
+                query.delete('tag');
+                return query;
+            },
+            { replace: true },
+        );
+    }
+
     const add = useMutation({
         mutationFn: () => onAdd(picks),
         onSuccess: () => {
             setPicks(emptyPicks());
-            setOpen(false);
+            close();
         },
         onError: (err) => {
             if (err instanceof ApiError) setError(err.fieldError('ids') ?? err.message);
@@ -353,7 +372,7 @@ function AddRecipients({ recipients, onAdd }: { recipients: BroadcastRecipientRo
                 <Plus className="h-4 w-4" />
                 {t('add_recipients')}
             </Button>
-            <Sheet open={open} onOpenChange={setOpen}>
+            <Sheet open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
                 <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
                     <SheetHeader className="border-b px-6 py-4 text-left">
                         <SheetTitle className="text-base">{t('add_recipients')}</SheetTitle>

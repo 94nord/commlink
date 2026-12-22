@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 /**
- * "Send til gruppe" on a tag-filtered list: a new udsendelse with this
- * list's side and tags already set on its picker (docs/cases-plan.md,
+ * "Send til gruppe" on a tag-filtered list: a new udsendelse with its
+ * picker open on this list and tags (docs/cases-plan.md,
  * slice 5), so the same rows are there to pick.
  */
 export default function SendToGroupButton({ tagIds, audience }: { tagIds: number[]; audience: Audience }) {

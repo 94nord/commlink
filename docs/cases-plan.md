@@ -365,9 +365,10 @@ How it turned out:
   refuses `{sag}`, `{sagsnr}` or `{adresse}` without one while any row is
   about no sag. `tag_id`/`tag_name` stay only on older broadcasts; the
   "other side has matches" hint went with the tag.
-- **Changed 2026-12-22: picking recipients saves nothing.** Step two
-  (`/inbox/broadcasts/new?step=message`) works on the picks in the browser,
-  with the rows from `POST /api/broadcasts/preview`. `POST /api/broadcasts`
+- **Changed 2026-12-22: picking recipients saves nothing, and has no
+  page of its own.** `/inbox/broadcasts/new` is the message straight away,
+  with recipients added from the same panel a draft uses ("Send til gruppe"
+  opens it, filtered). The picks live in the browser, with the rows from `POST /api/broadcasts/preview`. `POST /api/broadcasts`
   now takes the message too, and `send: true` to send at once — in one
   transaction, so a refused send leaves no draft. Leaving with unsaved
   changes, on a new broadcast or a saved draft, asks whether to keep it as a

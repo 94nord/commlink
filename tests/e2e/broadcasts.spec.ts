@@ -11,6 +11,14 @@ import { seedCustomer, setModule } from './fixtures';
 
 const conversation = (page: Page) => page.getByRole('region', { name: 'Conversation' });
 
+async function addRecipient(page: Page, name: string) {
+    await page.getByRole('button', { name: 'Add recipients' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add recipients' });
+    await picker.getByRole('checkbox', { name: `Pick ${name}` }).click();
+    await picker.getByRole('button', { name: 'Add 1' }).click();
+    await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+}
+
 test.beforeAll(async ({ request }) => {
     await setModule(request, 'email', true);
 });
@@ -91,23 +99,24 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await page.getByRole('option', { name: 'Newsletter' }).click();
     await expect(page.getByText('2 selected')).not.toBeVisible();
 
-    // Filtered to the tag, the list offers to send to the group: the picker
-    // opens on the same side, filtered the same way.
+    // Filtered to the tag, the list offers to send to the group: a new
+    // broadcast with its picker open on the same list, filtered the same way.
     await page.getByRole('button', { name: 'Filter by tag' }).click();
     await page.getByPlaceholder('Find or create a tag…').fill('Newsletter');
     await page.getByRole('option', { name: 'Newsletter' }).click();
     await page.getByRole('link', { name: 'Send to group' }).click();
     await page.waitForURL(/\/inbox\/broadcasts\/new\?audience=customers&tag=\d+/);
-    await expect(page.getByText('2 shown')).toBeVisible();
+    const picker = page.getByRole('dialog', { name: 'Add recipients' });
+    await expect(picker.getByText('2 shown')).toBeVisible();
 
     // A search narrows the list; what is picked stays picked.
-    await page.getByRole('textbox', { name: 'Search…' }).fill('Anna');
-    await page.getByRole('checkbox', { name: 'Pick Broadcast Anna' }).click();
-    await page.getByRole('textbox', { name: 'Search…' }).fill('');
-    await page.getByRole('checkbox', { name: 'Pick all shown' }).click();
-    await page.getByRole('button', { name: 'Continue with 2 recipients' }).click();
-    // The next page, with nothing saved yet.
-    await expect(page).toHaveURL(/\/inbox\/broadcasts\/new\?.*step=message/);
+    await picker.getByRole('textbox', { name: 'Search…' }).fill('Anna');
+    await picker.getByRole('checkbox', { name: 'Pick Broadcast Anna' }).click();
+    await picker.getByRole('textbox', { name: 'Search…' }).fill('');
+    await picker.getByRole('checkbox', { name: 'Pick all shown' }).click();
+    await picker.getByRole('button', { name: 'Add 2' }).click();
+    // Nothing is saved yet.
+    await expect(page).toHaveURL(/\/inbox\/broadcasts\/new/);
     await expect(page.getByRole('heading', { name: '2 recipients' })).toBeVisible();
 
     // One taken off before sending.
@@ -120,7 +129,6 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
 
     // A sag added to the same list: customers and sager mix.
     await page.getByRole('button', { name: 'Add recipients' }).click();
-    const picker = page.getByRole('dialog', { name: 'Add recipients' });
     await picker.getByRole('tab', { name: 'Cases' }).click();
     await picker.getByRole('checkbox', { name: 'Pick 2001 · Leaking roof' }).click();
     await picker.getByRole('button', { name: 'Add 1' }).click();
@@ -162,14 +170,8 @@ test('leaving a new broadcast asks whether to keep it as a draft', async ({ page
     const leave = page.getByRole('dialog', { name: 'Save as a draft?' });
 
     await page.goto('/inbox/broadcasts/new');
-    await page.getByRole('checkbox', { name: 'Pick Broadcast Bo' }).click();
-    await page.getByRole('button', { name: 'Continue with 1 recipient' }).click();
+    await addRecipient(page, 'Broadcast Bo');
     await page.getByLabel('Subject').fill('Half written');
-
-    // Back to the recipients and forward again keeps what was written.
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('button', { name: 'Continue with 1 recipient' }).click();
-    await expect(page.getByLabel('Subject')).toHaveValue('Half written');
 
     await views.getByRole('link', { name: 'Broadcasts' }).click();
     await leave.getByRole('button', { name: 'Stay here' }).click();
@@ -195,8 +197,7 @@ test('leaving a new broadcast asks whether to keep it as a draft', async ({ page
 
 test('a draft is deleted from its row in the list; a sent one cannot be', async ({ page }) => {
     await page.goto('/inbox/broadcasts/new');
-    await page.getByRole('checkbox', { name: 'Pick Broadcast Anna' }).click();
-    await page.getByRole('button', { name: 'Continue with 1 recipient' }).click();
+    await addRecipient(page, 'Broadcast Anna');
     await page.getByRole('button', { name: 'Save draft' }).click();
     await page.waitForURL(/\/inbox\/broadcasts\/\d+$/);
 
