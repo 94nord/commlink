@@ -218,7 +218,6 @@ class CaseFileMessagesTest extends TestCase
             ->assertJsonPath('threads.0.threadMessageCount', 2)
             ->assertJsonPath('threads.0.linked', false)
             ->assertJsonPath('threads.0.last.body', 'Om sagen')
-            ->assertJsonPath('threads.0.awaiting', 'customer')
             ->assertJsonPath('threads.0.conversationId', $this->conversation->id);
 
         $this->actingAs($this->user)->deleteJson("/api/cases/{$caseFile->id}")->assertJsonValidationErrors('caseFile');
@@ -261,7 +260,7 @@ class CaseFileMessagesTest extends TestCase
             ->assertJsonPath('conversation.threads.0.caseFile.id', $caseFile->id);
     }
 
-    public function test_the_sag_shows_a_thread_waiting_on_the_firm_when_the_customer_wrote_last()
+    public function test_the_sag_shows_the_last_word_in_a_linked_thread()
     {
         $thread = $this->smsThread();
         $caseFile = CaseFile::factory()->for($this->customer)->create();
@@ -279,9 +278,8 @@ class CaseFileMessagesTest extends TestCase
 
         $this->actingAs($this->user)->getJson("/api/cases/{$caseFile->id}/messages")
             ->assertJsonPath('threads.0.linked', true)
-            ->assertJsonPath('threads.0.awaiting', 'us')
-            ->assertJsonPath('threads.0.address', '+4520123456')
-            ->assertJsonPath('summary.awaitingUs', 1);
+            ->assertJsonPath('threads.0.last.body', 'Hvornår kommer I?')
+            ->assertJsonPath('threads.0.address', '+4520123456');
     }
 
     public function test_taking_a_thread_off_its_sag_lets_its_messages_go()

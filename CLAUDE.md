@@ -173,8 +173,8 @@ sync into our own copy (customer→case→message, adapter pattern), read via
   too — inherit it. There is no picking a sag on each message, and the
   composer has no sag selector; a message does not show its sag (the
   thread's sag picker and the sag's own page do). The sag's page lists
-  **threads, not messages**: one row each, with who is waiting (the last
-  word about the sag) and a link into the inbox narrowed to that thread. An email
+  **threads, not messages**: one row each, with the last
+  word about the sag and a link into the inbox narrowed to that thread. An email
   reply inherits it through threading (adapters with `threadsByKey`); SMS
   never guesses. A reply on a closed sag links to it
   without reopening it.
@@ -190,7 +190,7 @@ sync into our own copy (customer→case→message, adapter pattern), read via
 - **Inbox views** sit under Indbakke in the sidebar: Åbne (`/inbox`,
   the default, with a count), Arkiveret (`?view=archived`), then
   Udsendelser. The Afventer view and `conversations.awaiting_since` were
-  removed 2026-12-22; only the sag page says who wrote last, per thread. Saved **visninger** are put away in the web for now
+  removed 2026-12-22, and the sag page's waiting labels with them. Saved **visninger** are put away in the web for now
   (`docs/todo.md`); the server side (`inbox_views`, `?view=v{id}`) is still
   there. One filter definition, `App\Inbox\ConversationFilters`, serves the
   list and the counts. It covers status, tags, channel, sag and a

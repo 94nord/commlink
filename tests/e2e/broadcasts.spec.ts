@@ -48,9 +48,8 @@ test('a thread linked to a case is listed on it', async ({ page, request }) => {
     await page.getByRole('option', { name: '2001 · Leaking roof' }).click();
 
     await page.goto(`${casePath}?tab=threads`);
-    // One row for the thread, with the last word and who is waiting.
+    // One row for the thread, with the last word.
     await expect(page.getByText('We will look at the roof on Monday.')).toBeVisible();
-    await expect(page.getByText('Awaiting customer')).toBeVisible();
     // Messages are about it now, so it is closed rather than deleted.
     await expect(page.getByRole('button', { name: 'Delete case' })).toBeHidden();
 });

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CaseFileStatus;
-use App\Enums\MessageDirection;
 use App\Http\Requests\StoreCaseFileRequest;
 use App\Http\Requests\UpdateCaseFileRequest;
 use App\Models\CaseFile;
@@ -192,9 +191,8 @@ class CaseFileController extends Controller
     /**
      * What has been said about the sag, one row per thread rather than per
      * message: a thread linked to the sag, or one holding messages sent
-     * about it. Each row says who wrote last about the sag — the firm or the
-     * customer — so the sag shows who is waiting, and links into the inbox
-     * narrowed to that thread.
+     * about it. Each row carries the last message about the sag, and links
+     * into the inbox narrowed to that thread.
      */
     public function messages(Request $request, int $caseFile): JsonResponse
     {
@@ -237,7 +235,6 @@ class CaseFileController extends Controller
                 'threads' => $rows->count(),
                 'messages' => $messages->count(),
                 'lastContactAt' => $messages->last()?->sent_at?->toIso8601String(),
-                'awaitingUs' => $rows->where('awaiting', 'us')->count(),
             ],
             'threads' => $rows,
         ]);
@@ -250,8 +247,6 @@ class CaseFileController extends Controller
     private function threadRow(?Thread $thread, $messages, CaseFile $caseFile, ?int $conversationId): array
     {
         $last = $messages->last();
-        // An auto-reply is not the customer answering.
-        $lastSaid = $messages->reject(fn (Message $message) => $message->automatic)->last();
 
         return [
             'id' => $thread?->id,
@@ -266,7 +261,6 @@ class CaseFileController extends Controller
             'threadMessageCount' => $thread === null ? $messages->count() : (int) $thread->messages_count,
             'firstAt' => $messages->first()?->sent_at?->toIso8601String(),
             'lastAt' => $last?->sent_at?->toIso8601String(),
-            'awaiting' => $lastSaid === null ? null : ($lastSaid->direction === MessageDirection::Inbound ? 'us' : 'customer'),
             'last' => $last === null ? null : [
                 'direction' => $last->direction->value,
                 'body' => $last->body,
