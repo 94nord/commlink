@@ -106,7 +106,8 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await page.getByRole('textbox', { name: 'Search…' }).fill('');
     await page.getByRole('checkbox', { name: 'Pick all shown' }).click();
     await page.getByRole('button', { name: 'Continue with 2 recipients' }).click();
-    await page.waitForURL(/\/inbox\/broadcasts\/\d+$/);
+    // The next page, with nothing saved yet.
+    await expect(page).toHaveURL(/\/inbox\/broadcasts\/new\?.*step=message/);
     await expect(page.getByRole('heading', { name: '2 recipients' })).toBeVisible();
 
     // One taken off before sending.
@@ -138,6 +139,7 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await page.getByRole('button', { name: 'Send to 2' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
 
+    await page.waitForURL(/\/inbox\/broadcasts\/\d+$/);
     await expect(page.getByRole('heading', { name: 'Spring service', level: 1 })).toBeVisible();
     await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
 
@@ -153,4 +155,40 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await expect(row.getByRole('link', { name: /Spring service/ })).toBeVisible();
     // Subject, sent, recipients.
     await expect(row.getByRole('cell').nth(2)).toHaveText('2');
+});
+
+test('leaving a new broadcast asks whether to keep it as a draft', async ({ page }) => {
+    const views = page.getByRole('list', { name: 'Inbox views' });
+    const leave = page.getByRole('dialog', { name: 'Save as a draft?' });
+
+    await page.goto('/inbox/broadcasts/new');
+    await page.getByRole('checkbox', { name: 'Pick Broadcast Bo' }).click();
+    await page.getByRole('button', { name: 'Continue with 1 recipient' }).click();
+    await page.getByLabel('Subject').fill('Half written');
+
+    // Back to the recipients and forward again keeps what was written.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue with 1 recipient' }).click();
+    await expect(page.getByLabel('Subject')).toHaveValue('Half written');
+
+    await views.getByRole('link', { name: 'Broadcasts' }).click();
+    await leave.getByRole('button', { name: 'Stay here' }).click();
+    await expect(page.getByLabel('Subject')).toHaveValue('Half written');
+
+    await views.getByRole('link', { name: 'Broadcasts' }).click();
+    await leave.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page).toHaveURL(/\/inbox\/broadcasts$/);
+    await page.getByRole('link', { name: /Half written/ }).click();
+
+    // Saved and untouched, the draft lets go without asking.
+    await expect(page.getByLabel('Subject')).toHaveValue('Half written');
+    await views.getByRole('link', { name: 'Broadcasts' }).click();
+    await expect(page).toHaveURL(/\/inbox\/broadcasts$/);
+
+    // Changed, it asks; leaving without saving keeps the draft as it was.
+    await page.getByRole('link', { name: /Half written/ }).click();
+    await page.getByLabel('Subject').fill('Something else');
+    await views.getByRole('link', { name: 'Broadcasts' }).click();
+    await leave.getByRole('button', { name: 'Leave without saving' }).click();
+    await expect(page.getByRole('link', { name: /Half written/ })).toBeVisible();
 });

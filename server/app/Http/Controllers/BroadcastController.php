@@ -12,6 +12,7 @@ use App\Models\Broadcast;
 use App\Models\BroadcastRecipient;
 use App\Support\EventRecorder;
 use App\Support\TableQuery;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,19 +83,42 @@ class BroadcastController extends Controller
     }
 
     /**
-     * A draft from the customers and open sager picked on the new broadcast
-     * page, in any mix, with its recipients frozen now (decision 18).
+     * The list a broadcast to these picks would have, with nothing saved:
+     * what the new broadcast page shows until somebody saves or sends.
      */
-    public function store(Request $request, RecipientResolver $resolver): JsonResponse
+    public function preview(Request $request, RecipientResolver $resolver): JsonResponse
+    {
+        [$customerIds, $caseFileIds] = $this->picks($request, required: false);
+        $rows = $resolver->rows($request->user()->corporation, $customerIds, $caseFileIds);
+        $recipients = (new BroadcastRecipient)->newCollection($rows->map(fn (array $row) => new BroadcastRecipient($row))->all());
+
+        return response()->json(['preview' => [
+            'audience' => BroadcastAudience::ofRows($recipients->count(), $recipients->whereNotNull('case_file_id')->count())->value,
+        ] + $this->recipientList($recipients)]);
+    }
+
+    /**
+     * A broadcast from the customers and open sager picked on the new
+     * broadcast page, in any mix, and the message written to them, with its
+     * recipients frozen now (decision 18). A draft, or with `send` sent at
+     * once — in one transaction, so one that cannot be sent leaves no draft
+     * nobody asked for.
+     */
+    public function store(Request $request, RecipientResolver $resolver, HtmlSanitizer $sanitizer, SendBroadcast $send): JsonResponse
     {
         $corporation = $request->user()->corporation;
-        [$customerIds, $caseFileIds] = $this->picks($request);
+        $message = $this->message($request, $sanitizer);
+        $sending = $request->validate(['send' => ['sometimes', 'boolean']])['send'] ?? false;
+        // Words worth keeping can be saved with everybody taken off again.
+        $blank = trim(($message['subject'] ?? '').strip_tags($message['body_html'] ?? '')) === '';
+        [$customerIds, $caseFileIds] = $this->picks($request, required: $blank);
         $rows = $resolver->rows($corporation, $customerIds, $caseFileIds);
 
-        $broadcast = DB::transaction(function () use ($request, $corporation, $rows) {
+        $broadcast = DB::transaction(function () use ($request, $corporation, $rows, $message, $sending, $send) {
             $broadcast = $corporation->broadcasts()->create([
                 'user_id' => $request->user()->id,
                 'audience' => BroadcastAudience::Customers,
+                ...$message,
             ]);
 
             $broadcast->recipients()->createMany($rows->all());
@@ -104,10 +128,10 @@ class BroadcastController extends Controller
                 'recipients' => $rows->count(),
             ]);
 
-            return $broadcast;
+            return $sending ? $send->handle($broadcast, $request->user()) : $broadcast;
         });
 
-        return response()->json(['broadcast' => $this->detail($broadcast)], 201);
+        return response()->json(['broadcast' => $this->detail($broadcast->fresh())], 201);
     }
 
     /**
@@ -131,7 +155,7 @@ class BroadcastController extends Controller
     /**
      * @return array{0: list<int>, 1: list<int>}
      */
-    private function picks(Request $request): array
+    private function picks(Request $request, bool $required = true): array
     {
         $validated = $request->validate([
             'customer_ids' => ['array', 'max:2000'],
@@ -143,7 +167,7 @@ class BroadcastController extends Controller
         $customerIds = array_map('intval', $validated['customer_ids'] ?? []);
         $caseFileIds = array_map('intval', $validated['case_file_ids'] ?? []);
 
-        if ($customerIds === [] && $caseFileIds === []) {
+        if ($required && $customerIds === [] && $caseFileIds === []) {
             throw ValidationException::withMessages(['ids' => __('broadcasts.nobody_picked')]);
         }
 
@@ -158,6 +182,21 @@ class BroadcastController extends Controller
     public function update(Request $request, int $broadcast, HtmlSanitizer $sanitizer): JsonResponse
     {
         $broadcast = $this->draft($request, $broadcast);
+
+        // Not an event each time: what was sent is recorded when it is sent.
+        $broadcast->update($this->message($request, $sanitizer));
+
+        return response()->json(['broadcast' => $this->detail($broadcast)]);
+    }
+
+    /**
+     * The subject and body in the request, ready to store; only the ones it
+     * carries.
+     *
+     * @return array{subject?: string, body_html?: string|null}
+     */
+    private function message(Request $request, HtmlSanitizer $sanitizer): array
+    {
         $validated = $request->validate([
             // Nullable: a cleared field arrives as null, and a draft may be
             // half-written. Sending is what insists on a subject.
@@ -173,11 +212,7 @@ class BroadcastController extends Controller
             $validated['body_html'] = $validated['body_html'] === null ? null : $sanitizer->sanitize($validated['body_html']);
         }
 
-        // Saved as the sender types, so not an event each time: what was
-        // sent is recorded when it is sent.
-        $broadcast->update($validated);
-
-        return response()->json(['broadcast' => $this->detail($broadcast)]);
+        return $validated;
     }
 
     /**
@@ -250,8 +285,23 @@ class BroadcastController extends Controller
      */
     private function detail(Broadcast $broadcast): array
     {
-        $broadcast->load(['user:id,name', 'recipients.customer.conversation', 'recipients.caseFile', 'recipients.identity', 'recipients.message:id,thread_id']);
-        $recipients = $broadcast->recipients->sortBy('id')->values();
+        $broadcast->load(['user:id,name', 'recipients']);
+
+        return $this->summary($broadcast)
+            + ['bodyHtml' => $broadcast->body_html]
+            + $this->recipientList($broadcast->recipients->sortBy('id')->values());
+    }
+
+    /**
+     * The rows of a broadcast, saved or not, and what they mean for the
+     * message.
+     *
+     * @param  Collection<int, BroadcastRecipient>  $recipients
+     * @return array<string, mixed>
+     */
+    private function recipientList(Collection $recipients): array
+    {
+        $recipients->load(['customer.conversation', 'caseFile', 'identity', 'message:id,thread_id']);
 
         // "3 kunder får 2 beskeder" — people on more than one row.
         $perCustomer = $recipients->where('status', '!=', BroadcastRecipientStatus::Skipped)->countBy('customer_id');
@@ -259,8 +309,7 @@ class BroadcastController extends Controller
 
         $renderer = app(BroadcastRenderer::class);
 
-        return $this->summary($broadcast) + [
-            'bodyHtml' => $broadcast->body_html,
+        return [
             'placeholders' => $renderer->placeholders($recipients),
             'recipients' => $recipients->map(fn (BroadcastRecipient $recipient) => [
                 'id' => $recipient->id,

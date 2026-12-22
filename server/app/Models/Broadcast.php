@@ -59,11 +59,7 @@ class Broadcast extends Model
         $withCase = $this->recipients()->whereNotNull('case_file_id')->count();
         $total = $this->recipients()->count();
 
-        $this->update(['audience' => match (true) {
-            $total > 0 && $withCase === $total => BroadcastAudience::CaseFiles,
-            $withCase === 0 => BroadcastAudience::Customers,
-            default => BroadcastAudience::Mixed,
-        }]);
+        $this->update(['audience' => BroadcastAudience::ofRows($total, $withCase)]);
     }
 
     public function isSent(): bool

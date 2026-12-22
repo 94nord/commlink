@@ -13,4 +13,13 @@ enum BroadcastAudience: string
     case Customers = 'customers';
     case CaseFiles = 'case_files';
     case Mixed = 'mixed';
+
+    public static function ofRows(int $total, int $withCase): self
+    {
+        return match (true) {
+            $total > 0 && $withCase === $total => self::CaseFiles,
+            $withCase === 0 => self::Customers,
+            default => self::Mixed,
+        };
+    }
 }

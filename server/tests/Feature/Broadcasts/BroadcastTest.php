@@ -11,6 +11,7 @@ use App\Inbox\Actions\RecordDeliveryFailure;
 use App\Inbox\ChannelRegistry;
 use App\Inbox\Email\OutboundEmail;
 use App\Inbox\Email\Transport\EmailTransport;
+use App\Models\Broadcast;
 use App\Models\BroadcastRecipient;
 use App\Models\CaseFile;
 use App\Models\Conversation;
@@ -95,6 +96,69 @@ class BroadcastTest extends TestCase
         Identity::factory()->create(['corporation_id' => $this->corporation->id, 'customer_id' => $bo->id, 'address_type' => AddressType::Email, 'value' => 'bo@example.com']);
         $this->actingAs($this->user)->getJson('/api/broadcasts/'.$response->json('broadcast.id'))
             ->assertJsonPath('broadcast.recipients.1.status', 'skipped');
+    }
+
+    public function test_a_preview_lists_who_would_get_it_and_saves_nothing()
+    {
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+        $bo = $this->customer('Bo', null, tagged: false);
+        $roof = $this->caseFile($anna, 'Tag', '101');
+
+        $this->actingAs($this->user)->postJson('/api/broadcasts/preview', ['customer_ids' => [$anna->id, $bo->id], 'case_file_ids' => [$roof->id]])
+            ->assertOk()
+            ->assertJsonPath('preview.audience', 'mixed')
+            ->assertJsonPath('preview.recipients.0.id', null)
+            ->assertJsonPath('preview.recipients.0.address', 'anna@example.com')
+            ->assertJsonPath('preview.recipients.1.status', 'skipped')
+            ->assertJsonPath('preview.recipients.2.caseFile.id', $roof->id)
+            ->assertJsonPath('preview.doubled', ['customers' => 1, 'max' => 2])
+            ->assertJsonPath('preview.withoutCase', 1)
+            ->assertJsonPath('preview.placeholders', ['navn', 'sag', 'sagsnr', 'adresse']);
+
+        // Everybody taken off again is a list like any other.
+        $this->actingAs($this->user)->postJson('/api/broadcasts/preview', ['customer_ids' => [], 'case_file_ids' => []])
+            ->assertOk()
+            ->assertJsonPath('preview.recipients', []);
+
+        $foreign = Customer::factory()->create();
+        $this->actingAs($this->user)->postJson('/api/broadcasts/preview', ['customer_ids' => [$foreign->id]])
+            ->assertJsonValidationErrors('ids');
+
+        $this->assertDatabaseCount('broadcasts', 0);
+        $this->assertDatabaseCount('broadcast_recipients', 0);
+    }
+
+    public function test_a_draft_is_saved_with_its_message_even_with_nobody_left_on_it()
+    {
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id], 'subject' => 'Nyhed', 'body_html' => '<p>Hej<script>x</script></p>'])
+            ->assertCreated()
+            ->assertJsonPath('broadcast.subject', 'Nyhed')
+            ->assertJsonPath('broadcast.bodyHtml', '<p>Hej</p>')
+            ->assertJsonPath('broadcast.sentAt', null);
+
+        $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [], 'subject' => 'Kun emne', 'body_html' => '<p></p>'])
+            ->assertCreated()
+            ->assertJsonCount(0, 'broadcast.recipients');
+        $this->assertCount(0, $this->transport->sent);
+    }
+
+    public function test_a_new_broadcast_can_be_sent_at_once_and_leaves_no_draft_when_it_cannot()
+    {
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+        $body = ['customer_ids' => [$anna->id], 'subject' => '', 'body_html' => '<p>Hej {navn}</p>', 'send' => true];
+
+        $this->actingAs($this->user)->postJson('/api/broadcasts', $body)->assertJsonValidationErrors('subject');
+        $this->assertDatabaseCount('broadcasts', 0);
+        $this->assertDatabaseCount('broadcast_recipients', 0);
+        $this->assertCount(0, $this->transport->sent);
+
+        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['subject' => 'Nyhed'] + $body)
+            ->assertCreated()
+            ->json('broadcast.id');
+        $this->assertNotNull(Broadcast::findOrFail($id)->sent_at);
+        $this->assertSame(['anna@example.com'], collect($this->transport->sent)->pluck('to')->all());
     }
 
     public function test_sending_to_sager_writes_once_per_sag_and_says_who_gets_two()

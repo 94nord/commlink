@@ -185,6 +185,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Udsendelser (docs/cases-plan.md, slice 5).
     Route::get('broadcasts', [BroadcastController::class, 'index'])->name('broadcasts.index');
     Route::post('broadcasts', [BroadcastController::class, 'store'])->name('broadcasts.store');
+    Route::post('broadcasts/preview', [BroadcastController::class, 'preview'])->name('broadcasts.preview');
     Route::get('broadcasts/{broadcast}', [BroadcastController::class, 'show'])->whereNumber('broadcast')->name('broadcasts.show');
     Route::patch('broadcasts/{broadcast}', [BroadcastController::class, 'update'])->whereNumber('broadcast')->name('broadcasts.update');
     Route::delete('broadcasts/{broadcast}', [BroadcastController::class, 'destroy'])->whereNumber('broadcast')->name('broadcasts.destroy');

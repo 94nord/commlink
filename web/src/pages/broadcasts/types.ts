@@ -21,7 +21,8 @@ export interface BroadcastSummary {
 }
 
 export interface BroadcastRecipientRow {
-    id: number;
+    /** Null while the broadcast is not saved. */
+    id: number | null;
     status: 'pending' | 'sent' | 'failed' | 'skipped';
     customer: { id: number; name: string | null };
     caseFile: CaseRef | null;
@@ -33,8 +34,9 @@ export interface BroadcastRecipientRow {
     threadId: number | null;
 }
 
-export interface BroadcastDetail extends BroadcastSummary {
-    bodyHtml: string | null;
+/** The rows, saved or not, and what they mean for the message (server: BroadcastController::recipientList). */
+export interface RecipientList {
+    audience: BroadcastAudience;
     /** What the recipients can fill: the sag ones only when some row is about a sag. */
     placeholders: string[];
     recipients: BroadcastRecipientRow[];
@@ -42,6 +44,17 @@ export interface BroadcastDetail extends BroadcastSummary {
     doubled: { customers: number; max: number };
     /** Rows to be sent to about no sag: who a sag placeholder needs a fallback for. */
     withoutCase: number;
+}
+
+export interface BroadcastDetail extends BroadcastSummary, RecipientList {
+    audience: BroadcastAudience;
+    bodyHtml: string | null;
+}
+
+/** The message as the API takes it. */
+export interface BroadcastMessage {
+    subject: string;
+    body_html: string;
 }
 
 /** What a picker has ticked, by list. */
