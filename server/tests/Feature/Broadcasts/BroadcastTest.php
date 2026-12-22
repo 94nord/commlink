@@ -82,6 +82,8 @@ class BroadcastTest extends TestCase
         $response = $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id, $bo->id]])
             ->assertCreated()
             ->assertJsonPath('broadcast.tagName', null)
+            // Nobody is about a sag, so there is nothing to fill those from.
+            ->assertJsonPath('broadcast.placeholders', ['navn'])
             ->assertJsonCount(2, 'broadcast.recipients');
 
         $recipients = collect($response->json('broadcast.recipients'))->keyBy('customer.id');
@@ -162,6 +164,28 @@ class BroadcastTest extends TestCase
         $this->actingAs($this->user)->postJson("/api/broadcasts/{$id}/send")->assertOk();
 
         $this->assertEqualsCanonicalizing(['Om jeres opgave', 'Om Tag'], collect($this->transport->sent)->pluck('subject')->all());
+    }
+
+    public function test_sag_placeholders_go_away_with_the_last_sag()
+    {
+        $anna = $this->customer('Anna', 'anna@example.com', tagged: false);
+        $bo = $this->customer('Bo', 'bo@example.com', tagged: false);
+        $roof = $this->caseFile($bo, 'Tag', '101');
+        $id = $this->actingAs($this->user)->postJson('/api/broadcasts', ['customer_ids' => [$anna->id], 'case_file_ids' => [$roof->id]])->json('broadcast.id');
+        $row = BroadcastRecipient::where('case_file_id', $roof->id)->sole();
+
+        $this->actingAs($this->user)->deleteJson("/api/broadcasts/{$id}/recipients/{$row->id}")
+            ->assertJsonPath('broadcast.placeholders', ['navn']);
+
+        // Typed by hand it is refused as unfillable, not as missing a fallback.
+        $this->actingAs($this->user)->patchJson("/api/broadcasts/{$id}", ['subject' => 'Om {sag}', 'body_html' => '<p>Hej {navn}</p>']);
+        $this->actingAs($this->user)->postJson("/api/broadcasts/{$id}/send")
+            ->assertJsonPath('errors.body_html', [__('broadcasts.unknown_placeholders', ['placeholders' => '{sag}'])]);
+
+        // One left over with a fallback still reads right, so it may go out.
+        $this->actingAs($this->user)->patchJson("/api/broadcasts/{$id}", ['subject' => 'Om {sag|jeres opgave}']);
+        $this->actingAs($this->user)->postJson("/api/broadcasts/{$id}/send")->assertOk();
+        $this->assertSame('Om jeres opgave', $this->transport->sent[0]->subject);
     }
 
     public function test_each_sag_gets_its_own_email_on_a_new_thread_quietly_and_linked_to_the_sag()

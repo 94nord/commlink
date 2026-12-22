@@ -114,6 +114,10 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await page.getByRole('button', { name: 'Remove Broadcast Bo' }).click();
     await expect(page.getByRole('heading', { name: '1 recipient' })).toBeVisible();
 
+    // Customers only, so nothing about a sag can be put in the message.
+    await expect(page.getByRole('button', { name: '{navn}' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '{sag}' })).toBeHidden();
+
     // A sag added to the same list: customers and sager mix.
     await page.getByRole('button', { name: 'Add recipients' }).click();
     const picker = page.getByRole('dialog', { name: 'Add recipients' });
@@ -121,6 +125,8 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
     await picker.getByRole('checkbox', { name: 'Pick 2001 · Leaking roof' }).click();
     await picker.getByRole('button', { name: 'Add 1' }).click();
     await expect(page.getByRole('heading', { name: '2 recipients' })).toBeVisible();
+
+    await expect(page.getByRole('button', { name: '{sag}' })).toBeVisible();
 
     // {sag} without a fallback would leave Anna, who is about no sag, a gap.
     await page.getByLabel('Subject').fill('Spring service');

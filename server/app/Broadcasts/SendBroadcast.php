@@ -84,7 +84,7 @@ class SendBroadcast
         // A placeholder nothing can fill would reach every recipient as
         // literal braces.
         $text = $broadcast->subject.' '.$broadcast->body_html;
-        $unknown = $this->renderer->unknown($text);
+        $unknown = $this->renderer->unknown($text, $broadcast->recipients);
         if ($unknown !== []) {
             $errors['body_html'][] = __('broadcasts.unknown_placeholders', [
                 'placeholders' => implode(', ', array_map(fn ($p) => '{'.$p.'}', $unknown)),

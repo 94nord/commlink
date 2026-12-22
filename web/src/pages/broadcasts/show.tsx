@@ -173,7 +173,9 @@ function Draft({ broadcast, onChange, onGone }: { broadcast: BroadcastDetail; on
                             subject={{ value: subject, placeholder: t('field_subject_placeholder'), label: t('field_subject'), onChange: setSubject }}
                         />
                     </div>
-                    {broadcast.withoutCase > 0 && broadcast.withoutCase < broadcast.recipients.length && (
+                    {/* Only a mix needs it: with no sag on the list, no sag
+                        placeholder is offered. */}
+                    {broadcast.withoutCase > 0 && broadcast.placeholders.includes('sag') && (
                         <p className="text-muted-foreground text-xs">
                             {t('fallback_help', { count: broadcast.withoutCase, example: '{sag|jeres opgave}' })}
                         </p>

@@ -109,7 +109,8 @@ of its own; the firm decides what its tags mean.
     exists. A recipient without an email is shown in the preview and
     skipped.
 22. **Placeholders:** `{navn}`, plus `{sag}`, `{sagsnr}` and `{adresse}` when
-    sending to sager. Unknown placeholders refuse the send (as invitations
+    sending to sager — with only customers on the list they are neither
+    offered nor accepted without a fallback. Unknown placeholders refuse the send (as invitations
     do).
 
 ### The inbox

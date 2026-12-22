@@ -30,28 +30,51 @@ class BroadcastRenderer
     private const CASE_PLACEHOLDERS = ['sag', 'sagsnr', 'adresse'];
 
     /**
-     * @return list<string>
-     */
-    public function placeholders(): array
-    {
-        return ['navn', ...self::CASE_PLACEHOLDERS];
-    }
-
-    /**
-     * Every `{name}` the text uses that nothing can fill.
+     * What can be offered for these recipients: the sag placeholders only
+     * when somebody who will be sent to is about a sag.
      *
+     * @param  Collection<int, BroadcastRecipient>  $recipients
      * @return list<string>
      */
-    public function unknown(string $text): array
+    public function placeholders(Collection $recipients): array
     {
-        preg_match_all(self::PATTERN, $text, $matches);
-
-        return array_values(array_diff(array_unique($matches[1]), $this->placeholders()));
+        return $this->anyCase($recipients) ? ['navn', ...self::CASE_PLACEHOLDERS] : ['navn'];
     }
 
     /**
-     * The sag placeholders used without a fallback, when some row that
-     * will be sent to is about no sag.
+     * Every `{name}` the text uses that nothing can fill for these
+     * recipients. A sag placeholder with a fallback always can be: it may be
+     * left in a draft whose sager were taken off again.
+     *
+     * @param  Collection<int, BroadcastRecipient>  $recipients
+     * @return list<string>
+     */
+    public function unknown(string $text, Collection $recipients): array
+    {
+        $known = $this->placeholders($recipients);
+        preg_match_all(self::PATTERN, $text, $matches, PREG_SET_ORDER);
+
+        return collect($matches)
+            ->reject(fn (array $match) => in_array($match[1], $known, true)
+                || (isset($match[2]) && in_array($match[1], self::CASE_PLACEHOLDERS, true)))
+            ->map(fn (array $match) => $match[1])
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  Collection<int, BroadcastRecipient>  $recipients
+     */
+    private function anyCase(Collection $recipients): bool
+    {
+        return $recipients->where('status', BroadcastRecipientStatus::Pending)->whereNotNull('case_file_id')->isNotEmpty();
+    }
+
+    /**
+     * The sag placeholders used without a fallback, when the rows that will
+     * be sent to are a mix: some about a sag, some not. With no sag at all
+     * they are `unknown()` instead.
      *
      * @param  Collection<int, BroadcastRecipient>  $recipients
      * @return list<string>
@@ -59,7 +82,7 @@ class BroadcastRenderer
     public function needsFallback(string $text, Collection $recipients): array
     {
         $withoutCase = $recipients->where('status', BroadcastRecipientStatus::Pending)->whereNull('case_file_id');
-        if ($withoutCase->isEmpty()) {
+        if ($withoutCase->isEmpty() || ! $this->anyCase($recipients)) {
             return [];
         }
 

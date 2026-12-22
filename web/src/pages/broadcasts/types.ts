@@ -35,6 +35,7 @@ export interface BroadcastRecipientRow {
 
 export interface BroadcastDetail extends BroadcastSummary {
     bodyHtml: string | null;
+    /** What the recipients can fill: the sag ones only when some row is about a sag. */
     placeholders: string[];
     recipients: BroadcastRecipientRow[];
     /** People on more than one row — one per picked sag, plus themselves. */

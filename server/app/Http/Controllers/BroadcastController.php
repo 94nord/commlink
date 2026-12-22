@@ -261,7 +261,7 @@ class BroadcastController extends Controller
 
         return $this->summary($broadcast) + [
             'bodyHtml' => $broadcast->body_html,
-            'placeholders' => $renderer->placeholders(),
+            'placeholders' => $renderer->placeholders($recipients),
             'recipients' => $recipients->map(fn (BroadcastRecipient $recipient) => [
                 'id' => $recipient->id,
                 'status' => $recipient->status->value,
