@@ -9,7 +9,7 @@ import { type BreadcrumbItem } from '@/types';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import ContentStep from './steps/content-step';
 import RecipientsStep from './steps/recipients-step';
 import ReviewStep from './steps/review-step';
@@ -45,11 +45,31 @@ function useDebounced<T>(value: T, delay: number): T {
  * free times and the email preview all come from one server preview of the
  * form as it stands, saved or not.
  *
- * Sending is a later slice: here a draft is only saved.
+ * "New" and "edit" are two routes to this one component, so React keeps its
+ * state when going from one to the other: without a key, one invitation's
+ * title and content would show — and be saved — as another's. The first save
+ * of a new one is the exception: its URL changes under a form still in use,
+ * which it says by sending its own `form` token along.
  */
 export default function InvitationForm() {
-    const { t } = useTranslation('invitations');
     const { id } = useParams<{ id: string }>();
+    const { state } = useLocation();
+    const [current, setCurrent] = useState(() => ({ id, form: newFormToken() }));
+
+    if (current.id !== id) {
+        const savedByThisForm = (state as { form?: string } | null)?.form === current.form;
+        setCurrent({ id, form: savedByThisForm ? current.form : newFormToken() });
+    }
+
+    return <Form key={current.form} id={id} token={current.form} />;
+}
+
+function newFormToken(): string {
+    return Math.random().toString(36).slice(2);
+}
+
+function Form({ id, token }: { id: string | undefined; token: string }) {
+    const { t } = useTranslation('invitations');
     const editingId = id ? Number(id) : null;
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -61,10 +81,12 @@ export default function InvitationForm() {
     const [deleting, setDeleting] = useState(false);
     const [confirmingSend, setConfirmingSend] = useState(false);
 
-    usePageTitle(draft?.title || t('new_invitation'));
+    // Until a saved draft is loaded there is no name to show, not a new one.
+    const name = draft?.title || (editingId === null ? t('new_invitation') : draft ? t('edit_draft') : '…');
+    usePageTitle(name);
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('title'), href: '/invitations' },
-        { title: draft?.title || t('new_invitation'), href: editingId ? `/invitations/${editingId}/edit` : '/invitations/new' },
+        { title: name, href: editingId ? `/invitations/${editingId}/edit` : '/invitations/new' },
     ];
 
     const { data: options } = useQuery({
@@ -72,15 +94,16 @@ export default function InvitationForm() {
         queryFn: () => api.get<InvitationOptions>('/api/invitations/options'),
     });
 
-    const { data: saved } = useQuery({
+    const { data: saved, isFetchedAfterMount } = useQuery({
         queryKey: ['invitation', editingId],
         queryFn: () => api.get<{ invitation: SavedInvitation }>(`/api/invitations/${editingId}`),
         enabled: editingId !== null,
     });
 
-    // Load a saved draft into the form once.
+    // Load a saved draft into the form once — from the server, not from what
+    // was cached last time, since nothing newer would replace it.
     useEffect(() => {
-        if (!saved || draft !== null) return;
+        if (!saved || !isFetchedAfterMount || draft !== null) return;
         const invitation = saved.invitation;
 
         if (invitation.status !== 'draft') {
@@ -96,7 +119,7 @@ export default function InvitationForm() {
             schedule: invitation.schedule ?? emptyDraft().schedule,
             recipients: invitation.recipients.map(({ customer_id, email, name, address }) => ({ customer_id, email, name, address })),
         });
-    }, [saved, draft, navigate]);
+    }, [saved, isFetchedAfterMount, draft, navigate]);
 
     const debounced = useDebounced(draft, 400);
     const { data: preview } = useQuery({
@@ -117,7 +140,7 @@ export default function InvitationForm() {
             setSavedAt(new Date());
             queryClient.invalidateQueries({ queryKey: ['invitations'] });
             queryClient.setQueryData(['invitation', invitation.id], { invitation });
-            if (editingId === null) navigate(`/invitations/${invitation.id}/edit`, { replace: true });
+            if (editingId === null) navigate(`/invitations/${invitation.id}/edit`, { replace: true, state: { form: token } });
         },
         onError: (err) => {
             if (!(err instanceof ApiError)) throw err;
@@ -139,13 +162,15 @@ export default function InvitationForm() {
 
             if (editingId === null) {
                 queryClient.setQueryData(['invitation', saved.id], { invitation: saved });
-                navigate(`/invitations/${saved.id}/edit`, { replace: true });
+                navigate(`/invitations/${saved.id}/edit`, { replace: true, state: { form: token } });
             }
 
             return api.post<{ invitation: SavedInvitation }>(`/api/invitations/${saved.id}/send`);
         },
-        onSuccess: () => {
+        onSuccess: ({ invitation }) => {
             queryClient.invalidateQueries({ queryKey: ['invitations'] });
+            // Cached as a draft; its own page would send it back to this form.
+            queryClient.removeQueries({ queryKey: ['invitation', invitation.id] });
             navigate('/invitations', { replace: true });
         },
         onError: (err) => {

@@ -110,6 +110,22 @@ test.describe('drafting an invitation', () => {
         await expect(page.getByRole('link', { name: /E2E inspection/ })).toBeVisible();
     });
 
+    test('a new invitation does not take over the name of the draft before it', async ({ page }) => {
+        // Uses the draft saved above. New, list, draft — then straight back
+        // to New, with no list in between to clear the form.
+        await page.goto('/invitations');
+        await page.getByRole('link', { name: 'New invitation' }).click();
+        await page.waitForURL(/\/invitations\/new$/);
+        await page.getByRole('navigation', { name: 'breadcrumb' }).getByRole('link', { name: 'Invitations' }).click();
+        await page.getByRole('tab', { name: 'Drafts' }).click();
+        await page.getByRole('link', { name: /E2E inspection/ }).click();
+        await expect(page.getByLabel('Title', { exact: true })).toHaveValue('E2E inspection');
+
+        await page.evaluate(() => window.history.go(-2));
+        await page.waitForURL(/\/invitations\/new$/);
+        await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+    });
+
     test('is sent by email and shows up in the inbox', async ({ page }) => {
         await page.goto('/invitations/new');
         await page.getByLabel('Title', { exact: true }).fill('E2E send');
@@ -138,6 +154,11 @@ test.describe('drafting an invitation', () => {
         // Sent: on the active tab, no longer a draft.
         await page.waitForURL(/\/invitations$/);
         await expect(page.getByText('E2E send')).toBeVisible();
+
+        // It opens as what was sent, not as the draft it was a moment ago.
+        await page.getByRole('link', { name: /E2E send/ }).click();
+        await expect(page.getByRole('heading', { name: 'E2E send' })).toBeVisible();
+        await expect(page).toHaveURL(/\/invitations\/\d+$/);
 
         // The email sits in Sara's conversation, marked as the invitation —
         // under Open, since sending puts nothing in Awaiting us.

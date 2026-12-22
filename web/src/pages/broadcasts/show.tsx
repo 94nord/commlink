@@ -40,7 +40,7 @@ export default function BroadcastsShow() {
     usePageTitle(broadcast?.subject || t('title'));
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('title'), href: '/inbox/broadcasts' },
-        { title: broadcast?.subject || t('untitled'), href: `/inbox/broadcasts/${id}` },
+        { title: broadcast ? broadcast.subject || t('untitled') : '…', href: `/inbox/broadcasts/${id}` },
     ];
 
     return (
