@@ -136,6 +136,11 @@ test('a broadcast goes to everyone carrying a tag, each in their own conversatio
 
     await expect(page.getByRole('button', { name: '{sag}' })).toBeVisible();
 
+    // A placeholder goes where the cursor last was: here the subject.
+    await page.getByLabel('Subject').fill('Hi ');
+    await page.getByRole('button', { name: '{navn}' }).click();
+    await expect(page.getByLabel('Subject')).toHaveValue('Hi {navn}');
+
     // {sag} without a fallback would leave Anna, who is about no sag, a gap.
     await page.getByLabel('Subject').fill('Spring service');
     await page.getByRole('textbox', { name: 'Message' }).fill('Hello {navn}, about {sag}.');

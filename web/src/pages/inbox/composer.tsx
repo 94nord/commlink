@@ -20,7 +20,10 @@ export interface ComposerHandle {
      */
     includesFooter: () => boolean;
     getText: () => string;
-    /** Insert plain text at the cursor, e.g. a `{navn}` placeholder. */
+    /**
+     * Insert plain text at the cursor, e.g. a `{navn}` placeholder — in the
+     * subject when that is the field last written in, else in the body.
+     */
     insertText: (text: string) => void;
 }
 
@@ -101,6 +104,9 @@ const Composer = forwardRef<
     const [footerOpen, setFooterOpen] = useState(false);
     const footer = signature && signature.trim() !== '' ? signature : null;
 
+    const subjectRef = useRef<HTMLInputElement>(null);
+    const lastInSubject = useRef(false);
+
     const editor = useEditor({
         extensions: [
             // The starting set and nothing else: bold, italic, underline,
@@ -159,7 +165,10 @@ const Composer = forwardRef<
                 return true;
             },
         },
-        onFocus: () => onFocus?.(),
+        onFocus: () => {
+            lastInSubject.current = false;
+            onFocus?.();
+        },
         onUpdate: ({ editor }) => {
             onEmptyChange(editor.isEmpty || editor.getText().trim() === '');
             onChange?.(editor.getHTML());
@@ -171,6 +180,16 @@ const Composer = forwardRef<
         includesFooter: () => footer !== null && includeFooter,
         getText: () => editor?.getText() ?? '',
         insertText: (text: string) => {
+            const input = subjectRef.current;
+            if (lastInSubject.current && input && subject) {
+                const start = input.selectionStart ?? input.value.length;
+                const end = input.selectionEnd ?? start;
+                subject.onChange(input.value.slice(0, start) + text + input.value.slice(end));
+                input.focus();
+                // Once the new value is on screen; setting it sends the cursor to the end.
+                requestAnimationFrame(() => input.setSelectionRange(start + text.length, start + text.length));
+                return;
+            }
             editor?.chain().focus().insertContent(text).run();
         },
     }));
@@ -354,6 +373,10 @@ const Composer = forwardRef<
             )}
             {subject && !compact && (
                 <input
+                    ref={subjectRef}
+                    onFocus={() => {
+                        lastInSubject.current = true;
+                    }}
                     value={subject.value}
                     disabled={disabled}
                     onChange={(e) => subject.onChange(e.target.value)}
