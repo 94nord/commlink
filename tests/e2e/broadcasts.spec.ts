@@ -192,3 +192,25 @@ test('leaving a new broadcast asks whether to keep it as a draft', async ({ page
     await leave.getByRole('button', { name: 'Leave without saving' }).click();
     await expect(page.getByRole('link', { name: /Half written/ })).toBeVisible();
 });
+
+test('a draft is deleted from its row in the list; a sent one cannot be', async ({ page }) => {
+    await page.goto('/inbox/broadcasts/new');
+    await page.getByRole('checkbox', { name: 'Pick Broadcast Anna' }).click();
+    await page.getByRole('button', { name: 'Continue with 1 recipient' }).click();
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.waitForURL(/\/inbox\/broadcasts\/\d+$/);
+
+    await page.goto('/inbox/broadcasts');
+    await page.getByRole('button', { name: 'Actions for Spring service' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Open' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Actions for Untitled' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+
+    await expect(page.getByRole('button', { name: 'Actions for Untitled' })).toBeHidden();
+    // The click in the menu did not open the row.
+    await expect(page).toHaveURL(/\/inbox\/broadcasts$/);
+});

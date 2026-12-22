@@ -76,5 +76,8 @@
     "search_placeholder": "Søg i udsendelser…",
     "tab_all": "Alle",
     "tab_draft": "Kladder",
-    "tab_sent": "Sendt"
+    "tab_sent": "Sendt",
+    "open": "Åbn",
+    "row_actions": "Handlinger for {{subject}}",
+    "delete_title": "Slet denne kladde?"
 }

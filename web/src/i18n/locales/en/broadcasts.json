@@ -76,5 +76,8 @@
     "search_placeholder": "Search broadcasts…",
     "tab_all": "All",
     "tab_draft": "Drafts",
-    "tab_sent": "Sent"
+    "tab_sent": "Sent",
+    "open": "Open",
+    "row_actions": "Actions for {{subject}}",
+    "delete_title": "Delete this draft?"
 }
